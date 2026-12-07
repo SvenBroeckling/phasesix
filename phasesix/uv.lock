@@ -1525,7 +1525,7 @@ requires-dist = [
     { name = "redis", extras = ["hiredis"], specifier = ">=8.2.0" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "sorl-thumbnail", specifier = ">=13.5.0" },
-    { name = "taflor-server", specifier = "==0.7.1" },
+    { name = "taflor-server", specifier = "==0.8.0" },
     { name = "weasyprint", specifier = ">=70.0" },
 ]
 provides-extras = ["prod"]
@@ -2233,11 +2233,11 @@ wheels = [
 
 [[package]]
 name = "taflor-protocol"
-version = "0.7.1"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/29/4b/cc825cc6023628694db5f60befd2839c45bf1029ab6f0470739941b8c1c9/taflor_protocol-0.7.1.tar.gz", hash = "sha256:7b07f879d4400ad5cf24f60edc395fd14e72838fddb377a0796b8c9e472007d8", size = 99432, upload-time = "2026-12-06T23:24:34.388Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/55/a30a3fba3f01e636c381cccd248fa0154e263e4c91cb0db7f3327f8c9a7a/taflor_protocol-0.8.0.tar.gz", hash = "sha256:70b62a8b77fff8339b5f73b4c81d3dfffb3522a6f7dd7eba1fafbab9b539c8f2", size = 99632, upload-time = "2026-12-07T01:03:51.132Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/82/77/0466c5b52db0299f0a77cbfa41f3b0d906933fc3a8b90ce38783443c67d1/taflor_protocol-0.7.1-py3-none-any.whl", hash = "sha256:1edaeeffed0cda196239e0c9797f6a91b90209e41848aaea6e689bdbfefacb0c", size = 96070, upload-time = "2026-12-06T23:24:33.174Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/61/b5046e436369dd0fa78d8f90807d9d4db8d5582ddc83cf5651b0d3f2c89a/taflor_protocol-0.8.0-py3-none-any.whl", hash = "sha256:70b85f54e28bf5d10c3a52e7f2e4a443512372c426f7e2b165095a470c2559d9", size = 96312, upload-time = "2026-12-07T01:03:49.686Z" },
 ]
 
 [package.optional-dependencies]
@@ -2247,7 +2247,7 @@ validate = [
 
 [[package]]
 name = "taflor-server"
-version = "0.7.1"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bleach" },
@@ -2259,10 +2259,11 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "requests" },
     { name = "taflor-protocol", extra = ["validate"] },
+    { name = "whitenoise" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/89/de/0a51d70ad8da2a6cb3db7ae8a2af334f4ff7712a18456122aa7bdc57c270/taflor_server-0.7.1.tar.gz", hash = "sha256:0099ee10a698ef5719989e983ccf47cb9cf7ef5ec0289d551237b063f7edf4fd", size = 5687579, upload-time = "2026-12-06T23:24:39.09Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b1/cb/ec805bb3ac7a0114bdb8e99d31e4c031988553fe57b0a57b73a0a3ade139/taflor_server-0.8.0.tar.gz", hash = "sha256:f10a684fd4fae203e8fa3c2145f0c8a04e75b26baa78ee3677b87d7de3281bb8", size = 5749311, upload-time = "2026-12-07T01:03:56.093Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b5/97/0afec50cf80926b7d17988537e909331242009c747fa0f6eb0740da9ea60/taflor_server-0.7.1-py3-none-any.whl", hash = "sha256:23eb0c323d37ac889520dbf4f1df844efb5ae57838a33c381c5be054adfff863", size = 5933586, upload-time = "2026-12-06T23:24:36.847Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/21/aa6e66d5ab361bd4fc615ce837c91b86eeb2b13d9c8c7671adf79914a940/taflor_server-0.8.0-py3-none-any.whl", hash = "sha256:9db8ad8ccf30caad30644f1eada63d3ac6e027bca547c53d8dc4c7d3082c4b01", size = 6022062, upload-time = "2026-12-07T01:03:53.788Z" },
 ]
 
 [[package]]
@@ -2603,6 +2604,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d5/a0/8fd707bcb776a7be556bad06a2ea5fb9bd519df78ef8e26f70ccf0f38bff/webencodings-0.6.1.tar.gz", hash = "sha256:565f9ad031c702dae404e27a099e3e09186a3ab1b9520f06d215502b651fd910", size = 15001, upload-time = "2026-08-15T14:22:57.549Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/77/c6/040cbc72480d789a5f40d63fb484d3106554c4dfa2d2b70ad5022057750f/webencodings-0.6.1-py3-none-any.whl", hash = "sha256:7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b", size = 8745, upload-time = "2026-08-15T14:22:56.31Z" },
+]
+
+[[package]]
+name = "whitenoise"
+version = "6.12.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/cb/2a/55b3f3a4ec326cd077c1c3defeee656b9298372a69229134d930151acd01/whitenoise-6.12.0.tar.gz", hash = "sha256:f723ebb76a112e98816ff80fcea0a6c9b8ecde835f8ddda25df7a30a3c2db6ad", size = 26841, upload-time = "2026-02-27T00:05:42.028Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/db/eb/d5583a11486211f3ebd4b385545ae787f32363d453c19fffd81106c9c138/whitenoise-6.12.0-py3-none-any.whl", hash = "sha256:fc5e8c572e33ebf24795b47b6a7da8da3c00cff2349f5b04c02f28d0cc5a3cc2", size = 20302, upload-time = "2026-02-27T00:05:40.086Z" },
 ]
 
 [[package]]
