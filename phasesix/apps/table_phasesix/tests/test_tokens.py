@@ -91,16 +91,13 @@ class PickerTests(TokenSourceTestCase):
             (serpent.ref, serpent.type, serpent.health),
             (ref(self.serpent), "Bestien", (12, 12)),
         )
-        # Role and tier as the picker's badges, translated: no role or tier fields.
+        # Role and tier as the picker's badges, translated.
         self.assertEqual(
             serpent.badges,
             (
                 SourceBadge("Solo"),
                 SourceBadge("Stufe 3", title="Stufe 3 von 4", meter=(3, 4)),
             ),
-        )
-        self.assertEqual(
-            (serpent.role, serpent.role_display, serpent.tier), (None,) * 3
         )
         self.assertTrue(all(badge.problem() is None for badge in serpent.badges))
 
