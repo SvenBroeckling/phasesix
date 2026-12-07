@@ -38,6 +38,7 @@ from taflor_server import api
 from taflor_server.host import (
     DataKeyPolicy,
     InitiativeSpec,
+    SourceBadge,
     SourceEntry,
     SourceFilter,
     SourceKind,
@@ -601,6 +602,25 @@ ORDER = {
 }
 
 
+def foe_badges(foe):
+    """A foe's role and tier as the picker's badges, as the site's foe badges show them
+    (``rules/_foe_badges.html``): the role's name, and the tier as rising bars with "Tier
+    N", which screen readers hear as "Tier N of 4". None of either when the foe has none."""
+    badges = []
+    if foe.role:
+        badges.append(SourceBadge(str(foe.get_role_display())))
+    if foe.tier:
+        values = {"tier": foe.tier, "maximum": Foe.TIER_MAX}
+        badges.append(
+            SourceBadge(
+                _("Tier %(tier)s") % values,
+                title=_("Tier %(tier)s of %(maximum)s") % values,
+                meter=(foe.tier, Foe.TIER_MAX),
+            )
+        )
+    return tuple(badges)
+
+
 class PhaseSixTokens:
     """PhaseSix's characters, NPCs, pets, vehicles and foes as token sources."""
 
@@ -676,9 +696,7 @@ class PhaseSixTokens:
                 image_url=token_image_url(record),
                 group=picker_kind,
                 type=record.type.name,
-                role=record.role or None,
-                role_display=record.get_role_display() if record.role else None,
-                tier=record.tier,
+                badges=foe_badges(record),
                 health=(record.health, record.health),
             )
         if picker_kind == KIND_PET:

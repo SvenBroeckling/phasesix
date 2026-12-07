@@ -244,8 +244,7 @@ def source_line(entry):
         one_line(text)
         for text in (
             entry.type,
-            entry.role_display or entry.role,
-            f"tier {entry.tier}" if entry.tier is not None else "",
+            *(badge.label for badge in entry.badges),
             f"health {entry.health[0]}/{entry.health[1]}" if entry.health else "",
             entry.detail,
         )

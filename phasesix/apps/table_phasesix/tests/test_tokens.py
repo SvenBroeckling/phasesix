@@ -7,7 +7,7 @@ test_vehicle_tokens and test_pets (their source and placing parts)."""
 from django.test import TestCase
 from django.utils import translation
 from taflor_server import api
-from taflor_server.host import SourceRef
+from taflor_server.host import SourceBadge, SourceRef
 from taflor_server.operations import TOKEN_SIZE
 from taflor_server.testing.sockets import TableSocketTestMixin, receive_until
 
@@ -83,9 +83,21 @@ class PickerTests(TokenSourceTestCase):
         )
         serpent = next(e for e in entries if e.name == "Seeschlange")
         self.assertEqual(
-            (serpent.ref, serpent.type, serpent.role, serpent.tier, serpent.health),
-            (ref(self.serpent), "Bestien", "solo", 3, (12, 12)),
+            (serpent.ref, serpent.type, serpent.health),
+            (ref(self.serpent), "Bestien", (12, 12)),
         )
+        # Role and tier as the picker's badges, translated: no role or tier fields.
+        self.assertEqual(
+            serpent.badges,
+            (
+                SourceBadge("Solo"),
+                SourceBadge("Stufe 3", title="Stufe 3 von 4", meter=(3, 4)),
+            ),
+        )
+        self.assertEqual(
+            (serpent.role, serpent.role_display, serpent.tier), (None,) * 3
+        )
+        self.assertTrue(all(badge.problem() is None for badge in serpent.badges))
 
     def test_a_master_table_offers_pregens_npcs_and_no_pets(self):
         kinds = [k.id for k in self.provider.kinds(self.master_table)]
