@@ -136,12 +136,132 @@ function initiative(record) {
 }
 __name(initiative, "initiative");
 
+// phasesix/overlays.js
+var CIVIC_STARS = 5;
+var MAX_STATUS_BADGES = 4;
+var STATUS_COLORS = ["white", "info", "success", "primary", "secondary", "warning", "danger"];
+var STATUS_ICON = /^(fas|far|fab) fa-[a-z0-9-]+$/;
+var SVG = "http://www.w3.org/2000/svg";
+var STAR = "M10 1.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.6 4.8 17.5 6 11.7 1.6 7.7l5.9-.7z";
+function readCivic(data) {
+  const raw = data && data.civic;
+  if (!raw || typeof raw !== "object") return null;
+  const score = Number(raw.score);
+  const stars = Number(raw.stars);
+  if (!Number.isInteger(score) || !Number.isInteger(stars)) return null;
+  return { score: Math.min(100, Math.max(0, score)), stars: Math.min(CIVIC_STARS, Math.max(0, stars)) };
+}
+__name(readCivic, "readCivic");
+function readStatusEffects(data) {
+  const raw = data && data.status_effects;
+  if (!Array.isArray(raw)) return [];
+  const lang = (document.documentElement.lang || "en").slice(0, 2);
+  return raw.filter((effect) => effect && typeof effect === "object" && STATUS_ICON.test(effect.icon)).map((effect) => {
+    const names = effect.name && typeof effect.name === "object" ? effect.name : {};
+    const name = names[lang] || names.en || Object.values(names).find((n) => typeof n === "string" && n) || "";
+    return {
+      name: String(name),
+      icon: effect.icon,
+      color: STATUS_COLORS.includes(effect.color) ? effect.color : "white",
+      value: Math.max(1, Math.min(99, Math.trunc(Number(effect.value)) || 1))
+    };
+  });
+}
+__name(readStatusEffects, "readStatusEffects");
+function renderCivic(civic, element, t) {
+  if (!element.classList.contains("phasesix-civic")) {
+    element.classList.add("phasesix-civic");
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${CIVIC_STARS * 20} 20`);
+    svg.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < CIVIC_STARS; index++) {
+      const path = document.createElementNS(SVG, "path");
+      path.setAttribute("transform", `translate(${index * 20} 0)`);
+      path.setAttribute("d", STAR);
+      svg.append(path);
+    }
+    element.replaceChildren(svg);
+  }
+  element.classList.toggle("is-unrated", civic.stars === 0);
+  element.title = civic.stars ? t("overlay.civic", { score: civic.score, stars: civic.stars }) : t("overlay.civicUnrated");
+  element.querySelectorAll("path").forEach((path, index) => {
+    path.classList.toggle("is-lit", index < civic.stars);
+  });
+}
+__name(renderCivic, "renderCivic");
+function renderStatus(effects, element, t) {
+  element.classList.add("phasesix-status");
+  const key = JSON.stringify(effects);
+  if (element.dataset.effects === key) return;
+  element.dataset.effects = key;
+  const shown = effects.length > MAX_STATUS_BADGES ? effects.slice(0, MAX_STATUS_BADGES - 1) : effects;
+  element.replaceChildren(
+    ...shown.map((effect) => {
+      const badge = document.createElement("span");
+      badge.className = "phasesix-status__badge";
+      badge.dataset.color = effect.color;
+      const icon = document.createElement("i");
+      icon.className = effect.icon;
+      icon.setAttribute("aria-hidden", "true");
+      badge.append(icon);
+      if (effect.value > 1) {
+        const count = document.createElement("span");
+        count.className = "phasesix-status__count";
+        count.textContent = String(effect.value);
+        badge.append(count);
+      }
+      const label = effect.value > 1 ? `${effect.name}: ${effect.value}` : effect.name;
+      badge.title = label;
+      badge.setAttribute("role", "img");
+      badge.setAttribute("aria-label", label);
+      return badge;
+    })
+  );
+  const rest = effects.length - shown.length;
+  if (rest > 0) {
+    const more = document.createElement("span");
+    more.className = "phasesix-status__badge phasesix-status__more";
+    more.textContent = `+${rest}`;
+    more.title = effects.slice(shown.length).map((effect) => effect.name).join(", ");
+    more.setAttribute("role", "img");
+    more.setAttribute("aria-label", t("overlay.statusMore", { count: rest }));
+    element.append(more);
+  }
+}
+__name(renderStatus, "renderStatus");
+function registerOverlays(ctx) {
+  const t = ctx.plugin.t;
+  ctx.registry.tokenOverlays.register("status", {
+    label: t("overlay.statusEffects"),
+    slot: "right",
+    key: "status_effects",
+    hiddenBy: "hide_status",
+    when: /* @__PURE__ */ __name((token) => readStatusEffects(token.data).length > 0, "when"),
+    render: /* @__PURE__ */ __name((token, element) => renderStatus(readStatusEffects(token.data), element, t), "render")
+  });
+  ctx.registry.tokenOverlays.register("civic", {
+    label: t("overlay.civicStars"),
+    slot: "above",
+    key: "civic",
+    hiddenBy: "hide_civic",
+    when: /* @__PURE__ */ __name((token) => readCivic(token.data) !== null, "when"),
+    render: /* @__PURE__ */ __name((token, element) => renderCivic(
+      /** @type {{score: number, stars: number}} */
+      readCivic(token.data),
+      element,
+      t
+    ), "render")
+  });
+}
+__name(registerOverlays, "registerOverlays");
+
 // phasesix/main.js
 var main_default = {
   activate(ctx) {
     ctx.hooks.provide("dice.classify", classify);
     ctx.hooks.provide("dice.summary", summaryWith(ctx.plugin.t));
     ctx.registry.diceSystems.register("phasesix", { label: "dice.system", parse, evaluate, initiative });
+    registerOverlays(ctx);
   }
 };
 export {
