@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-07
+
+The table runs on Taflor 0.10.0. Nothing changes for players or GMs.
+
 ## [0.8.0] - 2026-12-07
 
 The table runs on Taflor 0.9.0. Its new database tables stay empty on PhaseSix, and nothing
@@ -155,7 +159,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.8.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.8.1...main
+[0.8.1]: https://lorebase.eu/sven/phasesix/compare/0.8.0...0.8.1
 [0.8.0]: https://lorebase.eu/sven/phasesix/compare/0.7.0...0.8.0
 [0.7.0]: https://lorebase.eu/sven/phasesix/compare/0.6.2...0.7.0
 [0.6.2]: https://lorebase.eu/sven/phasesix/compare/0.6.1...0.6.2
