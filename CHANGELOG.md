@@ -6,8 +6,14 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+The table runs on Taflor 0.8.0. PhaseSix now draws its own marks on the tokens (civic stars and
+status effects) and the foe badges in the GM's token picker, and they look as before.
+
 ### Table
 - The status effects on a character's token show their icons again.
+- A table opens a little faster: a token's initiative is only looked up when it joins a combat.
 
 ## [0.6.2] - 2026-12-07
 
@@ -144,7 +150,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.7.0...main
+[0.7.0]: https://lorebase.eu/sven/phasesix/compare/0.6.2...0.7.0
 [0.6.2]: https://lorebase.eu/sven/phasesix/compare/0.6.1...0.6.2
 [0.6.1]: https://lorebase.eu/sven/phasesix/compare/0.6.0...0.6.1
 [0.6.0]: https://lorebase.eu/sven/phasesix/compare/0.5.2...0.6.0

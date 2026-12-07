@@ -1,6 +1,6 @@
 [project]
 name = "phasesix"
-version = "0.6.2"
+version = "0.7.0"
 description = "PhaseSix: a toolkit for tabletop RPG characters, campaigns and worlds"
 readme = "README.md"
 requires-python = ">=3.14"
