@@ -1,4 +1,9 @@
 {
   "dice.successes": "Erfolge: {count} (ab {minimum})",
-  "dice.system": "PhaseSix-Würfel"
+  "dice.system": "PhaseSix-Würfel",
+  "overlay.civic": "Bürgerwert {score} ({stars} von 5 Sternen)",
+  "overlay.civicUnrated": "Bürgerwert: unbewertet",
+  "overlay.civicStars": "Bürgerwert-Sterne",
+  "overlay.statusEffects": "Statuseffekte",
+  "overlay.statusMore": "{count} weitere Statuseffekte"
 }

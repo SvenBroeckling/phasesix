@@ -1,15 +1,15 @@
 {
   "manifestVersion": 2,
   "id": "phasesix",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "client",
   "title": {
-    "en": "PhaseSix dice",
-    "de": "PhaseSix-Würfel"
+    "en": "PhaseSix dice and tokens",
+    "de": "PhaseSix-Würfel und -Spielfiguren"
   },
   "description": {
-    "en": "PhaseSix's dice on the table and in the dice log: crit and megacrit dice at 11 and 17, the successes line against the roll's minimum, and exploding d6 rolls on pages without a server.",
-    "de": "PhaseSix-Würfel auf dem Tisch und im Würfelprotokoll: kritische und mega-kritische Würfel ab 11 und 17, die Zeile mit den Erfolgen gegen den Mindestwurf und explodierende W6 auf Seiten ohne Server."
+    "en": "PhaseSix's dice on the table and in the dice log: crit and megacrit dice at 11 and 17, the successes line against the roll's minimum, and exploding d6 rolls on pages without a server. On tokens, a character's status effects and, in Sternlos, the civic stars.",
+    "de": "PhaseSix-Würfel auf dem Tisch und im Würfelprotokoll: kritische und mega-kritische Würfel ab 11 und 17, die Zeile mit den Erfolgen gegen den Mindestwurf und explodierende W6 auf Seiten ohne Server. Auf den Spielfiguren die Statuseffekte eines Charakters und in Sternlos die Bürgerwert-Sterne."
   },
   "license": "GPL-3.0-only",
   "homepage": "https://phasesix.org/",
@@ -18,6 +18,9 @@
     3
   ],
   "entry": "main.js",
+  "styles": [
+    "overlays.css"
+  ],
   "labels": {
     "en": "i18n/en.json",
     "de": "i18n/de.json"
@@ -25,6 +28,10 @@
   "contributes": {
     "diceSystems": [
       "phasesix"
+    ],
+    "tokenOverlays": [
+      "status",
+      "civic"
     ]
   }
 }

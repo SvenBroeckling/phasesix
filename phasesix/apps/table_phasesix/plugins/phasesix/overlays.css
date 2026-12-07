@@ -1,0 +1,123 @@
+/* PhaseSix's token overlays (overlays.js), as Taflor's core drew them up to 0.7. Taflor places
+   each in its slot (.table-token__slot) and dims it for the GM while it is hidden from players
+   (.is-hidden-from-players). The sizes follow the name's (--token-scale). Static: no animation, no
+   filter. */
+
+/* A character's civic score above its head: five stars on a dark pill, as many lit as it has, the
+   gold of the sheet's civic tile. The pill keeps them readable on any map. Unrated: five unlit
+   stars, greyer, the rating nobody wants. */
+[data-overlay="phasesix--civic"] {
+  --civic-gold: 227, 192, 99;
+
+  display: flex;
+  padding: calc(2px * var(--token-scale, 1)) calc(5px * var(--token-scale, 1));
+  background: rgba(var(--table-panel-rgb), 0.88);
+  border: 1px solid rgba(var(--civic-gold), 0.4);
+  border-radius: 999px;
+}
+
+[data-overlay="phasesix--civic"][hidden] {
+  display: none;
+}
+
+[data-overlay="phasesix--civic"] svg {
+  display: block;
+  width: calc(55px * var(--token-scale, 1));
+  height: calc(11px * var(--token-scale, 1));
+  overflow: visible;
+}
+
+[data-overlay="phasesix--civic"] path {
+  fill: none;
+  stroke: rgba(var(--civic-gold), 0.55);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+[data-overlay="phasesix--civic"] path.is-lit {
+  fill: rgb(var(--civic-gold));
+  stroke: rgb(var(--civic-gold));
+}
+
+[data-overlay="phasesix--civic"].is-unrated {
+  border-color: rgba(var(--table-white-rgb), 0.18);
+}
+
+[data-overlay="phasesix--civic"].is-unrated path {
+  stroke: rgba(var(--table-white-rgb), 0.45);
+}
+
+/* The GM's view of stars or discs hidden from players: dimmed (by the core), in a dashed outline. */
+[data-overlay="phasesix--civic"].is-hidden-from-players {
+  border-style: dashed;
+  border-color: rgba(var(--table-white-rgb), 0.55);
+}
+
+/* A character's status effects down the right edge: small dark discs, half over the frame, each
+   with the effect's icon in its colour and how often it stacks in the corner. At most four, a
+   fifth place counts the rest. Clear of the stars (top centre), the health bar (bottom centre) and
+   the name (below). */
+[data-overlay="phasesix--status"] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--token-scale, 1));
+}
+
+[data-overlay="phasesix--status"][hidden] {
+  display: none;
+}
+
+.phasesix-status__badge {
+  --status-color: var(--table-text);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(17px * var(--token-scale, 1));
+  height: calc(17px * var(--token-scale, 1));
+  color: var(--status-color);
+  font-size: calc(9px * var(--token-scale, 1));
+  line-height: 1;
+  background: rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid color-mix(in srgb, var(--status-color) 55%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.6);
+}
+
+/* The brand's colours in their dark-theme text tint (the table is dark), readable on the disc. */
+.phasesix-status__badge[data-color="info"] { --status-color: var(--bs-info-text-emphasis, #6edff6); }
+.phasesix-status__badge[data-color="success"] { --status-color: var(--bs-success-text-emphasis, #75b798); }
+.phasesix-status__badge[data-color="primary"] { --status-color: var(--bs-primary-text-emphasis, #6ea8fe); }
+.phasesix-status__badge[data-color="secondary"] { --status-color: var(--bs-secondary-text-emphasis, #a7acb1); }
+.phasesix-status__badge[data-color="warning"] { --status-color: var(--bs-warning-text-emphasis, #ffda6a); }
+.phasesix-status__badge[data-color="danger"] { --status-color: var(--bs-danger-text-emphasis, #ea868f); }
+
+/* How often it stacks: a tiny number on the disc's lower right. */
+.phasesix-status__count {
+  position: absolute;
+  right: calc(-4px * var(--token-scale, 1));
+  bottom: calc(-3px * var(--token-scale, 1));
+  min-width: calc(10px * var(--token-scale, 1));
+  padding: 0 calc(2px * var(--token-scale, 1));
+  color: var(--table-text);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: calc(8px * var(--token-scale, 1));
+  font-weight: 700;
+  line-height: calc(10px * var(--token-scale, 1));
+  text-align: center;
+  background: rgba(var(--table-black-rgb), 0.85);
+  border-radius: 999px;
+}
+
+.phasesix-status__more {
+  color: var(--table-text);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: calc(8px * var(--token-scale, 1));
+  font-weight: 700;
+  border-color: rgba(var(--table-white-rgb), 0.35);
+}
+
+[data-overlay="phasesix--status"].is-hidden-from-players .phasesix-status__badge {
+  border-style: dashed;
+  border-color: rgba(var(--table-white-rgb), 0.6);
+}

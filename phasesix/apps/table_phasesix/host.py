@@ -328,14 +328,20 @@ class PhaseSixHost(DefaultHost):
         return {"backUrl": reverse("index"), "backLabel": _("To the start page")}
 
     def page_head(self, request, table):
-        """PhaseSix's favicon on the table page."""
+        """PhaseSix's favicon and the site's Font Awesome (its webfont build, as
+        ``base.html`` loads it) on the table page: the status effects on tokens are its
+        icons (the phasesix plugin's ``overlays.js``)."""
         return [
+            {
+                "rel": "stylesheet",
+                "href": static("vendor/fontawesome/css/all.min.css"),
+            },
             {
                 "rel": "icon",
                 "href": static("favicon/favicon-32x32.png"),
                 "type": "image/png",
                 "sizes": "32x32",
-            }
+            },
         ]
 
     def my_actors(self, scope, user):

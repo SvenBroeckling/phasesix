@@ -6,6 +6,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- The status effects on a character's token show their icons again.
+
 ## [0.6.2] - 2026-12-07
 
 ### Table

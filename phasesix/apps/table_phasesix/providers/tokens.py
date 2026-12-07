@@ -38,6 +38,7 @@ from taflor_server import api
 from taflor_server.host import (
     DataKeyPolicy,
     InitiativeSpec,
+    SourceBadge,
     SourceEntry,
     SourceFilter,
     SourceKind,
@@ -601,6 +602,25 @@ ORDER = {
 }
 
 
+def foe_badges(foe):
+    """A foe's role and tier as the picker's badges, as the site's foe badges show them
+    (``rules/_foe_badges.html``): the role's name, and the tier as rising bars with "Tier
+    N", which screen readers hear as "Tier N of 4". None of either when the foe has none."""
+    badges = []
+    if foe.role:
+        badges.append(SourceBadge(str(foe.get_role_display())))
+    if foe.tier:
+        values = {"tier": foe.tier, "maximum": Foe.TIER_MAX}
+        badges.append(
+            SourceBadge(
+                _("Tier %(tier)s") % values,
+                title=_("Tier %(tier)s of %(maximum)s") % values,
+                meter=(foe.tier, Foe.TIER_MAX),
+            )
+        )
+    return tuple(badges)
+
+
 class PhaseSixTokens:
     """PhaseSix's characters, NPCs, pets, vehicles and foes as token sources."""
 
@@ -676,9 +696,7 @@ class PhaseSixTokens:
                 image_url=token_image_url(record),
                 group=picker_kind,
                 type=record.type.name,
-                role=record.role or None,
-                role_display=record.get_role_display() if record.role else None,
-                tier=record.tier,
+                badges=foe_badges(record),
                 health=(record.health, record.health),
             )
         if picker_kind == KIND_PET:
@@ -751,8 +769,9 @@ class PhaseSixTokens:
     def resolve(self, table, ref):
         scope = bridge.scope_of(table)
         picker_kind, record = self._get(scope, ref)
-        # No ``data``: Taflor asks ``initial_data`` for it, and only when it creates or
-        # copies a token, so a table's state and its shapes skip the health breakdown.
+        # No ``data`` and no ``initiative``: Taflor asks ``initial_data`` only when it
+        # creates or copies a token and ``initiative`` only for the combat, so a table's
+        # state and its shapes skip the health breakdown and the attributes.
         fields = {}
         if picker_kind in (KIND_CHARACTER, KIND_NPC):
             mirrored = values_for_table(
@@ -765,7 +784,6 @@ class PhaseSixTokens:
                 "mirrored_keys": tuple(mirrored),
                 "owner_user_ids": (owner,) if owner else (),
                 "frame_user_id": owner,
-                "initiative": initiative_of(record, scope),
             }
         elif picker_kind == KIND_PET:
             owner = (
@@ -779,7 +797,6 @@ class PhaseSixTokens:
                 "mirrored_keys": PET_KEYS,
                 "owner_user_ids": (owner,) if owner else (),
                 "frame_user_id": owner,
-                "initiative": initiative_of(record, scope),
                 # Pets, vehicles and foes explore nothing: only characters reveal fog.
                 "reveals_fog": False,
             }
@@ -802,10 +819,20 @@ class PhaseSixTokens:
             fields = {
                 "name": record.name,
                 "image_url": token_image_url(record),
-                "initiative": initiative_of(record, scope),
                 "reveals_fog": False,
             }
         return SourceRecord(ref=ref, **fields)
+
+    def initiative(self, table, ref):
+        """How a token of ``ref`` rolls initiative (``initiative_of``), None for a vehicle.
+        ``resolve`` leaves it out, as a character's needs its attributes: Taflor asks only
+        when a token joins the combat or rolls initiative (since 0.8.0), never for a
+        table's state. LookupError as ``resolve``."""
+        scope = bridge.scope_of(table)
+        picker_kind, record = self._get(scope, ref)
+        if picker_kind == KIND_VEHICLE:
+            return None
+        return initiative_of(record, scope)
 
     def initial_data(self, table, ref):
         """The ``data`` a new token of ``ref`` or a copy starts with (``start_data``):

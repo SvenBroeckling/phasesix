@@ -1,8 +1,11 @@
 """``PhaseSixHost``: roles, capabilities and the table page's config."""
 
 import json
+import re
 
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from taflor_protocol import validator
@@ -36,6 +39,30 @@ class HostTests(TestCase):
 
     def setUp(self):
         self.host = PhaseSixHost()
+
+    def test_the_page_head_loads_the_sites_font_awesome_and_favicon(self):
+        """The status effects on tokens are Font Awesome icons: the table page loads the
+        site's webfont build, as ``base.html`` does, with the fonts it names."""
+        head = self.host.page_head(None, self.table)
+        self.assertEqual(
+            [(link["rel"], link["href"]) for link in head],
+            [
+                ("stylesheet", static("vendor/fontawesome/css/all.min.css")),
+                ("icon", static("favicon/favicon-32x32.png")),
+            ],
+        )
+        stylesheet = finders.find("vendor/fontawesome/css/all.min.css")
+        with open(stylesheet, encoding="utf-8") as css:
+            fonts = set(re.findall(r"url\(\.\./(webfonts/[^)?#]+)", css.read()))
+        self.assertTrue(fonts)
+        for font in fonts:
+            with self.subTest(font=font):
+                self.assertTrue(finders.find(f"vendor/fontawesome/{font}"))
+        self.client.force_login(self.gm)
+        response = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        )
+        self.assertContains(response, static("vendor/fontawesome/css/all.min.css"))
 
     def test_roles_follow_the_campaign_and_the_master_plot(self):
         Visibility = self.campaign.Visibility

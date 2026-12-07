@@ -4,10 +4,15 @@ records, placing through Taflor, pet health write-back, policies and the foe met
 Ported from the retired apps/table tests test_sources, test_world_foes, test_plot_foes,
 test_vehicle_tokens and test_pets (their source and placing parts)."""
 
+from unittest import mock
+
+from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 from taflor_server import api
-from taflor_server.host import SourceRef
+from taflor_server.host import SourceBadge, SourceRef
 from taflor_server.operations import TOKEN_SIZE
 from taflor_server.testing.sockets import TableSocketTestMixin, receive_until
 
@@ -83,9 +88,21 @@ class PickerTests(TokenSourceTestCase):
         )
         serpent = next(e for e in entries if e.name == "Seeschlange")
         self.assertEqual(
-            (serpent.ref, serpent.type, serpent.role, serpent.tier, serpent.health),
-            (ref(self.serpent), "Bestien", "solo", 3, (12, 12)),
+            (serpent.ref, serpent.type, serpent.health),
+            (ref(self.serpent), "Bestien", (12, 12)),
         )
+        # Role and tier as the picker's badges, translated: no role or tier fields.
+        self.assertEqual(
+            serpent.badges,
+            (
+                SourceBadge("Solo"),
+                SourceBadge("Stufe 3", title="Stufe 3 von 4", meter=(3, 4)),
+            ),
+        )
+        self.assertEqual(
+            (serpent.role, serpent.role_display, serpent.tier), (None,) * 3
+        )
+        self.assertTrue(all(badge.problem() is None for badge in serpent.badges))
 
     def test_a_master_table_offers_pregens_npcs_and_no_pets(self):
         kinds = [k.id for k in self.provider.kinds(self.master_table)]
@@ -164,17 +181,25 @@ class RecordTests(TokenSourceTestCase):
         self.assertEqual(self.data(self.car)["shape"], "square")
 
         foe = self.provider.resolve(self.table, ref(self.serpent))
-        # Its dexterity in exploding d6, ties on it; entered by hand where the campaign
-        # rolls with real dice.
+        # The initiative comes only on its own (``initiative``), for the combat: its
+        # dexterity in exploding d6, ties on it; entered by hand where the campaign rolls
+        # with real dice. A character's is its quickness, a vehicle has none.
         self.assertEqual(
-            (foe.initiative.expression, foe.initiative.tiebreak),
+            [r.initiative for r in (character, npc, pet, car, foe)], [None] * 5
+        )
+        spec = self.provider.initiative(self.table, ref(self.serpent))
+        self.assertEqual(
+            (spec.expression, spec.tiebreak),
             (f"{self.serpent.dexterity}d6", (self.serpent.dexterity,) * 2),
         )
+        self.assertEqual(
+            self.provider.initiative(self.table, ref(self.character)).label,
+            "Initiative (*Schnelligkeit*W6)",
+        )
+        self.assertIsNone(self.provider.initiative(self.table, ref(self.car)))
         self.campaign.roll_on_site = False
         self.campaign.save()
-        self.assertTrue(
-            self.provider.resolve(self.table, ref(self.serpent)).initiative.manual
-        )
+        self.assertTrue(self.provider.initiative(self.table, ref(self.serpent)).manual)
         self.assertEqual(self.data(self.serpent)["health"], {"value": 12, "max": 12})
         self.assertEqual((foe.owner_user_ids, foe.mirrored_keys), ((), ()))
 
@@ -183,6 +208,33 @@ class RecordTests(TokenSourceTestCase):
             [r.reveals_fog for r in (character, pet, car, foe)],
             [True, False, False, False],
         )
+
+    def test_a_cold_state_resolves_no_initiative(self):
+        """A table's state resolves each source without its initiative (Taflor 0.8.0,
+        ``initiative(table, ref)``), so it reads no character's attributes. The combat
+        asks for it when a token joins. Five tokens: 11 queries, 13 before."""
+        tokens = [
+            place(self.table, record, self.gm)
+            for record in (self.character, self.npc, self.pet, self.serpent, self.ghoul)
+        ]
+        cache.clear()
+        with (
+            mock.patch.object(
+                sources, "initiative_of", wraps=sources.initiative_of
+            ) as initiative,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            api.snapshot(self.table)
+        self.assertEqual(initiative.call_count, 0)
+        self.assertFalse(
+            [q for q in queries.captured_queries if "characterattribute" in q["sql"]]
+        )
+        self.assertLessEqual(len(queries), 11)
+        with mock.patch.object(
+            sources, "initiative_of", wraps=sources.initiative_of
+        ) as initiative:
+            api.add_combatant(self.table, tokens[0].pk)
+        self.assertEqual(initiative.call_args.args[0], self.character)
 
     def test_a_master_tables_pregen_has_no_owner_and_its_health_is_the_tables(self):
         pregen = self.provider.resolve(self.master_table, ref(self.pregen))
@@ -213,6 +265,8 @@ class RecordTests(TokenSourceTestCase):
                     self.provider.resolve(table, source)
                 with self.assertRaises(LookupError):
                     self.provider.initial_data(table, source)
+                with self.assertRaises(LookupError):
+                    self.provider.initiative(table, source)
         with self.subTest("a pet at the master table"):
             with self.assertRaises(LookupError):
                 self.provider.resolve(self.master_table, ref(self.pet))
