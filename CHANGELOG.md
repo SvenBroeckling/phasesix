@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-07
+
+### Table
+- A roll on the table always reaches the table, even when it can't be saved in the campaign's
+  roll log. In a combat, every token rolls its initiative.
+
 ## [0.6.1] - 2026-12-07
 
 The table runs on Taflor 0.7.1.
@@ -135,7 +141,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.2...main
+[0.6.2]: https://lorebase.eu/sven/phasesix/compare/0.6.1...0.6.2
 [0.6.1]: https://lorebase.eu/sven/phasesix/compare/0.6.0...0.6.1
 [0.6.0]: https://lorebase.eu/sven/phasesix/compare/0.5.2...0.6.0
 [0.5.2]: https://lorebase.eu/sven/phasesix/compare/0.5.1...0.5.2
