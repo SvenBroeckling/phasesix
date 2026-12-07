@@ -1,4 +1,9 @@
 {
   "dice.successes": "Successes: {count} (on {minimum}+)",
-  "dice.system": "PhaseSix dice"
+  "dice.system": "PhaseSix dice",
+  "overlay.civic": "Civic score {score} ({stars} of 5 stars)",
+  "overlay.civicUnrated": "Civic score: unrated",
+  "overlay.civicStars": "civic stars",
+  "overlay.statusEffects": "status effects",
+  "overlay.statusMore": "{count} more status effects"
 }
