@@ -1,7 +1,7 @@
-// The phasesix plugin's token overlays: a character's status effects and civic stars, drawn by the
-// plugin in the place of Taflor's built-in ones (tokenOverlays, Taflor 0.8.0). The cases follow
-// Taflor's own tests of the built-ins (tests/js/test_token_overlays.mjs), so the plugin draws what
-// the core drew.
+// The phasesix plugin's token overlays: a character's status effects and civic stars
+// (tokenOverlays). Taflor's core drew them itself up to 0.8 and draws nothing of them since 0.9.0
+// (D4). The cases follow Taflor's old tests of those built-ins, so the plugin draws what the core
+// drew.
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -13,8 +13,7 @@ import { CLIENT_JS, fromTaflor } from "../../_testing/taflor.mjs";
 const { Element } = await fromTaflor("server/taflor_server/tests/js/dom.mjs");
 const { fakeHost, mountPlugin, readManifest } = await fromTaflor("testkit/index.js");
 const { registries } = await fromTaflor(`${CLIENT_JS}plugins/registry.js`);
-const { activeOverlays, hideSwitches, hideSwitchLabel, TokenOverlays } = await fromTaflor(`${CLIENT_JS}objects/tokenOverlays.js`);
-await fromTaflor(`${CLIENT_JS}objects/builtinOverlays.js`);
+const { activeOverlays, hideSwitches, hideSwitchLabel, overlayLabel, TokenOverlays } = await fromTaflor(`${CLIENT_JS}objects/tokenOverlays.js`);
 const { MAX_STATUS_BADGES, readCivic, readStatusEffects } = await import("../overlays.js");
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -52,36 +51,23 @@ async function mounted(t, lang = "en") {
   return plugin;
 }
 
-test("the plugin's overlays take the place of the core's, with the same slots, keys and switches", async (t) => {
-  const core = [
-    ["status", "core", "right", "status_effects", "hide_status"],
-    ["civic", "core", "above", "civic", "hide_civic"],
-  ];
-  assert.deepEqual(active(), core);
+test("the plugin brings both overlays with the core's old slots, keys and GM switches", async (t) => {
+  assert.deepEqual(active(), [], "the core draws none of its own");
   const plugin = await mounted(t);
   assert.deepEqual(active(), [
     ["phasesix:status", "phasesix", "right", "status_effects", "hide_status"],
     ["phasesix:civic", "phasesix", "above", "civic", "hide_civic"],
   ]);
-  // The GM keeps both switches, status effects first, named in the reader's language.
+  // The GM gets both switches, status effects first, named from the plugin's labels.
   assert.deepEqual(hideSwitches().map((one) => [one.key, one.keys, hideSwitchLabel(one)]), [
     ["hide_status", ["status_effects"], "Players see status effects"],
     ["hide_civic", ["civic"], "Players see civic stars"],
   ]);
-  assert.deepEqual(plugin.reports, []);
-  await plugin.unmount();
-  assert.deepEqual(active(), core, "switched off, the core draws them again");
-});
-
-test("the core's built-ins no longer draw once the plugin is on", async (t) => {
-  await mounted(t);
   const overlays = rendered(token({ ...CIVIC, ...EFFECTS(2) }));
   assert.deepEqual([...overlays.elements.keys()], ["phasesix:status", "phasesix:civic"]);
-  const all = [...overlays.slots.values()].flatMap((slot) => slot.children);
-  assert.equal(all.length, 2, "one element per overlay");
-  for (const element of all) {
-    assert.ok(!element.classList.contains("table-token__civic") && !element.classList.contains("table-token__status"), element.className);
-  }
+  assert.deepEqual(plugin.reports, []);
+  await plugin.unmount();
+  assert.deepEqual(active(), [], "switched off, nothing is drawn");
 });
 
 test("civic stars above the head: the score in the title, as many stars lit as it has", async (t) => {
@@ -161,5 +147,5 @@ test("in German: the titles, the switches and the effects' names", async (t) => 
   const discs = overlays.elements.get("phasesix:status");
   assert.equal(discs.children[0].title, "W0");
   assert.equal(discs.children.at(-1).getAttribute("aria-label"), "2 weitere Statuseffekte");
-  assert.deepEqual(hideSwitches().map((one) => one.label), ["Statuseffekte", "Bürgerwert-Sterne"]);
+  assert.deepEqual(hideSwitches().map(overlayLabel), ["Statuseffekte", "Bürgerwert-Sterne"]);
 });

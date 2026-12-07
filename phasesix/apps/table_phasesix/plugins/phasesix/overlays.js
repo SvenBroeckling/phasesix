@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * PhaseSix's token overlays (Taflor `tokenOverlays`, since 0.8.0), drawn as Taflor's core drew them
- * built in up to 0.7. They use the core's keys, so they take the place of its own overlays on every
- * token, and its GM switches, so the GM keeps "Players see …" and the flags already set:
+ * PhaseSix's token overlays (Taflor `tokenOverlays`), drawn as Taflor's core drew them built in up to
+ * 0.8. The core draws none of them since 0.9.0. They keep its keys and GM switches, so the GM keeps
+ * "Players see …" and the flags already set:
  *
  * - `status`: a character's status effects (`status_effects`) down its right edge as small discs,
  *   at most four, a fifth place counting the rest. Hidden from players by `hide_status`.
@@ -148,17 +148,14 @@ export function renderStatus(effects, element, t) {
 
 /**
  * Register both overlays, status first: the GM's switches list status effects before civic stars,
- * as the core's did.
- *
- * A def's `label` is the switch's "<label>" in "Players see <label>". The core looks it up in its
- * own labels only, so the def gets the text in the user's language rather than a key of this
- * plugin.
+ * as the core's did. A def's `label` is a key of this plugin's labels, the "<label>" of the GM's
+ * switch "Players see <label>".
  * @param {any} ctx  the plugin's context
  */
 export function registerOverlays(ctx) {
   const t = ctx.plugin.t;
   ctx.registry.tokenOverlays.register("status", {
-    label: t("overlay.statusEffects"),
+    label: "overlay.statusEffects",
     slot: "right",
     key: "status_effects",
     hiddenBy: "hide_status",
@@ -166,7 +163,7 @@ export function registerOverlays(ctx) {
     render: (/** @type {any} */ token, /** @type {HTMLElement} */ element) => renderStatus(readStatusEffects(token.data), element, t),
   });
   ctx.registry.tokenOverlays.register("civic", {
-    label: t("overlay.civicStars"),
+    label: "overlay.civicStars",
     slot: "above",
     key: "civic",
     hiddenBy: "hide_civic",

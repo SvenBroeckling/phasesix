@@ -9,7 +9,7 @@
  * - `dice.summary` writes "Successes: N (on M+)" under the total;
  * - the `diceSystems` entry `phasesix:phasesix` rolls PhaseSix dice on pages without a server;
  * - the `tokenOverlays` `status` and `civic` draw a character's status effects and civic stars
- *   (`overlays.js`), in the place of Taflor's built-in ones.
+ *   (`overlays.js`). Taflor draws neither since 0.9.0.
  *
  * A foe's role and tier in the token picker are the server's `SourceEntry.badges`.
  */
