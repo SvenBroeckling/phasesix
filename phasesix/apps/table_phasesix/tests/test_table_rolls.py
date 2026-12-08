@@ -14,9 +14,10 @@ from taflor_server.host import InitiativeSpec, RollResult
 from apps.campaigns.consumers import send_roll
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, CharacterFoe
-from apps.rules.models import Foe, FoeType
+from apps.rules.models import Foe, FoeType, Lineage
 from apps.table_phasesix import bridge, dice_system, roll_log
 from apps.table_phasesix.host import PhaseSixHost
+from apps.table_phasesix.tests.test_dice import ScriptedRng
 from apps.table_phasesix.tests.utils import create_table_world, make_table, make_token
 
 
@@ -65,12 +66,46 @@ class HostDiceTests(TestCase):
         self.assertEqual(self.host.manual_rolls(self.table), "all")
         self.assertEqual(self.host.manual_rolls(self.master_table), "none")
 
+    def test_evaluate_takes_the_minimum_from_the_checked_actor_only(self):
+        Lineage.objects.filter(pk=self.character.lineage_id).update(base_minimum_roll=4)
+        system = self.host.dice_system(self.table)
+
+        def sent(actor=None, **context):
+            # As Taflor's clean_context passes it: the sender's keys, and the
+            # checked actor under "taflor".
+            return {**context, "taflor": {"actor": actor, "token": None}}
+
+        character = bridge.source_ref("character", self.character.pk).as_dict()
+        foe = bridge.source_ref("foe", self.foe.pk).as_dict()
+        pet = bridge.source_ref("pet", self.pet.pk).as_dict()
+        cases = (
+            # (context, expression, ext)
+            # Taflor 0.10 passes an empty context.
+            ({}, "4d6+1", {"minimum": 5, "can_crit": True}),
+            (sent(minimum=1), "4d6+1", {"minimum": 5, "can_crit": True}),
+            (sent(character, minimum=1), "4d6+1", {"minimum": 4, "can_crit": True}),
+            (sent(foe, minimum=9), "4d6+1", {"minimum": 5, "can_crit": True}),
+            (sent(pet), "4d6+1", {"minimum": 5, "can_crit": True}),
+            # Burst fire rules crits out, and a d20 cannot crit whatever is sent.
+            (sent(character, can_crit=False), "2d6", {"minimum": 4, "can_crit": False}),
+            (sent(can_crit=True), "1d20", {"minimum": 5, "can_crit": False}),
+        )
+        for context, expression, ext in cases:
+            with self.subTest(context=context, expression=expression):
+                result = system.evaluate(
+                    system.parse(expression), context, random.Random(4)
+                )
+                self.assertEqual(result.ext, {"phasesix": ext})
+        # A forged minimum of 1 changes no class: one die of 1 fails.
+        result = system.evaluate(system.parse("1d6"), sent(minimum=1), ScriptedRng(1))
+        self.assertEqual(result.classes, ["fail"])
+
     def test_evaluate_gives_a_roll_result_the_core_can_send(self):
         system = self.host.dice_system(self.table)
         rng = random.Random(4)
-        result = system.evaluate(system.parse("4d6+1"), {"minimum": 4}, rng)
+        result = system.evaluate(system.parse("4d6+1"), {}, rng)
         self.assertIsInstance(result, RollResult)
-        self.assertEqual(result.ext, {"phasesix": {"minimum": 4, "can_crit": True}})
+        self.assertEqual(result.ext, {"phasesix": {"minimum": 5, "can_crit": True}})
         self.assertEqual(sum(face.value for face in result.dice) + 1, result.total)
         with mock.patch("taflor_server.protocol.group_send"):
             message = api.broadcast_roll(self.table, result, self.gm)

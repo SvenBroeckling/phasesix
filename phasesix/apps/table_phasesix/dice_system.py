@@ -38,6 +38,18 @@ def source_record(source):
     return bridge.record_of(ref)
 
 
+def actor_minimum(actor):
+    """The minimum roll of a roll's ``actor`` (a ``SourceRef`` dict or None): a
+    character's own, ``dice.DEFAULT_MINIMUM`` for a foe, a pet, another
+    provider's source and a roll for nobody."""
+    from apps.characters.models import Character
+
+    record = None if actor is None else source_record(actor)
+    if isinstance(record, Character):
+        return record.minimum_roll
+    return dice.DEFAULT_MINIMUM
+
+
 class PhaseSixDice:
     """Exploding D6, crits at 11 and 17, the success minimum and initiative by
     quickness or dexterity, for the tables of ``campaign`` (None at a master
@@ -53,7 +65,10 @@ class PhaseSixDice:
         return dice.parse(expression)
 
     def evaluate(self, plan, context, rng):
-        return result_of(dice.evaluate(plan, context, rng))
+        """The sender's ``context`` may rule out crits, nothing else: the
+        minimum is the checked actor's (``dice.roll_context``)."""
+        minimum = actor_minimum(dice.context_actor(context))
+        return result_of(dice.evaluate(plan, dice.roll_context(context, minimum), rng))
 
     def initiative(self, record, token):
         ref = api.source_of(token)
