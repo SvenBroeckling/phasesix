@@ -12,7 +12,7 @@
     <div class="sidebar-actions">
       {% trans 'Initiative' as initiative_word %}{% trans 'Initiative (*Dexterity*d6)' as initiative_description %}{% trans 'Roll Initiative' as initiative_label %}
       {% with header=object|stringformat:"s"|add:": "|add:initiative_word %}
-        {% include "characters/sidebar/_roll_button.html" with dice=object.foe.dexterity header=header description=initiative_description label=initiative_label character=object.character.id %}
+        {% include "characters/sidebar/_roll_button.html" with dice=object.foe.dexterity header=header description=initiative_description label=initiative_label character=object.character.id pet=object.pk %}
       {% endwith %}
       <div class="sidebar-action-row">
         <button type="button" class="btn sidebar-step"
@@ -33,16 +33,16 @@
 
   {% if may_edit %}
     {# Spend and restore the companion's own protection (rules/_foe_protection.html). #}
-    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roller=object protection_spend_url="characters:foe_spend_protection" protection_restore_url="characters:foe_restore_protection" protection_restore_all_url="characters:foe_restore_all_protection" protection_owner=object.pk protection_event="refresh-character-description,sidebar-right-refresh" protection_focus_id="companion" %}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roll_pet=object.pk roller=object protection_spend_url="characters:foe_spend_protection" protection_restore_url="characters:foe_restore_protection" protection_restore_all_url="characters:foe_restore_all_protection" protection_owner=object.pk protection_event="refresh-character-description,sidebar-right-refresh" protection_focus_id="companion" %}
   {% else %}
     {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True %}
   {% endif %}
 
   {% include "rules/_foe_features.html" with foe=object.foe %}
 
-  {# The plot-foe sidebar's actions (rules/_foe_actions_block.html), rolled by the pet's character under the pet's own name. #}
+  {# The plot-foe sidebar's actions (rules/_foe_actions_block.html), rolled by the pet's character under the pet's own name and with the pet's minimum. #}
   {% if may_edit %}
-    {% include "rules/_foe_actions_block.html" with foe=object.foe roll_character=object.character.id roller_name=object|stringformat:"s" %}
+    {% include "rules/_foe_actions_block.html" with foe=object.foe roll_character=object.character.id roll_pet=object.pk roller_name=object|stringformat:"s" %}
   {% else %}
     {% include "rules/_foe_actions_block.html" with foe=object.foe %}
   {% endif %}

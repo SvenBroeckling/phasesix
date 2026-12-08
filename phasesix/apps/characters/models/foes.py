@@ -6,6 +6,7 @@ from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models.character import Character, HealthTrackMixin
 from apps.rules import protection
+from apps.table_phasesix.dice import DEFAULT_MINIMUM
 from phasesix.models import ImageFocalPointMixin
 from phasesix.utils import translated_value
 
@@ -54,6 +55,14 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
                 self.image, geometry, crop=self.get_image_crop(crop), quality=99
             ).url
         return self.foe.get_image_url(geometry, crop)
+
+    @property
+    def minimum_roll(self):
+        """The minimum of the pet's own rolls, wherever they are made (its sheet
+        sidebar, its table panel, the table's tray). A pet has no minimum of its
+        own yet, so it rolls with the default 5+, never with its owner's. A pet's
+        minimum value would take its place here."""
+        return DEFAULT_MINIMUM
 
     @property
     def wounds_taken(self):

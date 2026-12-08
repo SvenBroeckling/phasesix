@@ -125,6 +125,8 @@ $(function () {
             header: elem.data('dice-header'),
             description: elem.data('dice-description'),
             character: elem.data('dice-character'),
+            // data-dice-pet: the character's pet the roll is for, which rolls with its own minimum.
+            pet: elem.data('dice-pet'),
             campaign: elem.data('dice-campaign'),
             foe_token: elem.data('dice-foe-token'),
             save_to: elem.data('dice-save-to'),

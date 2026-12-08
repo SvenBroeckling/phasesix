@@ -40,12 +40,13 @@ def source_record(source):
 
 def actor_minimum(actor):
     """The minimum roll of a roll's ``actor`` (a ``SourceRef`` dict or None): a
-    character's own, ``dice.DEFAULT_MINIMUM`` for a foe, a pet, another
-    provider's source and a roll for nobody."""
-    from apps.characters.models import Character
+    character's or a pet's own (``CharacterFoe.minimum_roll``),
+    ``dice.DEFAULT_MINIMUM`` for a foe, another provider's source and a roll for
+    nobody."""
+    from apps.characters.models import Character, CharacterFoe
 
     record = None if actor is None else source_record(actor)
-    if isinstance(record, Character):
+    if isinstance(record, Character | CharacterFoe):
         return record.minimum_roll
     return dice.DEFAULT_MINIMUM
 

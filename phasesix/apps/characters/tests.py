@@ -6577,6 +6577,12 @@ class CompanionSidebarTests(TestCase):
                 self.assertTrue(roll["data-dice-header"].startswith("Stormhowl: "))
                 self.assertEqual(roll["data-dice-character"], str(self.character.pk))
                 self.assertNotIn("data-dice-campaign", roll)
+        # Every roll of the sidebar is the pet's (its own minimum, SW35): its
+        # initiative and attributes here, its actions below.
+        self.assertGreater(len(rolls), len(attributes))
+        self.assertEqual(
+            {roll.get("data-dice-pet") for roll in rolls}, {str(self.pet.pk)}
+        )
 
         response, rolls = self.sidebar(self.viewer)
         self.assertContains(
@@ -6644,6 +6650,7 @@ class CompanionSidebarTests(TestCase):
         bite = [roll for roll in rolls if roll["data-dice-header"] == "Stormhowl: Bite"]
         self.assertEqual(len(bite), 1)
         self.assertEqual(bite[0]["data-dice-character"], str(self.character.pk))
+        self.assertEqual(bite[0]["data-dice-pet"], str(self.pet.pk))
         self.assertFalse(any("Watch" in roll["data-dice-header"] for roll in rolls))
         self.assertEqual(self.sidebar(self.viewer)[1], [])
 

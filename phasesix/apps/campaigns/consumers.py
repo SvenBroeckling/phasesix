@@ -324,6 +324,9 @@ class DiceConsumer(WebsocketConsumer):
                     else _("Only the game master may roll for the campaign.")
                 )
                 return
+            pet = self.roll_pet(target, data)
+            if pet is False:
+                return
             roll_and_send(
                 data.get("character", None),
                 data["roll"],
@@ -331,6 +334,8 @@ class DiceConsumer(WebsocketConsumer):
                 data.get("description"),
                 data.get("campaign", None),
                 data.get("save_to", None),
+                # A pet rolls with its own minimum, not its owner's.
+                minimum_roll=pet.minimum_roll if pet else None,
                 user=self.user,
                 # A foe roll is a campaign roll; only the GM makes those.
                 foe_token_id=(
@@ -368,6 +373,20 @@ class DiceConsumer(WebsocketConsumer):
         if target is None or target.ws_room_name != self.room_name:
             return None
         return target
+
+    def roll_pet(self, target, data):
+        """The pet (``CharacterFoe``) of the roll's character that ``data["pet"]``
+        names (its sidebar on the sheet), None for a roll that names none, False
+        for a pet that isn't the character's: nothing is rolled then."""
+        if not data.get("pet"):
+            return None
+        if not isinstance(target, Character):
+            return False
+        try:
+            pet = target.characterfoe_set.filter(id=data["pet"]).first()
+        except (TypeError, ValueError):
+            return False
+        return pet if pet is not None else False
 
     def may_roll(self, target):
         """Rolls follow the sheet's edit rights.

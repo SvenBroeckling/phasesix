@@ -17,8 +17,12 @@ from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType, Lineage
 from apps.table_phasesix import bridge, dice_system, roll_log
 from apps.table_phasesix.host import PhaseSixHost
-from apps.table_phasesix.tests.test_dice import ScriptedRng
-from apps.table_phasesix.tests.utils import create_table_world, make_table, make_token
+from apps.table_phasesix.tests.utils import (
+    ScriptedRng,
+    create_table_world,
+    make_table,
+    make_token,
+)
 
 
 def sent_messages(group_send):

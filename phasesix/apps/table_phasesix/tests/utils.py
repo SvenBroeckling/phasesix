@@ -13,6 +13,18 @@ Table = bridge.table_model()
 TableObject = bridge.object_model()
 
 
+class ScriptedRng:
+    """Draws the given numbers in order, then 1s."""
+
+    def __init__(self, *draws):
+        self.draws = list(draws)
+        self.sides = []
+
+    def randint(self, low, high):
+        self.sides.append(high)
+        return self.draws.pop(0) if self.draws else 1
+
+
 def create_table_world(test):
     """A campaign (only participants see it) with a GM, a player (one PC), a stranger and one
     table, and a master plot with a staff editor and one table."""
