@@ -6,6 +6,14 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
+The table runs on Taflor 0.12.1.
+
+### Table
+- The token picker's heading now reads "Tokens".
+- While a GM drags an object into the fog of war, players no longer see it move there.
+
 ## [0.9.0] - 2026-12-08
 
 The table runs on Taflor 0.11.0. Its new database tables for documents and the roll log stay empty
@@ -175,7 +183,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.9.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.10.0...main
+[0.10.0]: https://lorebase.eu/sven/phasesix/compare/0.9.0...0.10.0
 [0.9.0]: https://lorebase.eu/sven/phasesix/compare/0.8.2...0.9.0
 [0.8.2]: https://lorebase.eu/sven/phasesix/compare/0.8.1...0.8.2
 [0.8.1]: https://lorebase.eu/sven/phasesix/compare/0.8.0...0.8.1
