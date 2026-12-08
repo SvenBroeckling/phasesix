@@ -4,7 +4,8 @@
   the attribute's dice:
   - `roll_campaign` (campaign id) rolls for the campaign, `roll_foe_token` (table token uuid)
     anchors the dice on that token (the table's foe panel);
-  - `roll_character` (character id) rolls for that character (a companion on the sheet);
+  - `roll_character` (character id) rolls for that character (a companion on the sheet), with
+    `roll_pet` (the companion's id) for that pet and its own minimum;
     both through the campaign socket (campaign_socket.js, `.dice-roll`);
   - `pet_token` (a table pet token's uuid) asks the server to roll (table:pet_roll, the table's
     pet panel); the dice land on that token.
@@ -30,6 +31,7 @@
                 data-dice-header="{{ roller_name }}: {{ attribute.label }}"
                 data-dice-description="{{ roll_description }}"
                 {% if roll_character %}data-dice-character="{{ roll_character }}"{% endif %}
+                {% if roll_pet %}data-dice-pet="{{ roll_pet }}"{% endif %}
                 {% if roll_campaign %}data-dice-campaign="{{ roll_campaign }}"{% endif %}
                 {% if roll_foe_token %}data-dice-foe-token="{{ roll_foe_token }}"{% endif %}>
       {% endif %}

@@ -2124,6 +2124,40 @@ class DiceConsumerAuthorisationTests(TestCase):
                     self.assertEqual(len(self.refusals(consumer)), 0 if allowed else 1)
                     consumer.channel_layer.group_send.assert_not_called()
 
+    def test_a_pet_roll_names_a_pet_of_the_rolling_character(self, roll_and_send):
+        """A roll from a pet's sidebar sends ``pet``: the roll takes that pet's
+        minimum. A pet of another character, or one sent with a campaign roll,
+        rolls nothing; a roll without a pet leaves the minimum to the character."""
+        from apps.characters.models import CharacterFoe
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
+        )
+        pet = CharacterFoe.objects.create(character=self.player_character, foe=foe)
+        npc_pet = CharacterFoe.objects.create(character=self.npc, foe=foe)
+        for user, target, sent, minimum in (
+            (self.player, {"character": self.player_character.pk}, pet.pk, 5),
+            (self.player, {"character": self.player_character.pk}, None, None),
+            (self.game_master, {"character": self.npc.pk}, npc_pet.pk, 5),
+            (self.player, {"character": self.player_character.pk}, npc_pet.pk, False),
+            (self.player, {"character": self.player_character.pk}, "x", False),
+            (self.player, {"character": self.player_character.pk}, [1], False),
+            (self.game_master, {"campaign": self.campaign.pk}, pet.pk, False),
+        ):
+            with self.subTest(target=target, pet=sent):
+                roll_and_send.reset_mock()
+                consumer = self.consumer(user)
+
+                self.roll(consumer, pet=sent, **target)
+
+                if minimum is False:
+                    roll_and_send.assert_not_called()
+                else:
+                    self.assertEqual(
+                        roll_and_send.call_args.kwargs["minimum_roll"], minimum
+                    )
+
     def test_non_object_messages_are_ignored(self, roll_and_send):
         consumer = self.consumer(self.game_master)
 
@@ -2169,6 +2203,47 @@ class RollAnnouncementTests(TestCase):
                 else:
                     self.assertNotIn("latest_initiative", event["message"])
                     self.assertNotIn("character_id", event["message"])
+
+
+@patch("apps.campaigns.consumers._send_to_discord")
+@patch("apps.campaigns.consumers.broadcast_roll")
+@patch("apps.campaigns.consumers.get_channel_layer")
+class PetSocketRollTests(TestCase):
+    """A pet's roll from its sidebar on the sheet rolls with the pet's own minimum
+    (5+, a pet has none of its own yet); the roll stays its owner's."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.models import CharacterFoe
+        from apps.rules.models import Foe, FoeType, Lineage
+
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
+        Lineage.objects.filter(pk=cls.player_character.lineage_id).update(
+            base_minimum_roll=4
+        )
+        cls.pet = CharacterFoe.objects.create(
+            character=cls.player_character,
+            foe=Foe.objects.create(
+                name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
+            ),
+        )
+
+    def test_the_pet_rolls_with_5_and_its_owner_with_their_own(self, layer, *_):
+        from unittest.mock import AsyncMock
+
+        layer.return_value.group_send = AsyncMock()
+        consumer = DiceConsumerAuthorisationTests.consumer(self, self.player)
+        for sent, minimum in ((self.pet.pk, 5), (None, 4)):
+            with self.subTest(pet=sent):
+                DiceConsumerAuthorisationTests.roll(
+                    self, consumer, character=self.player_character.pk, pet=sent
+                )
+
+                roll = Roll.objects.latest("pk")
+                self.assertEqual(
+                    (roll.character, roll.character_foe, roll.minimum_roll),
+                    (self.player_character, None, minimum),
+                )
 
 
 class RollButtonVisibilityTests(TestCase):

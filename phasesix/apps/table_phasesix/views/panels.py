@@ -452,7 +452,8 @@ class PetRollView(View):
     the dice, the client sends none.
 
     The roll is its owner's character's, for the pet (``send_roll`` with
-    ``character_foe_id``): it shows on every table of the campaign and lands on the token
+    ``character_foe_id``), with the pet's own minimum (``CharacterFoe.minimum_roll``,
+    not the owner's): it shows on every table of the campaign and lands on the token
     whose panel rolled. An initiative roll also goes into the combat if that token is a
     combatant (``store_pet_initiative``).
     ``{"status": "ok"|"manual", "roll_id"}``; ``manual`` when the campaign rolls real dice.
@@ -487,6 +488,7 @@ class PetRollView(View):
             f"{max(dice, 1)}d6",
             header,
             description,
+            minimum_roll=pet.minimum_roll,
             user=request.user,
             character_foe_id=pet.pk,
             # The dice land on the token whose panel rolled.

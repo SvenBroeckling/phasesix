@@ -3,7 +3,8 @@
   A roll of a sidebar: the primary action, first in `.sidebar-actions`.
   Takes `dice` (number of d6) or `dice_roll` (a whole roll string such as "2d6+1"), `header`,
   optional `description`, `label` and `save_to` (data-dice-save-to), and who rolls:
-  `character` (id), or `campaign` (id) with optional `foe_token` (a table token's uuid, the dice
+  `character` (id) with optional `pet` (the id of that character's pet the roll is for, which rolls
+  with its own minimum), or `campaign` (id) with optional `foe_token` (a table token's uuid, the dice
   land on it; the table's foe panel).
   `compact` shows only the dice (an entry's head); `aria_label` then names the roll.
   A pool (`dice`) of 0 or less can't be rolled on its own (the rulebook, BR2: only with bonus or destiny dice, no
@@ -16,7 +17,8 @@
         data-dice-roll="{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}d6{% endif %}"
         data-dice-header="{{ header }}"
         data-dice-description="{{ description|default:'' }}"{% if character %}
-        data-dice-character="{{ character }}"{% endif %}{% if campaign %}
+        data-dice-character="{{ character }}"{% endif %}{% if pet %}
+        data-dice-pet="{{ pet }}"{% endif %}{% if campaign %}
         data-dice-campaign="{{ campaign }}"{% endif %}{% if foe_token %}
         data-dice-foe-token="{{ foe_token }}"{% endif %}{% if save_to %}
         data-dice-save-to="{{ save_to }}"{% endif %}>

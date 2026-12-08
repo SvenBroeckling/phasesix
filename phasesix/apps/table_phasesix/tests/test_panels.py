@@ -14,9 +14,10 @@ from taflor_server import api
 from taflor_server import dice as taflor_dice
 
 from apps.armory.models import ProtectionType
+from apps.campaigns.consumers import send_roll
 from apps.campaigns.models import Roll
 from apps.characters.models import Character, CharacterFoe
-from apps.rules.models import Foe, FoeAction, FoeResistanceOrWeakness
+from apps.rules.models import Foe, FoeAction, FoeResistanceOrWeakness, Lineage
 from apps.table_phasesix.tests.foe_blocks import DiceRolls, FoeBlocks, equip_foe
 from apps.table_phasesix.tests.test_host import page_config
 from apps.table_phasesix.tests.test_table_rolls import sent_messages
@@ -752,6 +753,28 @@ class PetPanelTests(TestCase):
         # An attribute roll changes no initiative.
         self.post(self.player, "table:pet_roll", pk=second.pk, mode="dexterity")
         self.assertEqual(initiatives()[second.pk], -99)
+
+    def test_the_pet_rolls_with_its_own_minimum_not_its_owners(self, *_):
+        """A pet has no minimum of its own yet: 5+, whatever its owner rolls with."""
+        Lineage.objects.filter(pk=self.character.lineage_id).update(base_minimum_roll=4)
+        self.assertEqual(Character.objects.get(pk=self.character.pk).minimum_roll, 4)
+        for mode in ("mind", "initiative"):
+            with self.subTest(mode=mode):
+                response = self.post(self.player, "table:pet_roll", mode=mode)
+                saved = Roll.objects.get(pk=response.json()["roll_id"])
+                self.assertEqual(
+                    (saved.character, saved.character_foe, saved.minimum_roll),
+                    (self.character, self.pet, 5),
+                )
+        response = self.post(
+            self.player, "table:pet_action_roll", action_pk=self.bite.pk
+        )
+        self.assertEqual(
+            Roll.objects.get(pk=response.json()["roll_id"]).minimum_roll, 5
+        )
+        # The owner's own rolls keep the owner's minimum.
+        owner_roll = send_roll(self.character.pk, "2d6", "Hit", "")
+        self.assertEqual((owner_roll.character_foe, owner_roll.minimum_roll), (None, 4))
 
     def test_real_dice_roll_nothing(self, send, *_):
         self.campaign.__class__.objects.filter(pk=self.campaign.pk).update(
