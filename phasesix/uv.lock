@@ -1525,7 +1525,7 @@ requires-dist = [
     { name = "redis", extras = ["hiredis"], specifier = ">=8.2.0" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "sorl-thumbnail", specifier = ">=13.5.0" },
-    { name = "taflor-server", specifier = "==0.11.0" },
+    { name = "taflor-server", specifier = "==0.12.1" },
     { name = "weasyprint", specifier = ">=70.0" },
 ]
 provides-extras = ["prod"]
@@ -2233,11 +2233,11 @@ wheels = [
 
 [[package]]
 name = "taflor-protocol"
-version = "0.11.0"
+version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/5f/9f/2b2b22935f491f64cdde26e87958bfc30decff5df3d937142022f765dfb7/taflor_protocol-0.11.0.tar.gz", hash = "sha256:2907dc71511b1a527cb483ee205fb1cd731c7ea673b4391308fba470b302d949", size = 128077, upload-time = "2026-12-08T03:52:57.309Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/67/b10a03737befcfa4595a3deafe80531d73edad86fa00b2eae7dc8d85fcfe/taflor_protocol-0.12.1.tar.gz", hash = "sha256:ebd661767265e2123c31e76d8bd9328a0ea6756b01aa64aa09f305a384531a91", size = 129307, upload-time = "2026-12-08T05:57:00.814Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2f/2e/f5646d47f286cb51ac7a29e28e68bb9f2b1b639c03ac963375338b9c69e2/taflor_protocol-0.11.0-py3-none-any.whl", hash = "sha256:4e8410e1c7780dd0208bf26b5d5f718819ebc66e03137873fd24e1c373e6e7e9", size = 119539, upload-time = "2026-12-08T03:52:55.843Z" },
+    { url = "https://files.pythonhosted.org/packages/46/21/ad6e5eacb27dff7daaa81fe16520871b64a564f4ea404bf95ab6139a51c4/taflor_protocol-0.12.1-py3-none-any.whl", hash = "sha256:baa9945e16824f2a1f390f11ff84d441347191a685db4c9b1e364fb4b945def1", size = 120378, upload-time = "2026-12-08T05:56:59.373Z" },
 ]
 
 [package.optional-dependencies]
@@ -2247,7 +2247,7 @@ validate = [
 
 [[package]]
 name = "taflor-server"
-version = "0.11.0"
+version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bleach" },
@@ -2262,9 +2262,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "whitenoise" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/83/8d/7a9a050babf0f5240ef129d507e6e4fba57642d650b2d52ca47f7aa83234/taflor_server-0.11.0.tar.gz", hash = "sha256:b0cd6f382c7ec8eeb757f2a9efa949dee0ce9e618473a4e4e18ca8d07aee08ee", size = 6169163, upload-time = "2026-12-08T03:53:02.449Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/fb/4cc69646f18859d538885ec3b5a3fd930d1aaacb6a7eb77e1074db7f33d8/taflor_server-0.12.1.tar.gz", hash = "sha256:2d99c95dfe33f611e90b7b34afca0b1488534b9d9db8093a1bd8ed6a91248be6", size = 6208117, upload-time = "2026-12-08T05:57:06.398Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/f4/e798feb98b6c4eb57899fbb2692a574ac290c5bf2f953b6ca8896f45bd3e/taflor_server-0.11.0-py3-none-any.whl", hash = "sha256:c726a4df03beee92b1595e13eeacdbb4d00f512815b257b11e106b58f2416191", size = 6526233, upload-time = "2026-12-08T03:52:59.812Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/71/8f3d50c6e11bc5f7f1cd818e0c55e558e62715d1a05008d6708995dd8389/taflor_server-0.12.1-py3-none-any.whl", hash = "sha256:7270345da9d486e49ea8e848e4913570843e25125df18d9c8377e889a42d9338", size = 6569661, upload-time = "2026-12-08T05:57:03.549Z" },
 ]
 
 [[package]]
