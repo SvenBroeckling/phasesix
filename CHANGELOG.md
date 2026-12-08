@@ -6,6 +6,14 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-08
+
+The table runs on Taflor 0.12.2.
+
+### Table
+- A rotated path, measurement, image or note that the fog of war only partly covers is now hidden
+  from players.
+
 ## [0.10.0] - 2026-12-08
 
 The table runs on Taflor 0.12.1.
@@ -183,7 +191,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.10.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.10.1...main
+[0.10.1]: https://lorebase.eu/sven/phasesix/compare/0.10.0...0.10.1
 [0.10.0]: https://lorebase.eu/sven/phasesix/compare/0.9.0...0.10.0
 [0.9.0]: https://lorebase.eu/sven/phasesix/compare/0.8.2...0.9.0
 [0.8.2]: https://lorebase.eu/sven/phasesix/compare/0.8.1...0.8.2
