@@ -6,6 +6,16 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-08
+
+The table runs on Taflor 0.11.0. Its new database tables for documents and the roll log stay empty
+on PhaseSix.
+
+### Table
+- A table roll now takes the minimum roll of the rolling character, as on the character sheet.
+  Foes and pets roll with 5+.
+- The fog of war also hides long objects that only reach into a fogged area with one end.
+
 ## [0.8.2] - 2026-12-08
 
 ### Table
@@ -165,7 +175,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.8.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.9.0...main
+[0.9.0]: https://lorebase.eu/sven/phasesix/compare/0.8.2...0.9.0
 [0.8.2]: https://lorebase.eu/sven/phasesix/compare/0.8.1...0.8.2
 [0.8.1]: https://lorebase.eu/sven/phasesix/compare/0.8.0...0.8.1
 [0.8.0]: https://lorebase.eu/sven/phasesix/compare/0.7.0...0.8.0
