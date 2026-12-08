@@ -14,6 +14,10 @@ Taflor's core rolls plain ``NdS±M``. PhaseSix adds its own rules here
   or ``fail`` when no die reaches the minimum.
 - ``ext.phasesix`` carries ``{minimum, can_crit}`` for the client plugin's chips
   and its successes line.
+- A table roll's ``context`` comes from the sender. It may rule out crits
+  (``{"can_crit": False}``, burst fire), never choose the minimum: that is the
+  minimum of the roll's actor, which Taflor checks and puts under
+  ``context["taflor"]["actor"]`` (``roll_context``, ``context_actor``).
 - Initiative: a character rolls its quickness in D6, a foe or a pet its
   dexterity, at least one die. Where the campaign rolls with real dice, it is
   entered by hand.
@@ -162,11 +166,36 @@ def ext(minimum, crits):
     return {SYSTEM_ID: {"minimum": int(minimum), "can_crit": bool(crits)}}
 
 
+#: Taflor's key in a roll's context: the server's checked ``{"actor", "token"}``
+#: (``taflor_server.dice.CONTEXT_SERVER_KEY``), never the sender's.
+CONTEXT_SERVER_KEY = "taflor"
+
+
+def context_actor(context):
+    """The ``SourceRef`` dict of the actor Taflor checked for a roll and put
+    into its ``context``, or None: a roll for nobody, and Taflor 0.10, which
+    passes an empty context."""
+    server = context.get(CONTEXT_SERVER_KEY) if isinstance(context, dict) else None
+    actor = server.get("actor") if isinstance(server, dict) else None
+    return actor if isinstance(actor, dict) else None
+
+
+def roll_context(context, minimum=DEFAULT_MINIMUM):
+    """The context ``evaluate`` rolls a table roll with: ``minimum`` (the
+    actor's), and ``can_crit`` False only when the sender's ``context`` rules
+    crits out. The sender's own ``minimum`` and a ``can_crit`` of True count
+    for nothing."""
+    checked = {"minimum": minimum}
+    if isinstance(context, dict) and context.get("can_crit") is False:
+        checked["can_crit"] = False
+    return checked
+
+
 def clean_context(context):
-    """The roll's minimum and whether it may crit, from the ``context`` a
-    roll is evaluated with (``{"minimum": 4, "can_crit": False}``), or the
-    defaults for a table roll, whose context is empty. A minimum below 1 is
-    1: every die succeeds either way."""
+    """The roll's minimum and whether it may crit, from a checked context
+    (``roll_context``) or a roll's ``ext.phasesix``
+    (``{"minimum": 4, "can_crit": False}``), with the defaults for what it
+    lacks. A minimum below 1 is 1: every die succeeds either way."""
     context = context if isinstance(context, dict) else {}
     minimum = context.get("minimum")
     if isinstance(minimum, bool) or not isinstance(minimum, int):
@@ -175,8 +204,9 @@ def clean_context(context):
 
 
 def evaluate(plan, context, rng):
-    """Roll ``plan`` with ``rng`` (``random`` or a ``random.Random``): the
-    fields of a ``RollResult`` as a dict."""
+    """Roll ``plan`` with ``rng`` (``random`` or a ``random.Random``) and a
+    checked ``context`` (``roll_context``): the fields of a ``RollResult`` as
+    a dict."""
     minimum, crits_allowed = clean_context(context)
     throws = [throw_die(plan.sides, rng) for _die in range(plan.count)]
     crits = can_crit(plan.sides, crits_allowed)

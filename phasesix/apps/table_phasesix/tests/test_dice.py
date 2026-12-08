@@ -98,6 +98,30 @@ class EvaluateTests(SimpleTestCase):
         d20 = dice.evaluate(dice.RollPlan(1, 20), {}, ScriptedRng(20))
         self.assertEqual(d20["dice"], [{"value": 20, "sides": 20, "exploded": False}])
 
+    def test_the_sender_may_rule_out_crits_but_never_choose_the_minimum(self):
+        actor = {"provider": "phasesix", "kind": "character", "id": "7"}
+        cases = (
+            # (sent context, actor, checked context)
+            ({}, None, {"minimum": 5}),
+            (None, None, {"minimum": 5}),
+            ({"minimum": 1}, None, {"minimum": 5}),
+            ({"can_crit": True}, None, {"minimum": 5}),
+            ({"can_crit": "false"}, None, {"minimum": 5}),
+            ({"can_crit": False}, None, {"minimum": 5, "can_crit": False}),
+            # A key "taflor" is the server's: Taflor drops the sender's.
+            ({"taflor": {"actor": actor, "token": "3"}}, actor, {"minimum": 5}),
+            ({"taflor": {"actor": None, "token": None}}, None, {"minimum": 5}),
+            ({"taflor": "forged"}, None, {"minimum": 5}),
+        )
+        for context, expected_actor, checked in cases:
+            with self.subTest(context=context):
+                self.assertEqual(dice.context_actor(context), expected_actor)
+                self.assertEqual(dice.roll_context(context), checked)
+        self.assertEqual(
+            dice.roll_context({"minimum": 1, "can_crit": False}, 7),
+            {"minimum": 7, "can_crit": False},
+        )
+
     def test_a_chain_of_sixes_ends(self):
         result = dice.evaluate(dice.RollPlan(1, 6), {}, ScriptedRng(*[6] * 100))
         self.assertEqual(len(result["dice"]), dice.MAX_CHAIN + 1)
