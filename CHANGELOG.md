@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-08
+
+### Table
+- A roll on the table takes its minimum roll from the rolling character, never from what the
+  browser sends. With Taflor 0.10.0 nothing changes yet: table rolls keep the minimum roll 5+.
+
 ## [0.8.1] - 2026-12-07
 
 The table runs on Taflor 0.10.0. Nothing changes for players or GMs.
@@ -159,7 +165,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.8.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.8.2...main
+[0.8.2]: https://lorebase.eu/sven/phasesix/compare/0.8.1...0.8.2
 [0.8.1]: https://lorebase.eu/sven/phasesix/compare/0.8.0...0.8.1
 [0.8.0]: https://lorebase.eu/sven/phasesix/compare/0.7.0...0.8.0
 [0.7.0]: https://lorebase.eu/sven/phasesix/compare/0.6.2...0.7.0
