@@ -6,6 +6,16 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
+The table runs on Taflor 1.0.0. Its new database table for server extensions stays empty on
+PhaseSix.
+
+### Table
+- The dice log names a player's own roll.
+- The dice in the roll card and in the dice log are sorted highest first again.
+- Long rows in the dice log wrap their dice.
+
 ## [0.10.2] - 2026-12-08
 
 ### Characters
@@ -197,7 +207,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.10.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.0...main
+[0.11.0]: https://lorebase.eu/sven/phasesix/compare/0.10.2...0.11.0
 [0.10.2]: https://lorebase.eu/sven/phasesix/compare/0.10.1...0.10.2
 [0.10.1]: https://lorebase.eu/sven/phasesix/compare/0.10.0...0.10.1
 [0.10.0]: https://lorebase.eu/sven/phasesix/compare/0.9.0...0.10.0
