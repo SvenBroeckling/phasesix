@@ -20,7 +20,7 @@ from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
 from apps.table_phasesix import dice, showcase
-from apps.table_phasesix.rolls import broadcast_roll
+from apps.table_phasesix.rolls import broadcast_roll, landing_token, without_foe_name
 
 logger = logging.getLogger(__name__)
 
@@ -222,13 +222,9 @@ def send_roll(
             random,
         )
         values = sorted(dice.die_values(result["dice"]), reverse=True)
-        roll_obj = Roll.objects.create(
+        roll_obj = Roll(
             campaign=ctx["campaign"],
             character=ctx["character"],
-            # A long foe or action name must not break the roll.
-            header=header[: Roll._meta.get_field("header").max_length]
-            if header
-            else header,
             description=description,
             roll_string=roll_string,
             results_csv=",".join(str(value) for value in values),
@@ -237,6 +233,8 @@ def send_roll(
             can_crit=can_crit,
             character_foe_id=character_foe_id,
         )
+        roll_obj.header = _saved_header(roll_obj, header, token_id)
+        roll_obj.save()
 
         latest_initiative = None
         if save_to == "initiative" and ctx["character"]:
@@ -253,6 +251,19 @@ def send_roll(
         _send_roll_link_to_channel(ctx, roll_string, header)
 
     return None
+
+
+def _saved_header(roll_obj, header, token_id):
+    """The header ``roll_obj`` is saved and announced with. A roll for a foe token
+    hidden from the players leaves the foe's name out (``rolls.without_foe_name``):
+    "Bite", not "Ghoul: Bite". The campaign page, its roll history and Discord show
+    the header to everyone, the GM included. Cut to the field's length, so a long
+    foe or action name doesn't break the roll."""
+    if header and token_id is not None:
+        token = landing_token(roll_obj, token_id)
+        if token is not None and token.hidden_from_players:
+            header = without_foe_name(header, token)
+    return header[: Roll._meta.get_field("header").max_length] if header else header
 
 
 class DiceConsumer(WebsocketConsumer):

@@ -44,7 +44,9 @@ def plain_wiki_text(text, world=None):
             return label.strip()
         if slug not in names:
             candidates = pages()
-            target = candidates.filter(slug=slug).first() if candidates else None
+            target = (
+                candidates.filter(slug=slug).first() if candidates is not None else None
+            )
             names[slug] = target.get_wiki_link_text() if target else slug
         return names[slug]
 
