@@ -123,7 +123,7 @@ class HostDiceTests(TestCase):
         pet_token = make_token(self.table, "Hound", character_foe=self.pet)
         character_token = make_token(self.table, "PC", character=self.character)
         loose = api.create_object(self.table, self.gm, api.KIND_NOTE, {"x": 0, "y": 0})
-        dexterity = InitiativeSpec("3d6", (3, 3), label="Initiative (*Dexterity*d6)")
+        dexterity = InitiativeSpec("3d6", (3, 3), label="Initiative (Dexterity d6)")
         self.assertEqual(system.initiative(None, foe_token), dexterity)
         self.assertEqual(system.initiative(None, pet_token), dexterity)
         # No quickness row: one die.
@@ -180,7 +180,7 @@ class SheetRollTests(TestCase):
                 kwargs.pop("character_id", self.character.pk),
                 kwargs.pop("roll_string", "3d6"),
                 kwargs.pop("header", "Shooting"),
-                "",
+                kwargs.pop("description", ""),
                 user=kwargs.pop("user", self.player),
                 **kwargs,
             )
@@ -189,10 +189,16 @@ class SheetRollTests(TestCase):
         self, group_send, *_
     ):
         token = make_token(self.table, "PC", character=self.character)
-        roll = self.roll(minimum_roll=4, can_crit=False)
+        roll = self.roll(
+            minimum_roll=4, can_crit=False, header="**Aim**", description="*Steady*hand"
+        )
         roll.refresh_from_db()
         sent = sent_messages(group_send)
         gm_message = sent[self.table.gm_group][0]
+        # The sheet's Markdown is for the campaign page; the table shows plain text.
+        self.assertEqual(
+            (gm_message["header"], gm_message["description"]), ("Aim", "Steady hand")
+        )
         self.assertEqual(gm_message["token_id"], str(token.pk))
         self.assertEqual(gm_message["roller"], "Player character")
         self.assertEqual(gm_message["actor"], token.source)
@@ -298,6 +304,22 @@ class SheetRollTests(TestCase):
         self.assertIsNone(players["token_id"])
         self.assertIsNone(players["actor"])
         self.assertTrue(roll.entry["hidden"])
+        # Nor does the header name the hidden foe; a visible one's keeps its name.
+        self.assertEqual(players["header"], "Bite")
+        self.assertEqual(roll.entry["header"], "Bite")
+        group_send.reset_mock()
+        visible = make_token(self.table, "Wolf 3", foe=self.foe)
+        self.roll(
+            character_id=None,
+            campaign_id=self.campaign.pk,
+            header="Wolf: Bite",
+            user=self.gm,
+            token_id=str(visible.pk),
+        )
+        self.assertEqual(
+            sent_messages(group_send)[self.table.players_group][0]["header"],
+            "Wolf: Bite",
+        )
 
     def test_a_campaign_without_tables_keeps_its_roll_off_the_tables(
         self, group_send, *_

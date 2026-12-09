@@ -138,12 +138,14 @@ export function successes(roll) {
 }
 
 /**
- * The `dice.summary` provider, with the plugin's `t`: "Successes: 3 (on 5+)", plain text.
+ * The `dice.summary` provider, with the plugin's `t`: "Successes: 3 (on 5+)", plain text. None
+ * for an initiative roll: only its total counts.
  * @param {(key: string, vars?: Record<string, unknown>) => string} t
  * @returns {(roll: any) => string | null}
  */
 export function summaryWith(t) {
   return (roll) => {
+    if (roll?.initiative === true) return null;
     const line = successes(roll);
     return line ? t("dice.successes", line) : null;
   };

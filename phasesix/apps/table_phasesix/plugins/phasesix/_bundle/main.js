@@ -75,6 +75,7 @@ function successes(roll) {
 __name(successes, "successes");
 function summaryWith(t) {
   return (roll) => {
+    if (roll?.initiative === true) return null;
     const line = successes(roll);
     return line ? t("dice.successes", line) : null;
   };

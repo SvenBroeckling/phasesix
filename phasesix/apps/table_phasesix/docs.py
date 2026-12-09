@@ -40,6 +40,7 @@ from taflor_server.host import SourceRef, get_host
 from apps.knowledge.docs import Doc, absolute_url, link
 from apps.table_phasesix import bridge
 from apps.table_phasesix.providers import adventure, world
+from apps.table_phasesix.wiki_text import plain_wiki_text
 from apps.worlds import resolve
 
 docs = api.docs
@@ -101,6 +102,29 @@ def table_world(scope):
     if scope.plot is not None:
         return resolve.plot_world(scope.plot)
     return None
+
+
+def plain_table_texts(doc, fields):
+    """``fields`` of an MCP write to a table's object list or one of its objects, with
+    wiki links in a text (``text`` of a new note or GM info, ``data.text`` of a change)
+    as their link text: the table renders no wiki links (``wiki_text``). Other
+    documents' fields come back as they are."""
+    if not isinstance(doc, (docs.ObjectsIndex, docs.ObjectDoc)) or not isinstance(
+        fields, dict
+    ):
+        return fields
+
+    def doc_world():
+        table = bridge.table_model().objects.filter(pk=doc.table).first()
+        return None if table is None else table_world(bridge.scope_of(table))
+
+    fields = dict(fields)
+    if isinstance(fields.get("text"), str):
+        fields["text"] = plain_wiki_text(fields["text"], doc_world)
+    data = fields.get("data")
+    if isinstance(data, dict) and isinstance(data.get("text"), str):
+        fields["data"] = {**data, "text": plain_wiki_text(data["text"], doc_world)}
+    return fields
 
 
 class PhaseSixDocHost(docs.DefaultDocHost):
@@ -613,7 +637,12 @@ def upload(doc, fields, file, filename=""):
             )
     except ValidationError as error:
         raise ValidationError(f"keep_as: {' '.join(error.messages)}") from None
-    return obj, {"kept_as": {"kind": keep_as, **(kept or {})}}
+    kept_as = {"kind": keep_as, **(kept or {})}
+    # The kept handout's or location's document, as the object document names it.
+    item = plot_item(obj)
+    if item is not None:
+        kept_as["path"] = item["path"]
+    return obj, {"kept_as": kept_as}
 
 
 # -- the prompt's notes on building a table ------------------------------------------

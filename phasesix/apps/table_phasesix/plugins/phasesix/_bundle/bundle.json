@@ -2,7 +2,7 @@
   "format": 1,
   "plugin": "phasesix",
   "entry": "main.js",
-  "sources": "a32a25f8f78cbd7e630112b4256158362c5168672fb0cbcb572f2e0fef755928",
+  "sources": "43a96e4ff8058f578689e16ef59ad56431bbc1c45de8a0baf6494ed2651d3288",
   "bundler": "esbuild@0.28.2",
   "files": [
     "main.js",

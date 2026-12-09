@@ -704,7 +704,7 @@ class UploadUrlTest(KnowledgeTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(
             response.json(),
-            {"path": "/llm/img/x.md", "image": "https://example.com/media/image.png"},
+            {"path": "/img/x.md", "image": "https://example.com/media/image.png"},
         )
         self.assertEqual(ImageDoc.uploads, [("npc.png", image_bytes(), self.OPTIONS)])
         response = self.put(url)
@@ -717,7 +717,7 @@ class UploadUrlTest(KnowledgeTestCase):
         file = SimpleUploadedFile("Map.gif", image_bytes("GIF"))
         response = self.curl.post(url, {"file": file, "caption": "ignored"})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["path"], "/llm/img/x.md")
+        self.assertEqual(response.json()["path"], "/img/x.md")
         self.assertEqual(
             ImageDoc.uploads[1], ("map.gif", image_bytes("GIF"), self.OPTIONS)
         )

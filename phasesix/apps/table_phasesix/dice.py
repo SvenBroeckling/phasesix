@@ -221,6 +221,24 @@ def evaluate(plan, context, rng):
     }
 
 
+#: Markdown emphasis, ``*word*`` or ``**word**``: the campaign page renders it, the table
+#: shows a roll's texts as they are.
+EMPHASIS_RE = re.compile(r"(\*{1,2})(?=\S)(.+?)(?<=\S)\1")
+
+
+def plain_text(text):
+    """``text`` without Markdown emphasis, a space kept where the emphasis ran into a
+    word: "Initiative (*Quickness*d6)" becomes "Initiative (Quickness d6)"."""
+    if not text:
+        return text
+
+    def plain(match):
+        rest = text[match.end() : match.end() + 1]
+        return match.group(2) + (" " if rest.isalnum() else "")
+
+    return EMPHASIS_RE.sub(plain, text)
+
+
 def initiative(source, roll_on_site=True):
     """How ``source`` rolls initiative, as the fields of an ``InitiativeSpec``:
     ``{"expression", "tiebreak", "label"}``, ``{"manual": True}`` when the
@@ -238,11 +256,11 @@ def initiative(source, roll_on_site=True):
     if isinstance(source, Character):
         quickness = _attribute(source, "quickness")
         dice, tiebreak = quickness, (quickness, _attribute(source, "deftness"))
-        label = _("Initiative (*Quickness*d6)")
+        label = plain_text(_("Initiative (*Quickness*d6)"))
     elif isinstance(source, CharacterFoe | Foe):
         dice = (source.foe if isinstance(source, CharacterFoe) else source).dexterity
         tiebreak = (dice, dice)
-        label = _("Initiative (*Dexterity*d6)")
+        label = plain_text(_("Initiative (*Dexterity*d6)"))
     else:
         return None
     if not roll_on_site:

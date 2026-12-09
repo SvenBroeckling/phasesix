@@ -408,6 +408,8 @@ def tool_write(ctx, args):
     if not isinstance(fields, dict):
         raise ToolError("'fields' must be an object of field values.")
     doc = open_doc(ctx, _string(args, "path"))
+    # The table shows no wiki links: a note's or GM info's text gets their link text.
+    fields = table_docs.plain_table_texts(doc, fields)
     # A table file stored by a failing write goes with its row.
     with remove_files_on_error(), transaction.atomic():
         path = doc.write(fields)
@@ -904,7 +906,8 @@ class UploadUrlView(View):
     def upload(self, ctx, request, payload):
         """The JSON answer to the upload in ``request`` with the signed ``payload``."""
         path, url = signed_upload(ctx, request, payload["path"], payload["options"])
-        return {"path": mirror_path(path), "image": url}
+        # The document path the tools take, not the mirror's.
+        return {"path": path, "image": url}
 
 
 class TableUploadUrlView(UploadUrlView):
@@ -928,7 +931,7 @@ class TableUploadUrlView(UploadUrlView):
         with remove_files_on_error(), transaction.atomic():
             obj, kept = table_docs.upload(doc, payload["options"], file, filename)
         return {
-            "path": mirror_path(api.docs.object_path(obj)),
+            "path": api.docs.object_path(obj),
             "id": str(obj.pk),
             "kind": obj.kind,
             "file": absolute_url(obj.file.url),

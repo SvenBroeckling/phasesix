@@ -8,8 +8,6 @@ their link text and gallery images left out. Pages with neither are left out. Th
 what the MCP's ``wiki_item`` creator takes from sources.md.
 """
 
-import re
-
 from django.db.models import Q
 from django.utils.translation import gettext as _
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
@@ -22,14 +20,11 @@ from apps.table_phasesix.providers.adventure import (
     note_spec,
     thumbnail_url,
 )
+from apps.table_phasesix.wiki_text import plain_wiki_text
 
 #: The most pages one browse lists; a search finds the others.
 MAX_PAGES = 30
 MAX_QUERY_LENGTH = 100
-#: ``[[slug]]`` or ``[[slug|text]]`` link another page; ``{{slug|css}}`` shows a gallery
-#: image.
-WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
-WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
 
 
 def table_world(table, user=None):
@@ -60,18 +55,7 @@ def pages_of(world):
 
 def note_text(page):
     """The page's text with wiki links as their link text and gallery images left out."""
-    names = {}
-
-    def link(match):
-        slug, text = match.group(1).strip(), match.group(2)
-        if text and text.strip():
-            return text.strip()
-        if slug not in names:
-            target = pages_of(page.world).filter(slug=slug).first()
-            names[slug] = target.get_wiki_link_text() if target else slug
-        return names[slug]
-
-    return WIKI_LINK_RE.sub(link, WIKI_IMAGE_RE.sub("", page.text or ""))
+    return plain_wiki_text(page.text or "", page.world)
 
 
 class WorldLibrary:

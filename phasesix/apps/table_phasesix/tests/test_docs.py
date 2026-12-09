@@ -23,7 +23,7 @@ from apps.knowledge.tests.utils import (
     create_user,
     image_bytes,
 )
-from apps.plots.models import Handout, PlotElement, PlotFoe
+from apps.plots.models import Handout, Location, PlotElement, PlotFoe
 from apps.rules.models import Extension, Foe, FoeType
 from apps.table_phasesix import bridge
 from apps.table_phasesix.host import PhaseSixHost
@@ -62,6 +62,8 @@ class FakeLibrary:
         self.specs = specs
         self.kept = []
         self.refuse = None
+        # The plot a keep links a real handout or location in, as the adventure does.
+        self.plot = None
 
     def browse(self, table, user, query, path):
         return self.entries.get(path, [])
@@ -75,6 +77,9 @@ class FakeLibrary:
         if self.refuse:
             raise api.KeepRefused(self.refuse)
         self.kept.append((obj.pk, kind, name))
+        if self.plot is not None:
+            model = Handout if kind == "handout" else Location
+            bridge.link_plot_item(obj, model.objects.create(plot=self.plot, name=name))
         return {"name": name, "url": "/plots/1/"}
 
 
@@ -266,6 +271,25 @@ class TableDocsTest(KnowledgeTestCase):
         text = self.write({"kind": "wiki_item", "page": "wiki 5"}, expect_error=True)
         self.assertIn("no library for a wiki_item", text)
 
+    def test_written_texts_get_link_text_for_wiki_links(self):
+        """The table renders no wiki links: a note's or GM info's text written through
+        the MCP gets their link text, on create and on change."""
+        note = self.created(
+            self.write({"kind": "note", "text": "In [[bielefeld|Bielefeld]]."})
+        )
+        gminfo = self.created(
+            self.write({"kind": "gminfo:gminfo", "text": "Ask [[henny|Henny]]."})
+        )
+        self.assertEqual(
+            [note.data["text"], gminfo.data["text"]], ["In Bielefeld.", "Ask Henny."]
+        )
+        self.write(
+            {"data": {"text": "Near [[waldhoehe|Waldhöhe]] and [[lindenhof]]."}},
+            path=f"/tables/{self.table.pk}/objects/{note.pk}.md",
+        )
+        note.refresh_from_db()
+        self.assertEqual(note.data["text"], "Near Waldhöhe and lindenhof.")
+
     def upload(self, fields, data=None):
         text = self.call("table_upload_url", path=self.objects_path, fields=fields)
         url = urlsplit(re.search(r"https?://\S+/llm/table-upload/\S+", text)[0]).path
@@ -275,18 +299,27 @@ class TableDocsTest(KnowledgeTestCase):
             )
 
     def test_an_upload_keeps_its_picture_in_the_plot(self):
+        self.adventure.plot = self.plot
         response = self.upload({"kind": "map", "name": "Cave", "columns": 10})
         self.assertEqual(response.status_code, 201, response.content)
         answer = response.json()
+        location = Location.objects.get(plot=self.plot, name="Cave")
+        # Paths the read tool takes, not the mirror's (/llm/...).
         self.assertEqual(
-            answer["kept_as"], {"kind": "location", "name": "Cave", "url": "/plots/1/"}
+            answer["kept_as"],
+            {
+                "kind": "location",
+                "name": "Cave",
+                "url": "/plots/1/",
+                "path": f"/plots/{self.plot.pk}/locations/{location.pk}.md",
+            },
         )
         self.assertEqual(self.adventure.kept, [(mock.ANY, "location", "Cave")])
         obj = TableObject.objects.get(pk=answer["id"])
         self.assertEqual((obj.kind, obj.name), (api.KIND_MAP, "Cave"))
-        self.assertEqual(
-            answer["path"], f"/llm/tables/{self.table.pk}/objects/{obj.pk}.md"
-        )
+        self.assertEqual(answer["path"], f"/tables/{self.table.pk}/objects/{obj.pk}.md")
+        self.assertIn('kind: "map"', self.call("read", path=answer["path"]))
+        self.adventure.plot = None
 
         for fields, why in (
             ({"kind": "image", "name": "Note", "keep_as": "none"}, 'keep_as is "none"'),
