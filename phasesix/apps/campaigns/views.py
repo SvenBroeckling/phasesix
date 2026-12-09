@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -438,9 +439,24 @@ class CampaignDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["may_join"] = self.kwargs.get("hash", "") == self.object.campaign_hash
-        context["may_edit"] = self.object.may_edit(self.request.user)
-        context["is_player"] = self.object.is_player(self.request.user)
+        user = self.request.user
+        invited = self.kwargs.get("hash", "") == self.object.campaign_hash
+        context["may_edit"] = self.object.may_edit(user)
+        context["is_player"] = self.object.is_player(user)
+        # A player who opens the invite link again gets their characters, not
+        # the join dialog: it would offer them a second predefined character.
+        own_characters = list(self.object.characters_played_by(user))
+        context["own_characters"] = own_characters
+        context["may_join"] = invited and not own_characters
+        context["plays_already"] = invited and bool(own_characters)
+        # Everyone else who is not in the campaign learns how to join it.
+        context["needs_invite"] = not invited and not (
+            context["may_edit"] or context["is_player"]
+        )
+        if context["plays_already"] and self.object.allows_custom_characters:
+            context["campaign_character_creation_url"] = (
+                campaign_character_creation_url(self.object)
+            )
         context["may_view_rolls"] = self.object.may_view_rolls(self.request.user)
         context["may_view_settings"] = self.object.may_view_settings(self.request.user)
         context["invite_link"] = self.request.build_absolute_uri(
@@ -873,21 +889,42 @@ class XhrSwitchCharacterNPCView(View):
 class ClaimPregenView(LoginRequiredMixin, View):
     """A joining player takes one of the campaign plot's free predefined
     characters (join dialog). The invite hash must be the campaign's current
-    one; the row is locked, so a character already taken is refused."""
+    one; the row is locked, so a character already taken is refused. A player
+    who already plays a character in the campaign gets no second one: the
+    user's row is locked too, so two claims sent at once cannot both pass."""
 
     def post(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
         if not valid_invite(campaign, kwargs["hash"]):
             raise PermissionDenied()
         with transaction.atomic():
-            pregen = (
-                campaign.free_pregens()
-                .select_for_update(of=("self",))
-                .filter(pk=kwargs["character_pk"])
-                .first()
+            get_user_model().objects.select_for_update().filter(
+                pk=request.user.pk
+            ).first()
+            own_characters = list(campaign.characters_played_by(request.user))
+            if own_characters:
+                pregen = None
+            else:
+                pregen = (
+                    campaign.free_pregens()
+                    .select_for_update(of=("self",))
+                    .filter(pk=kwargs["character_pk"])
+                    .first()
+                )
+                if pregen is not None:
+                    pregen.claim(request.user)
+        if own_characters:
+            messages.error(
+                request,
+                _("You already play %(characters)s in %(campaign)s.")
+                % {
+                    "characters": get_text_list(
+                        [character.name for character in own_characters], _("and")
+                    ),
+                    "campaign": campaign.name,
+                },
             )
-            if pregen is not None:
-                pregen.claim(request.user)
+            return HttpResponseRedirect(campaign.get_absolute_url())
         if pregen is None:
             messages.error(
                 request,
@@ -899,6 +936,11 @@ class ClaimPregenView(LoginRequiredMixin, View):
                     kwargs={"slug": campaign.slug, "hash": kwargs["hash"]},
                 )
             )
+        messages.success(
+            request,
+            _("You now play %(character)s in %(campaign)s.")
+            % {"character": pregen.name, "campaign": campaign.name},
+        )
         return HttpResponseRedirect(pregen.get_absolute_url())
 
 
@@ -1069,6 +1111,9 @@ def join_context(request, campaign):
         )
     return {
         "free_pregens": pregens,
+        # A player who has a character here takes no second predefined one
+        # (ClaimPregenView refuses it), but may create an own character.
+        "own_characters": list(campaign.characters_played_by(request.user)),
         "may_create_character": campaign.allows_custom_characters,
         "invite_url": reverse(
             "campaigns:detail",

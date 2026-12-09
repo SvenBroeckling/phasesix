@@ -32,7 +32,9 @@
           <span class="character-points-label">{% trans "Character Points" %}</span>
         </div>
         <p class="character-points-help">{% trans 'Excess points will become the new characters initial reputation.' %}</p>
-        <form action="{% url 'characters:create_character_constructed' pk=character.id %}" method="post">
+        {# character_creation.js asks before finishing with points left (#finish-character-confirm). #}
+        <form action="{% url 'characters:create_character_constructed' pk=character.id %}" method="post"
+              id="finish-character-form" data-finish-character-form>
           {% csrf_token %}
           <div class="alert alert-danger character-warnings {% if not warnings %}d-none{% endif %}">
             {% for warning in warnings %}
@@ -80,6 +82,15 @@
       </div>
     </section>
 
+    {# Phones: the points and the finish button stay at the bottom of the screen while the cards scroll. #}
+    <div class="character-construction-phonebar d-md-none">
+      <span class="character-construction-phonebar-points">
+        <span class="template-points">{{ character.remaining_template_points }}</span>
+        {% trans "Character Points" %}
+      </span>
+      <button type="submit" form="finish-character-form" class="btn btn-success btn-sm">{% trans 'Finish Character' %}</button>
+    </div>
+
     <section class="character-preview d-none" aria-live="polite">
       <div
         hx-trigger="intersect,refresh-fragments from:document,refresh-character-character from:document"
@@ -88,4 +99,30 @@
     </section>
   </div>
 
+  <div class="modal fade" id="finish-character-confirm" tabindex="-1" aria-labelledby="finish-character-confirm-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content atmospheric-modal">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="finish-character-confirm-title">{% trans "Points left" %}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          <p class="character-points-display mt-0">
+            <span class="character-points-value" data-finish-character-points>{{ character.remaining_template_points }}</span>
+            <span class="character-points-label">{% trans "Character Points" %}</span>
+          </p>
+          <p class="mb-0">
+            {% blocktranslate trimmed %}
+              If you finish now, the points left become reputation. You can spend it on templates on the character
+              sheet later.
+            {% endblocktranslate %}
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Keep choosing" %}</button>
+          <button type="button" class="btn btn-success" data-finish-character-anyway>{% trans "Finish Character" %}</button>
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock %}

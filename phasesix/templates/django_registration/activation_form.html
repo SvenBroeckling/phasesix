@@ -19,7 +19,13 @@
               <i class="fas fa-unlock-alt" aria-hidden="true"></i>
             </div>
             <h1>{% trans "Activate account" %}</h1>
-            <p class="lead mb-4">{% trans "Confirm your account to continue to your character." %}</p>
+            <p class="lead mb-4">
+              {% if joins_campaign %}
+                {% trans "Confirm your account, then you can join the campaign." %}
+              {% else %}
+                {% trans "Confirm your account to continue to your character." %}
+              {% endif %}
+            </p>
             <form action="" method="post">
               {% csrf_token %}
               <input type="hidden" name="next" value="{{ next }}">

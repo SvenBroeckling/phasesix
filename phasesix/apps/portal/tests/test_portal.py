@@ -48,6 +48,7 @@ from apps.portal.views import (
     ActivationView,
     PasswordResetView,
     RegistrationCompleteView,
+    joins_campaign,
 )
 from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Foe, FoeProtection
@@ -181,6 +182,18 @@ class ActivationViewTests(SimpleTestCase):
 
         images.filter.assert_called_once_with(world=request.world)
         self.assertEqual(context["lead_image"], lead_image)
+
+    def test_the_activation_page_knows_a_campaign_invite(self):
+        # Its text then speaks of joining the campaign.
+        for next_url, expected in (
+            ("/campaigns/hausgeist-7/invite/abc123", True),
+            ("/campaigns/hausgeist-7", False),
+            ("/new/data/23/24/51/abc123/pc/", False),
+            ("", False),
+            ("/no/such/page/", False),
+        ):
+            with self.subTest(next_url=next_url):
+                self.assertEqual(joins_campaign(next_url), expected)
 
 
 class ActivationCompleteViewTests(SimpleTestCase):

@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}
+  The characters the visitor already plays in the campaign, linked to their
+  sheets (``own_characters``): the join dialog and the invite page show them
+  instead of the predefined characters.
+{% endcomment %}
+{% blocktranslate count counter=own_characters|length trimmed %}
+  You already play this character in the campaign:
+{% plural %}
+  You already play these characters in the campaign:
+{% endblocktranslate %}
+{% for character in own_characters %}<a href="{{ character.get_absolute_url }}">{{ character.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}

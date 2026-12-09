@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}
+  Above the campaign page (CampaignDetailView): a player who opens the invite
+  link again finds their characters here instead of the join dialog, and a
+  visitor who is not in the campaign learns that joining needs the invite link.
+{% endcomment %}
+{% if plays_already %}
+  <p class="campaign-join-notice">
+    <i class="fas fa-user-check" aria-hidden="true"></i>
+    <span>
+      {% include "campaigns/_own_characters.html" %}
+      {% if campaign_character_creation_url %}
+        <a class="ms-1" href="{{ campaign_character_creation_url }}">{% trans "Create another character" %}</a>
+      {% endif %}
+    </span>
+  </p>
+{% elif needs_invite %}
+  <p class="campaign-join-notice">
+    <i class="fas fa-envelope-open-text" aria-hidden="true"></i>
+    <span>
+      {% blocktranslate trimmed with t_gm=object.created_by %}
+        To join this campaign, ask {{ t_gm }} for the invite link.
+      {% endblocktranslate %}
+    </span>
+  </p>
+{% endif %}

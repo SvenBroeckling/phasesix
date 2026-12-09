@@ -334,6 +334,12 @@ class Campaign(ModelWithImage):
         """The player characters of this campaign, without NPCs."""
         return self.character_set.filter(plot__isnull=True)
 
+    def characters_played_by(self, user):
+        """The player characters ``user`` plays in this campaign, by name."""
+        if not user or not user.is_authenticated:
+            return self.character_set.none()
+        return self.player_characters().filter(created_by=user).order_by("name")
+
     def rule_extensions(self):
         """World, epoch and extensions: what a character of this campaign uses."""
         Extension = apps.get_model("rules", "Extension")

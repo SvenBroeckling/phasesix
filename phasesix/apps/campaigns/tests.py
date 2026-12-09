@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages import get_messages
 from django.db import connection
 from django.forms import modelform_factory
 from django.template import Context
@@ -1724,6 +1725,33 @@ class PregenJoinTests(TestCase):
         )
         self.assertTrue(self.campaign.is_player(self.newcomer))
         self.assertNotIn(self.wanderer, self.campaign.free_pregens())
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)][-1:],
+            [
+                gettext("You now play %(character)s in %(campaign)s.")
+                % {"character": "Wanderer", "campaign": "Pregen campaign"}
+            ],
+        )
+
+        # Who plays a character here gets no second one, not even a free one:
+        # the newcomer who just took the wanderer, and the hero's player.
+        for user, played in ((self.newcomer, "Wanderer"), (self.player, "Hero")):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.post(self.claim_url(self.thief))
+                self.assertRedirects(
+                    response,
+                    self.campaign.get_absolute_url(),
+                    fetch_redirect_response=False,
+                )
+                self.assertEqual(
+                    [str(m) for m in get_messages(response.wsgi_request)][-1:],
+                    [
+                        gettext("You already play %(characters)s in %(campaign)s.")
+                        % {"characters": played, "campaign": "Pregen campaign"}
+                    ],
+                )
+                self.assertIn(self.thief, self.campaign.free_pregens())
 
         # Too late: someone else has it.
         self.client.force_login(self.late)
@@ -1741,6 +1769,57 @@ class PregenJoinTests(TestCase):
         )
         self.wanderer.refresh_from_db()
         self.assertEqual(self.wanderer.created_by, self.newcomer)
+
+    def test_the_invite_link_opens_the_join_dialog_for_newcomers_only(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # The page header needs a backdrop.
+        self.campaign.backdrop_image = SimpleUploadedFile(
+            "backdrop.gif",
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+            b"\x00\x02\x02D\x01\x00;",
+            content_type="image/gif",
+        )
+        self.campaign.save()
+        invite = reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
+        plain = self.campaign.get_absolute_url()
+        # (user, url): may_join (the dialog opens by itself), plays_already
+        # (their characters instead), needs_invite (how to join).
+        for user, url, expected in (
+            (self.newcomer, invite, (True, False, False)),
+            (None, invite, (True, False, False)),
+            (self.game_master, invite, (True, False, False)),
+            (self.player, invite, (False, True, False)),
+            (None, plain, (False, False, True)),
+            (self.newcomer, plain, (False, False, True)),
+            (self.player, plain, (False, False, False)),
+            (self.game_master, plain, (False, False, False)),
+        ):
+            with self.subTest(user=str(user), url=url):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                context = self.client.get(url).context
+                self.assertEqual(
+                    (
+                        context["may_join"],
+                        context["plays_already"],
+                        context["needs_invite"],
+                    ),
+                    expected,
+                )
+                self.assertEqual(
+                    context["own_characters"],
+                    [self.hero] if user == self.player else [],
+                )
+
+        # The join dialog itself offers the hero's player no predefined one.
+        self.client.force_login(self.player)
+        self.assertEqual(self.join().context["own_characters"], [self.hero])
 
     def test_table_tokens_change_hands_with_the_character(self):
         from apps.rules.models import Foe, FoeType

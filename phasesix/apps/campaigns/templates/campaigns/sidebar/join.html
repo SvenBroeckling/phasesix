@@ -2,7 +2,9 @@
 {% comment %}
   The join dialog (invite link): the campaign plot's free predefined characters
   to pick from, and "Create a new character" while the campaign allows it
-  (apps.campaigns.views.join_context).
+  (apps.campaigns.views.join_context). A player who already has a character
+  here sees it instead of the predefined ones (ClaimPregenView refuses a
+  second one).
 {% endcomment %}
 <div class="row">
   <div class="col-12">
@@ -12,7 +14,9 @@
       {% endblocktrans %}
     </p>
 
-    {% if free_pregens %}
+    {% if own_characters %}
+      <p>{% include "campaigns/_own_characters.html" %}</p>
+    {% elif free_pregens %}
       <section class="plot-picker mb-3" aria-labelledby="join-pregens">
         <div>
           <h3 class="plot-picker-title" id="join-pregens">{% trans "Choose a predefined character" %}</h3>
