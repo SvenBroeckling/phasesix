@@ -39,7 +39,7 @@ dependencies = [
     # hiredis: the compiled reply parser, which redis-py uses when it is installed.
     "redis[hiredis]>=8.2.0",
     # The virtual table (SPEC of Taflor §12, the PhaseSix host in apps.table_phasesix).
-    "taflor-server==1.0.0",
+    "taflor-server==1.0.1",
     "django-oauth-toolkit>=3.4.2",
 ]
 
