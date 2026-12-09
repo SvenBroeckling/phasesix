@@ -286,7 +286,13 @@ class SheetRollTests(TestCase):
                 for messages in sent_messages(group_send).values():
                     self.assertTrue(all("token_id" not in m for m in messages))
 
-    def test_a_hidden_wolfs_panel_rolls_on_that_wolf(self, group_send, *_):
+    def test_a_hidden_wolfs_panel_rolls_on_that_wolf(
+        self, group_send, send_to_channel, send_to_discord
+    ):
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            discord_integration=True,
+            discord_webhook_url="https://discord.example/api/webhooks/1/token",
+        )
         hidden = make_token(self.table, "Wolf 1", foe=self.foe)
         hidden.hidden = True
         hidden.save(update_fields=["hidden"])
@@ -304,10 +310,20 @@ class SheetRollTests(TestCase):
         self.assertIsNone(players["token_id"])
         self.assertIsNone(players["actor"])
         self.assertTrue(roll.entry["hidden"])
-        # Nor does the header name the hidden foe; a visible one's keeps its name.
-        self.assertEqual(players["header"], "Bite")
+
+        # Nor does the header name the hidden foe, at the table, on the campaign
+        # page, in the saved roll (its history) and on Discord. A visible one's
+        # keeps its name.
+        def headers():
+            return (
+                sent_messages(group_send)[self.table.players_group][-1]["header"],
+                send_to_channel.call_args.args[1].header,
+                Roll.objects.latest("pk").header,
+                send_to_discord.call_args.args[0].header,
+            )
+
         self.assertEqual(roll.entry["header"], "Bite")
-        group_send.reset_mock()
+        self.assertEqual(headers(), ("Bite",) * 4)
         visible = make_token(self.table, "Wolf 3", foe=self.foe)
         self.roll(
             character_id=None,
@@ -316,10 +332,7 @@ class SheetRollTests(TestCase):
             user=self.gm,
             token_id=str(visible.pk),
         )
-        self.assertEqual(
-            sent_messages(group_send)[self.table.players_group][0]["header"],
-            "Wolf: Bite",
-        )
+        self.assertEqual(headers(), ("Wolf: Bite",) * 4)
 
     def test_a_campaign_without_tables_keeps_its_roll_off_the_tables(
         self, group_send, *_
