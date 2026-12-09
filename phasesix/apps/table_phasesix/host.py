@@ -57,7 +57,15 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import brand, bridge, defaults, dice_system, props, roll_log
+from apps.table_phasesix import (
+    brand,
+    bridge,
+    defaults,
+    dice_system,
+    props,
+    roll_log,
+    wiki_text,
+)
 from apps.table_phasesix.providers import adventure, world
 
 HOST_ID = bridge.PROVIDER_ID
@@ -240,6 +248,13 @@ class PhaseSixHost(DefaultHost):
         for extend in _extenders():
             meta.update(extend(obj, for_gm))
         return meta
+
+    def note_text(self, table, obj, text, for_gm):
+        """Wiki links in a note or GM info as links to the pages of the table's world
+        (Taflor 1.1.0, SPEC §5.8): shown only, ``data.text`` keeps them as typed. The
+        same for both roles: the players of a campaign may view its world, and PhaseSix
+        has no wiki pages for the GM alone."""
+        return wiki_text.linked_wiki_text(text, world.table_world(table))
 
     # -- libraries (SW5) ------------------------------------------------------------
 

@@ -1,13 +1,15 @@
 """The world library (``providers.world``): pages of the table's world wiki on the table."""
 
 import json
+from unittest import skipUnless
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from taflor_server import api
+from taflor_server import api, shaping
 
 from apps.rules.models import Extension
+from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import world as world_library
 from apps.table_phasesix.tests.utils import TableObject, create_table_world, image_bytes
 from apps.worlds.models import WikiPage, World
@@ -174,6 +176,58 @@ class WorldLibraryTests(TestCase):
             (note.kind, note.name, note.hidden), (api.KIND_NOTE, "Market", False)
         )
         self.assertEqual(note.data, {"text": "Next to the harbour and the gate."})
+
+    def test_note_texts_link_the_wiki_pages_of_the_tables_world(self):
+        """``note_text`` (Taflor 1.1.0): wiki links in a stored note link the pages of the
+        table's world when shown; a page the world has no active one of, and every page
+        of a table without a world, shows its label."""
+        self.city.slug = "harbour-city"
+        self.city.short_name_de = self.city.short_name_en = "the *harbour*"
+        self.city.save()
+        text = (
+            "Ask [[harbour-city]] and [[market|the stalls]] about [[nowhere|Nowhere]], "
+            "[[hidden-market|it]] and [[foreign-market]].{{gallery-image|left}}"
+        )
+        self.hidden.slug, self.foreign.slug = "hidden-market", "foreign-market"
+        for page in (self.hidden, self.foreign):
+            page.save()
+        self.market.slug = "market"
+        self.market.save()
+        host = PhaseSixHost()
+        linked = (
+            rf"Ask [the \*harbour\*]({self.city.get_absolute_url()}) and "
+            f"[the stalls]({self.market.get_absolute_url()}) about Nowhere, it and "
+            "foreign-market."
+        )
+        # PhaseSix has no GM-only wiki pages: both roles get the same links.
+        for for_gm in (True, False):
+            with self.subTest(for_gm=for_gm):
+                self.assertEqual(host.note_text(self.table, None, text, for_gm), linked)
+        self.assertEqual(
+            host.note_text(self.table, None, "No links.", False), "No links."
+        )
+        self.world.is_active = False
+        self.world.save()
+        self.assertEqual(
+            host.note_text(self.table, None, text, False),
+            "Ask harbour-city and the stalls about Nowhere, it and foreign-market.",
+        )
+
+    @skipUnless(
+        hasattr(shaping, "host_has_note_text"), "the installed Taflor has no note_text"
+    )
+    def test_a_shown_note_links_the_page_and_keeps_its_text(self):
+        self.market.slug = "market"
+        self.market.save()
+        text = "See [[market|the stalls]]."
+        note = api.create_object(
+            self.table, self.gm, api.KIND_NOTE, {"x": 0, "y": 0, "data": {"text": text}}
+        )
+        html = shaping.shape(note, for_gm=False)["html"]
+        self.assertIn(f'href="{self.market.get_absolute_url()}"', html)
+        self.assertIn('target="_blank"', html)
+        note.refresh_from_db()
+        self.assertEqual(note.data["text"], text)
 
     def test_hidden_adds_images_and_texts_hidden(self):
         image = self.added(f"page:{self.city.pk}")
