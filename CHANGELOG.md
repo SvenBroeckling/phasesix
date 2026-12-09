@@ -6,6 +6,22 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-09
+
+### Table
+- A player who took a pregen owns its token on the campaign's tables: they can move it and roll
+  its initiative, and it clears the fog of war.
+- Plot texts that come to the table show the names of wiki pages instead of `[[...]]` links.
+- When the game master rolls for a foe whose token is hidden, the roll no longer names the foe,
+  neither at the table nor on the campaign page, in the roll history or on Discord.
+- Roll descriptions at the table no longer show Markdown asterisks, and initiative rolls no
+  longer show a success count.
+
+### MCP
+- Uploads to a table answer with the path of the new object's document and of the kept handout
+  or location.
+- Wiki links written into table texts are turned into names.
+
 ## [0.11.2] - 2026-12-09
 
 ### Campaigns
@@ -232,7 +248,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.3...main
+[0.11.3]: https://lorebase.eu/sven/phasesix/compare/0.11.2...0.11.3
 [0.11.2]: https://lorebase.eu/sven/phasesix/compare/0.11.1...0.11.2
 [0.11.1]: https://lorebase.eu/sven/phasesix/compare/0.11.0...0.11.1
 [0.11.0]: https://lorebase.eu/sven/phasesix/compare/0.10.2...0.11.0
