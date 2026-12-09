@@ -6,12 +6,13 @@ test_vehicle_tokens and test_pets (their source and placing parts)."""
 
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import translation
-from taflor_server import api
+from taflor_server import api, shaping
 from taflor_server.host import SourceBadge, SourceRef
 from taflor_server.operations import TOKEN_SIZE
 from taflor_server.testing.sockets import TableSocketTestMixin, receive_until
@@ -21,6 +22,7 @@ from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.providers.tokens import PhaseSixTokens, extend_object
 from apps.table_phasesix.tests.token_fixtures import (
+    character,
     create_sources,
     place,
     ref,
@@ -191,7 +193,7 @@ class RecordTests(TokenSourceTestCase):
         )
         self.assertEqual(
             self.provider.initiative(self.table, ref(self.character)).label,
-            "Initiative (*Schnelligkeit*W6)",
+            "Initiative (Schnelligkeit W6)",
         )
         self.assertIsNone(self.provider.initiative(self.table, ref(self.car)))
         self.campaign.roll_on_site = False
@@ -239,6 +241,38 @@ class RecordTests(TokenSourceTestCase):
         self.assertEqual(set(pregen.mirrored_keys), {"status_effects", "civic"})
         # Its health is only the starting value.
         self.assertIn("health", self.data(self.pregen, self.master_table))
+
+    def test_a_claimed_pregen_is_its_players_character(self):
+        """A pregen a player took from the campaign's plot keeps ``is_pregen`` and is
+        their player character on the campaign's tables: its tokens and its pets' are
+        theirs (owner, frame, fog), also when placed after the claim (HGF2)."""
+        claimer = get_user_model().objects.create_user("table-claimer")
+        pregen = character(
+            self,
+            "Claimed pregen",
+            self.gm,
+            plot=self.campaign.get_or_create_plot(),
+            is_pregen=True,
+        )
+        pregen.claim(claimer)
+        pregen.refresh_from_db()
+        self.assertTrue(pregen.is_pregen)
+        pet = pregen.characterfoe_set.create(foe=self.ghoul, name="Bello")
+
+        record = self.provider.resolve(self.table, ref(pregen))
+        self.assertEqual(record.owner_user_ids, (claimer.pk,))
+        self.assertEqual(record.frame_user_id, claimer.pk)
+        self.assertTrue(record.reveals_fog)
+        self.assertEqual(
+            self.provider.resolve(self.table, ref(pet)).owner_user_ids, (claimer.pk,)
+        )
+        self.assertIn(
+            "Claimed pregen",
+            self.names(self.provider.list(self.table, self.gm, "", "character", {})),
+        )
+        token = place(self.table, pregen, self.gm)
+        self.assertTrue(shaping.controls(token, claimer))
+        self.assertFalse(shaping.controls(token, self.player))
 
     def test_sources_outside_the_table_are_unknown(self):
         refused = {

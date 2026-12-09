@@ -7,9 +7,10 @@ as one roll (``api.broadcast_game_roll``, one ``roll_id``). PhaseSix logs it its
 """
 
 from taflor_server import api
+from transmeta import get_real_fieldname_in_each_language
 
 from apps.campaigns.models import Roll
-from apps.table_phasesix import bridge, dice_system
+from apps.table_phasesix import bridge, dice, dice_system
 
 
 def broadcast_roll(roll_obj, result, user=None, token_id=None):
@@ -23,7 +24,8 @@ def broadcast_roll(roll_obj, result, user=None, token_id=None):
     a token of the actor the core picks (one the players see if there is one). Without
     it the actor is the rolling pet or character. The players of a table where that
     token is hidden don't learn who rolled, and the entry is ``hidden`` when it is hidden
-    on any table.
+    on any table. The header of a hidden foe's roll leaves its name out
+    (``without_foe_name``): the players see "Bite", not "Ghoul: Bite".
     """
     campaign = roll_obj.campaign
     if campaign is None:
@@ -32,13 +34,17 @@ def broadcast_roll(roll_obj, result, user=None, token_id=None):
     if game is None:
         return None
     token = landing_token(roll_obj, token_id)
+    # The sheets' texts carry Markdown for the campaign page; the table shows them as is.
+    header = dice.plain_text(roll_obj.header or "")
+    if token is not None and token.hidden_from_players:
+        header = without_foe_name(header, token)
     entry = api.broadcast_game_roll(
         game,
         dice_system.result_of(result),
         user,
         name=_name(roll_obj),
-        header=roll_obj.header or "",
-        description=roll_obj.description or "",
+        header=header,
+        description=dice.plain_text(roll_obj.description or ""),
         actor=api.source_of(token) if token is not None else _actor(roll_obj),
         tokens=None if token is None else {token.table_id: token.pk},
     )
@@ -74,6 +80,29 @@ def landing_token(roll_obj, token_id):
             return token
         return None
     return None
+
+
+def without_foe_name(header, token):
+    """``header`` without the name of the foe of ``token`` in front: the foe panel heads
+    its rolls "<foe>: <action>" (in the GM's language), the core sends the header to
+    the players also when the token is hidden from them. Other headers stay as they are."""
+    ref = api.source_of(token)
+    if ref is None or ref.provider != bridge.PROVIDER_ID or ref.kind != "foe":
+        return header
+    foe = bridge.record_of(ref)
+    names = {token.name}
+    if foe is not None:
+        names.update(
+            getattr(foe, field) for field in get_real_fieldname_in_each_language("name")
+        )
+    for name in sorted(
+        {n.strip() for n in names if n and n.strip()}, key=len, reverse=True
+    ):
+        if header == name:
+            return ""
+        if header.startswith(f"{name}: "):
+            return header[len(name) + 2 :]
+    return header
 
 
 def _actor(roll_obj):

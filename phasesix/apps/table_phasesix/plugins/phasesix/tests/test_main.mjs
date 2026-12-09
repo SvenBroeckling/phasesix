@@ -119,6 +119,8 @@ test("the successes line is the old card's, in the reader's language", async () 
     assert.equal(rollSummary(roll([die(2), die(1)], { minimum: 3, can_crit: true })), "Successes: 0 (on 3+)");
     // an old log entry's dice with their chains count by their sums
     assert.equal(rollSummary(roll([[{ value: 11, chain: [6, 5] }], [{ value: 4 }]], { minimum: 6 })), "Successes: 1 (on 6+)");
+    // an initiative roll counts its total only
+    assert.equal(rollSummary({ ...roll([die(5), die(4)]), initiative: true }), null);
   } finally {
     await en.done();
   }

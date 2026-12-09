@@ -222,11 +222,12 @@ def world_foes(scope):
 
 def is_player_character(character, scope):
     """Whether ``character`` is one of the scope's characters that a player owns: a
-    campaign's player character. A master plot's pregen has no player yet."""
+    campaign's player character, a pregen its player claimed included (it keeps
+    ``is_pregen``, so it can go back to the plot). The campaign decides, not the pregen
+    flag: a free pregen has no campaign, and a master plot's table has none."""
     return (
         scope.campaign is not None
         and character.campaign_id == scope.campaign.pk
-        and not character.is_pregen
         and character.created_by_id is not None
     )
 

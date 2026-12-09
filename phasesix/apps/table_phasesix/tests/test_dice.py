@@ -168,13 +168,13 @@ class InitiativeTests(TestCase):
                 {
                     "expression": "4d6",
                     "tiebreak": (4, 2),
-                    "label": "Initiative (*Quickness*d6)",
+                    "label": "Initiative (Quickness d6)",
                 },
             )
         dexterity = {
             "expression": "3d6",
             "tiebreak": (3, 3),
-            "label": "Initiative (*Dexterity*d6)",
+            "label": "Initiative (Dexterity d6)",
         }
         self.assertEqual(dice.initiative(self.foe), dexterity)
         self.assertEqual(dice.initiative(self.pet), dexterity)
