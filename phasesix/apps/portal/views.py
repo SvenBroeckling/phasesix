@@ -2,6 +2,7 @@ import random
 import smtplib
 from dataclasses import replace
 from math import ceil
+from urllib.parse import urlsplit
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -16,7 +17,7 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonRespons
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
-from django.urls import reverse, reverse_lazy
+from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.cache import (
     get_conditional_response,
@@ -129,6 +130,16 @@ class RegistrationView(BaseRegistrationView):
         return user
 
 
+def joins_campaign(next_url):
+    """Whether ``next_url`` is a campaign's invite link (``campaigns:detail``
+    with its hash)."""
+    try:
+        match = resolve(urlsplit(next_url).path)
+    except Resolver404:
+        return False
+    return match.view_name == "campaigns:detail" and "hash" in match.kwargs
+
+
 class ActivationView(BaseActivationView):
     """Activate, sign in, and continue to a safe requested destination."""
 
@@ -150,6 +161,8 @@ class ActivationView(BaseActivationView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["next"] = self.get_next_url()
+        # The invite link of a campaign brought the new player here.
+        context["joins_campaign"] = joins_campaign(context["next"])
         lead_images = WorldLeadImage.objects.all()
         if self.request.world is not None:
             lead_images = lead_images.filter(world=self.request.world)

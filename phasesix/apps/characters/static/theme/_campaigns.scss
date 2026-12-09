@@ -28,6 +28,22 @@
 
 /* Campaign detail fragments */
 
+/* Above the fragments: the invite link's notice (campaigns/_join_notice.html). */
+.campaign-join-notice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  color: var(--bs-secondary-color);
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.55);
+  background: rgba(var(--bs-primary-rgb), 0.055);
+
+  > i {
+    color: var(--bs-primary);
+  }
+}
+
 .campaign-sheet-content {
   --campaign-border: rgba(var(--bs-primary-rgb), 0.24);
   --campaign-border-strong: rgba(var(--bs-primary-rgb), 0.55);

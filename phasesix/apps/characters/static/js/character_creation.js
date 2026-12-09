@@ -119,6 +119,31 @@ document.addEventListener("DOMContentLoaded", function () {
         },
     );
 
+    /* Finishing with points left asks first: they become reputation. */
+    body.on("submit", "form[data-finish-character-form]", function (e) {
+        let form = this;
+        let points = parseInt(
+            $("[data-app='characters'] .template-points").first().text(),
+            10,
+        );
+        if (form.dataset.confirmed || !(points > 0)) {
+            return;
+        }
+        e.preventDefault();
+        let dialog = document.getElementById("finish-character-confirm");
+        $(dialog).find("[data-finish-character-points]").text(points);
+        bootstrap.Modal.getOrCreateInstance(dialog).show();
+    });
+
+    body.on("click", "[data-finish-character-anyway]", function () {
+        let form = document.getElementById("finish-character-form");
+        form.dataset.confirmed = "true";
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("finish-character-confirm"),
+        ).hide();
+        form.requestSubmit();
+    });
+
     body.on("change", "[data-app='characters'] #switch-preview", function () {
         if ($(this).prop("checked")) {
             $("[data-app='characters'] .template-list").addClass("d-none");

@@ -40,7 +40,9 @@
           </div>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.GET.next }}">
-          <button type="submit" class="btn btn-primary">{% trans "Register" %}</button>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary w-100">{% trans "Register" %}</button>
+          </div>
         </div>
       </form>
     </div>
