@@ -68,6 +68,19 @@ wheels = [
 ]
 
 [[package]]
+name = "authlib"
+version = "1.9.11"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "joserfc" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fe/90/66bac4268b50e1c8add4ee9a3173aaf978d211c882db059feaa3cb3d7f3b/authlib-1.9.11.tar.gz", hash = "sha256:be5949a75d1b6c561098f2d4c79bba58ccfd162efdf94848331378c75de99636", size = 184519, upload-time = "2026-12-02T15:18:09.582Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fc/76/ed78e62e0a85214b7f951c68491125581d6eca945c868e78f7e08e6ef5f8/authlib-1.9.11-py2.py3-none-any.whl", hash = "sha256:d1948a155562ffe4090ff68f3475d1708f141fc3774ae7d45ccfb3fdaa8fa5b0", size = 267900, upload-time = "2026-12-02T15:18:08.333Z" },
+]
+
+[[package]]
 name = "autobahn"
 version = "26.11.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1212,6 +1225,18 @@ wheels = [
 ]
 
 [[package]]
+name = "joserfc"
+version = "1.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz", hash = "sha256:cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db", size = 241023, upload-time = "2026-11-03T10:45:57.948Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/7e/7ffaae13415e8f51c8e8d5d1845f2de7a27ebf2717e97a38d7e7446d6030/joserfc-1.8.0-py3-none-any.whl", hash = "sha256:176b836ac7ed9a46a88629e24076314b475f33a75d0bad7f26146e572eed7c79", size = 73147, upload-time = "2026-11-03T10:45:56.531Z" },
+]
+
+[[package]]
 name = "jsonschema"
 version = "4.26.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1525,7 +1550,7 @@ requires-dist = [
     { name = "redis", extras = ["hiredis"], specifier = ">=8.2.0" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "sorl-thumbnail", specifier = ">=13.5.0" },
-    { name = "taflor-server", specifier = "==0.12.2" },
+    { name = "taflor-server", specifier = "==1.0.0" },
     { name = "weasyprint", specifier = ">=70.0" },
 ]
 provides-extras = ["prod"]
@@ -2233,11 +2258,11 @@ wheels = [
 
 [[package]]
 name = "taflor-protocol"
-version = "0.12.2"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/12/c3/72d58624fb395d69143ffd359fc3cfb057b9b9d30c615c6ada7a75736e1c/taflor_protocol-0.12.2.tar.gz", hash = "sha256:1f95ef8385d2d97d0fdadf5e38c640283b29f3219b597021284eac931207e050", size = 129308, upload-time = "2026-12-08T09:11:44.395Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/69/195db4a03841b5a66e58013c785b9d8b165acebf0b40253af15905b4e8ce/taflor_protocol-1.0.0.tar.gz", hash = "sha256:e4dbf06c01f915a9faddf0288b1eb51566e2050e0f5d5c8897e8b995291fee43", size = 148722, upload-time = "2026-12-09T08:33:02.147Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/26/7b/d920655f8dc2f3024016cc25d81bb05599dd262a3e6eeee8d178e0d32ac9/taflor_protocol-0.12.2-py3-none-any.whl", hash = "sha256:e2736fdc69dd25d7b83b057b0b89bde8bdd82a31a7bfbd023682469d50d11f8a", size = 120378, upload-time = "2026-12-08T09:11:43.196Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/d6/a51ff107a0616bb20a2ee85c62419976c6ffe17687d0ecd858bad7958cce/taflor_protocol-1.0.0-py3-none-any.whl", hash = "sha256:b64577cf01ad46df5c694b5156f2264b8feadfbe5bc1ac511f78bc39fc74b99f", size = 170034, upload-time = "2026-12-09T08:33:00.81Z" },
 ]
 
 [package.optional-dependencies]
@@ -2247,24 +2272,27 @@ validate = [
 
 [[package]]
 name = "taflor-server"
-version = "0.12.2"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "authlib" },
     { name = "bleach" },
     { name = "certifi" },
     { name = "channels" },
     { name = "django" },
     { name = "hypercorn" },
+    { name = "joserfc" },
     { name = "markdown" },
+    { name = "packaging" },
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
     { name = "taflor-protocol", extra = ["validate"] },
     { name = "urllib3" },
     { name = "whitenoise" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d7/b4/0ac85df866359bdd5ce115637e9c65c0c1727a677991aa9ad9e368bd43e3/taflor_server-0.12.2.tar.gz", hash = "sha256:02a4f78d143a1e3876a2739e6ff19073d26d4223442a5921c5940e877d7cb0f8", size = 6210419, upload-time = "2026-12-08T09:11:49.515Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9d/ff/19c53cbbc4734dd548a501833b61523cc6c18e8e2fc0e63d521cc866acc3/taflor_server-1.0.0.tar.gz", hash = "sha256:d40c74748ae5d0f2b52873190c15d697af9f3b4e2581fa7c771c3d01e98ffa32", size = 6324986, upload-time = "2026-12-09T08:33:07.365Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/b0/46496b9a869dcbd3bb37b1a4a17f23143a46eff63e75456186bb38bc93ca/taflor_server-0.12.2-py3-none-any.whl", hash = "sha256:4de08840c43e5cd2d33f7fc919f356ff08c52eb7d45eee81d71ef9fb9e767e63", size = 6572125, upload-time = "2026-12-08T09:11:46.915Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/4c/8a4c898ef3b0e65bea9178fcbfbba16b9d0a31638e84bbe9a873254a79ad/taflor_server-1.0.0-py3-none-any.whl", hash = "sha256:92cd5777ea5e949cc602b8591549ef7d0282c69156bb0fe564bd2a042cde06b0", size = 6704955, upload-time = "2026-12-09T08:33:04.724Z" },
 ]
 
 [[package]]
