@@ -6,6 +6,24 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-09
+
+### Campaigns
+- A player who already plays in a campaign sees their character when they open the invite link
+  again, instead of the join dialog, and can't take a second pregen. A dead or archived
+  character doesn't count.
+- After taking a pregen, a message names the character and the campaign.
+- The campaign page tells visitors that joining needs the game master's invite link.
+
+### Characters
+- On a phone, the character wizard keeps the points left and the finish button in view.
+- Finishing a character with unspent points asks first and says that the rest becomes
+  reputation.
+
+### Accounts
+- The activation page fits players who come from an invite, and the sign-up button stays inside
+  the form on a phone.
+
 ## [0.11.1] - 2026-12-09
 
 The table runs on Taflor 1.0.1.
@@ -214,7 +232,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.2...main
+[0.11.2]: https://lorebase.eu/sven/phasesix/compare/0.11.1...0.11.2
 [0.11.1]: https://lorebase.eu/sven/phasesix/compare/0.11.0...0.11.1
 [0.11.0]: https://lorebase.eu/sven/phasesix/compare/0.10.2...0.11.0
 [0.10.2]: https://lorebase.eu/sven/phasesix/compare/0.10.1...0.10.2
