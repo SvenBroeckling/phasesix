@@ -335,10 +335,17 @@ class Campaign(ModelWithImage):
         return self.character_set.filter(plot__isnull=True)
 
     def characters_played_by(self, user):
-        """The player characters ``user`` plays in this campaign, by name."""
+        """The player characters ``user`` plays in this campaign, by name.
+        Archived ones (a dead or retired character) don't count, so their
+        player may join again with a predefined character."""
         if not user or not user.is_authenticated:
             return self.character_set.none()
-        return self.player_characters().filter(created_by=user).order_by("name")
+        return (
+            self.player_characters()
+            .not_archived()
+            .filter(created_by=user)
+            .order_by("name")
+        )
 
     def rule_extensions(self):
         """World, epoch and extensions: what a character of this campaign uses."""

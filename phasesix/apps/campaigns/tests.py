@@ -1738,7 +1738,17 @@ class PregenJoinTests(TestCase):
         for user, played in ((self.newcomer, "Wanderer"), (self.player, "Hero")):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
-                response = self.client.post(self.claim_url(self.thief))
+                with CaptureQueriesContext(connection) as queries:
+                    response = self.client.post(self.claim_url(self.thief))
+                # The user's characters are read with FOR UPDATE, which
+                # cachalot never answers from its cache (it is off in tests).
+                self.assertTrue(
+                    any(
+                        "FOR UPDATE" in query["sql"]
+                        and "characters_character" in query["sql"]
+                        for query in queries
+                    )
+                )
                 self.assertRedirects(
                     response,
                     self.campaign.get_absolute_url(),
@@ -1752,6 +1762,13 @@ class PregenJoinTests(TestCase):
                     ],
                 )
                 self.assertIn(self.thief, self.campaign.free_pregens())
+
+        # An archived character (dead or retired) doesn't count.
+        self.hero.set_archived(True)
+        self.client.force_login(self.player)
+        self.client.post(self.claim_url(self.thief))
+        self.thief.refresh_from_db()
+        self.assertEqual(self.thief.created_by, self.player)
 
         # Too late: someone else has it.
         self.client.force_login(self.late)

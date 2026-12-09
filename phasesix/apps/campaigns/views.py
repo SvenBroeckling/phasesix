@@ -891,7 +891,9 @@ class ClaimPregenView(LoginRequiredMixin, View):
     characters (join dialog). The invite hash must be the campaign's current
     one; the row is locked, so a character already taken is refused. A player
     who already plays a character in the campaign gets no second one: the
-    user's row is locked too, so two claims sent at once cannot both pass."""
+    user's row is locked too, so two claims sent at once cannot both pass.
+    An archived character (``characters_played_by``) doesn't stand in the
+    way."""
 
     def post(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
@@ -901,7 +903,15 @@ class ClaimPregenView(LoginRequiredMixin, View):
             get_user_model().objects.select_for_update().filter(
                 pk=request.user.pk
             ).first()
-            own_characters = list(campaign.characters_played_by(request.user))
+            # FOR UPDATE, so the read bypasses cachalot: a plain query could
+            # come from Redis, and cachalot drops that entry only after the
+            # other claim's COMMIT has already released the user lock. A
+            # parallel claim would then still read "no characters".
+            own_characters = list(
+                campaign.characters_played_by(request.user).select_for_update(
+                    of=("self",)
+                )
+            )
             if own_characters:
                 pregen = None
             else:
