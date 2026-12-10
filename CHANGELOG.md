@@ -6,6 +6,17 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-10
+
+### Characters
+- Weapons, armour and shields at 0 % condition are broken, as the rulebook's new rule on gear
+  condition says. The sheet marks them as broken. A broken weapon offers no attack or parry
+  roll, at the table neither. Broken armour gives no protection but still counts for
+  encumbrance, and a broken shield gives no cover. Above 0 % the condition changes no value.
+- Damaging, repairing or equipping armour updates the protection in the header and the cover
+  in the combat tab right away.
+- The PDF sheet and the MCP character document show broken gear and leave it out of protection.
+
 ## [0.11.3] - 2026-12-09
 
 ### Table
@@ -248,7 +259,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.11.3...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.0...main
+[0.12.0]: https://lorebase.eu/sven/phasesix/compare/0.11.3...0.12.0
 [0.11.3]: https://lorebase.eu/sven/phasesix/compare/0.11.2...0.11.3
 [0.11.2]: https://lorebase.eu/sven/phasesix/compare/0.11.1...0.11.2
 [0.11.1]: https://lorebase.eu/sven/phasesix/compare/0.11.0...0.11.1
