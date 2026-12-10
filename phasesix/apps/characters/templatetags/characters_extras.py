@@ -1,5 +1,6 @@
 import re
 
+from django.contrib.auth.models import AnonymousUser
 from django.template import Library
 from django.urls import reverse
 from django.utils.html import format_html
@@ -10,6 +11,9 @@ from django.utils.translation import pgettext
 from apps.armory.models import WeaponModificationType
 from apps.characters.models import CIVIC_SCORE_PER_STAR, CIVIC_STARS, civic_stars_for
 from apps.rules.models import filter_for_extensions
+from apps.rules.templatetags.rules_extras import viewer
+from apps.worlds import resolve
+from apps.worlds.models import World
 from apps.worlds.wiki_links import WikiLinks
 
 register = Library()
@@ -406,10 +410,18 @@ def viewable_campaign(character, user):
     return character.viewable_campaign(user)
 
 
-@register.simple_tag
-def character_wiki_links(character):
-    """The ``WikiLinks`` of the character's world, for its notes."""
-    return WikiLinks.for_character(character)
+@register.simple_tag(takes_context=True)
+def character_wiki_links(context, character):
+    """The ``WikiLinks`` of the character's world, for its notes, backstory
+    and contacts. Only for a viewer who may see the world
+    (``World.objects.visible_to``): anyone else gets the labels, so a public
+    sheet never names a private world's pages."""
+    world = resolve.character_world(character)
+    if world is not None:
+        user = viewer(context) or AnonymousUser()
+        if not World.objects.visible_to(user).filter(pk=world.pk).exists():
+            world = None
+    return WikiLinks(world)
 
 
 @register.filter

@@ -4956,6 +4956,7 @@ class CharacterNoteWikiLinkTests(TestCase):
             brand_name_de="Moor",
             slug="moorwelt",
             extension=extension,
+            is_core=True,
         )
         cls.page = WikiPage.objects.create(
             name_de="Asgoran", slug="asgoran", world=world
@@ -5031,6 +5032,186 @@ class CharacterNoteWikiLinkTests(TestCase):
         response = self.sidebar(self.owner, "create_note", loner.pk)
         self.assertNotContains(response, "data-wiki-links-url")
         self.assertNotContains(response, "data-wiki-link-insert")
+
+
+class CharacterStoryWikiLinkTests(TestCase):
+    """The backstory and the contacts link ``[[slug|Label]]`` to the wiki of
+    the character's world, like its notes; where no link fits (the short
+    contact text, the meta description, the PDF) they show the label."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.worlds.models import WikiPage
+
+        cls.owner = User.objects.create_user("story-owner")
+        extension = Extension.objects.create(
+            name_de="Moor", identifier="moor-world", type="w"
+        )
+        world = World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            extension=extension,
+            is_core=True,
+        )
+        cls.page = WikiPage.objects.create(
+            name_de="Asgoran", slug="asgoran", world=world
+        )
+        cls.character = make_character(
+            cls.owner,
+            name="Henny",
+            description="Grew up in [[asgoran|the city]], left for [[fremd|abroad]].",
+        )
+        # The full page needs an epoch (its backdrop image).
+        epoch = Extension.objects.create(
+            name_de="Heute", identifier="story-epoch", type="e"
+        )
+        cls.character.extensions.add(extension, epoch)
+        cls.link = f'<a href="{cls.page.get_absolute_url()}">the city</a>'
+        filler = " ".join(["word"] * 40)
+        cls.short = cls.character.contact_set.create(
+            name="Short",
+            description="Met in **[[asgoran|the city]]**, owes [[fremd|abroad]].",
+        )
+        cls.long = cls.character.contact_set.create(
+            name="Long", description=f"Lives in **[[asgoran|the city]]**. {filler}"
+        )
+
+    def description(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": "description"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_the_backstory_and_contacts_link_the_wiki_page(self):
+        html = self.description()
+
+        self.assertNotIn("[[", html)
+        self.assertIn(f"Grew up in {self.link}, left for abroad.", html)
+        self.assertIn(f"Met in <strong>{self.link}</strong>, owes abroad.", html)
+        self.assertIn(f"Lives in <strong>{self.link}</strong>.", html)
+
+    def test_the_short_contact_text_shows_the_label_without_markdown(self):
+        html = self.description()
+        short = html.split(f'id="contact-{self.long.pk}-short">', 1)[1].split(
+            "</div>", 1
+        )[0]
+
+        self.assertEqual(
+            " ".join(short.split()),
+            "Lives in the city. " + " ".join(["word"] * 36) + " …",
+        )
+
+    def test_the_meta_description_shows_the_label(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("characters:detail", kwargs={"slug": self.character.slug})
+        )
+
+        self.assertContains(
+            response, 'content="Grew up in the city, left for abroad."', count=2
+        )
+        self.assertNotContains(response, "[[asgoran")
+
+    def test_the_pdf_shows_the_label(self):
+        from apps.characters.sheet_pdf import character_sheet_values
+
+        character = Character.objects.get(pk=self.character.pk)
+        with patch.object(Character, "get_attribute_value", return_value=0):
+            values = character_sheet_values(character, "en", self.owner)
+
+        self.assertEqual(values["description"], "Grew up in the city, left for abroad.")
+
+
+class CharacterPrivateWorldWikiLinkTests(TestCase):
+    """A public sheet links a private world's pages only for viewers who may
+    see the world (``World.objects.visible_to``): anyone else reads the
+    labels, without the world's or the page's slug."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.worlds.models import WikiPage
+
+        cls.owner = User.objects.create_user("secret-world-owner")
+        cls.member = User.objects.create_user("secret-world-member")
+        cls.player = User.objects.create_user("secret-world-player")
+        cls.outsider = User.objects.create_user("secret-world-outsider")
+        world = World.objects.create(
+            name_de="Geheimwelt",
+            brand_name_de="Geheim",
+            slug="geheimwelt",
+            created_by=cls.owner,
+        )
+        world.members.add(cls.member)
+        page = WikiPage.objects.create(
+            name_de="Verrat", slug="the-butler-did-it", world=world
+        )
+        epoch = Extension.objects.create(
+            name_de="Heute", identifier="secret-epoch", type="e"
+        )
+        campaign = Campaign.objects.create(
+            name="Secret campaign",
+            created_by=cls.owner,
+            world=world,
+            world_extension=Extension.objects.create(
+                name_de="Geheim", identifier="secret-world", type="w"
+            ),
+            epoch_extension=epoch,
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+            visibility=Campaign.Visibility.PARTICIPANTS,
+        )
+        cls.character = make_character(
+            cls.player,
+            name="Witness",
+            campaign=campaign,
+            description="Ask [[the-butler-did-it|the butler]].",
+        )
+        cls.character.extensions.add(epoch)
+        cls.character.characternote_set.create(
+            text="Watch [[the-butler-did-it|the butler]]."
+        )
+        cls.href = f'href="{page.get_absolute_url()}"'
+
+    def fragment(self, user, name):
+        self.client.logout()
+        if user is not None:
+            self.client.force_login(user)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": name},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_only_viewers_of_the_world_get_the_links(self):
+        for user, linked in (
+            (None, False),
+            (self.outsider, False),
+            (self.member, True),
+            (self.owner, True),
+            (self.player, True),
+        ):
+            for name, text in (
+                ("description", "Ask {}."),
+                ("notes", "Watch {}."),
+            ):
+                with self.subTest(user=user, fragment=name):
+                    html = self.fragment(user, name)
+                    self.assertNotIn("[[", html)
+                    if linked:
+                        self.assertIn(self.href, html)
+                    else:
+                        self.assertNotIn("the-butler-did-it", html)
+                        self.assertNotIn("geheimwelt", html)
+                        self.assertIn(text.format("the butler"), html)
 
 
 class CharacterObjectCatalogTests(TestCase):

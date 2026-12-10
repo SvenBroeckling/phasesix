@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load portal_extras %}
-{% load i18n rules_extras characters_extras campaign_extras thumbnail static compress %}
+{% load i18n rules_extras characters_extras campaign_extras thumbnail static compress world_extras %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
@@ -34,7 +34,7 @@
 
 {% block opengraph %}
   {% image_url object "1200x630" as image %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.description|default:object.lineage|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.description|plain_text|default:object.lineage|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
 {% endblock %}
 
 {% block javascript %}
