@@ -35,9 +35,12 @@
         {% trans 'Encumbrance' %}: {% color_value_span r.riot_gear.encumbrance 5 invert=True %}<br>
       </div>
 
-      {% if r.riot_gear.type.is_shield %}
+      {% if r.is_broken %}
+        <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %}
+          {% if r.riot_gear.type.is_shield %}{% trans "No cover until it is repaired." %}{% else %}{% trans "No protection until it is repaired. It still encumbers." %}{% endif %}</p>
+      {% elif r.riot_gear.type.is_shield %}
         <i class="fas fa-shield-alt fa-fw" aria-hidden="true"></i> {% trans 'Cover' %}:
-        {% color_value_span r.riot_gear.shield_cover 6 invert=True %}+<br>
+        {% color_value_span r.shield_cover 6 invert=True %}+<br>
       {% else %}
         <span class="w-100 fs-3">
           {% riot_gear_protection_display r.riot_gear %}

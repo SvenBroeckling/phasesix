@@ -1449,6 +1449,103 @@ class GearConditionEndpointTests(TestCase):
                     row.refresh_from_db()
                     self.assertEqual(row.condition, expected, (mode, start))
 
+    @patch(
+        "apps.characters.models.CharacterWeapon.value_for_attack_mode",
+        return_value=3,
+    )
+    def test_a_broken_piece_loses_its_rule_values_until_repaired(self, _value):
+        """At 0 % (rulebook, "Zustand von Waffen und Rüstung") a weapon offers no
+        attack, armour gives no protection but still encumbers, a shield gives no
+        cover; the sheet marks them and its PDF notes them. 10 % changes nothing,
+        and a repair from 0 brings it all back."""
+        from apps.armory.models import ProtectionType, RiotGearProtection
+        from apps.characters.sheet_pdf import _gear_values, broken_note
+
+        RiotGear.objects.filter(pk=self.armor.riot_gear_id).update(encumbrance=2)
+        RiotGearProtection.objects.create(
+            riot_gear=self.armor.riot_gear,
+            protection_type=ProtectionType.objects.create(
+                name_de="Ballistik", letter_de="b"
+            ),
+            value=3,
+        )
+        mode = AttackMode.objects.create(name_de="Stich")
+        self.weapon.weapon.attack_modes.add(mode)
+        shield = self.character.characterriotgear_set.create(
+            riot_gear=RiotGear.objects.create(
+                name_de="Schild",
+                type=RiotGearType.objects.create(name_de="Schilde", is_shield=True),
+                weight=1,
+                price=1,
+                encumbrance=1,
+                shield_cover=5,
+            )
+        )
+        rows = (self.weapon, self.armor, shield)
+        attack_url = reverse(
+            "characters:attack",
+            kwargs={"characterweapon_pk": self.weapon.pk, "attack_mode_pk": mode.pk},
+        )
+        sidebar_url = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.weapon.pk, "sidebar_template": "weapon"},
+        )
+        combat_url = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "combat"},
+        )
+
+        def state():
+            character = Character.objects.get(pk=self.character.pk)
+            values = _gear_values(character)
+            combat = self.client.get(combat_url)
+            return {
+                "protection": [
+                    row["available_protection"]
+                    for row in character.total_protection_available
+                ],
+                "encumbrance": character.total_encumbrance,
+                "cover": character.characterriotgear_set.get(pk=shield.pk).shield_cover,
+                "pdf armour": (values["riot-gear-1-2"], values["riot-gear-1-4"]),
+                "pdf weapon": (bool(values["weapons-1-2"]), values["weapons-1-6"]),
+                "attack offered": attack_url
+                in self.client.get(sidebar_url).content.decode(),
+                "marked": "characters/_broken_label.html"
+                in {template.name for template in combat.templates},
+            }
+
+        whole = {
+            "protection": [3],
+            "encumbrance": 3,
+            "cover": 5,
+            "pdf armour": ("b3", ""),
+            "pdf weapon": (True, ""),
+            "attack offered": True,
+            "marked": False,
+        }
+        for condition in (100, 10):
+            with self.subTest(condition=condition):
+                for row in rows:
+                    type(row).objects.filter(pk=row.pk).update(condition=condition)
+                self.assertEqual(state(), whole)
+        for row in rows:
+            type(row).objects.filter(pk=row.pk).update(condition=0)
+        self.assertEqual(
+            state(),
+            {
+                "protection": [],
+                "encumbrance": 3,
+                "cover": None,
+                "pdf armour": ("", broken_note()),
+                "pdf weapon": (False, broken_note()),
+                "attack offered": False,
+                "marked": True,
+            },
+        )
+        for row in rows:
+            self.change(row, "repair")
+        self.assertEqual(state(), whole)
+
     def test_an_unknown_mode_is_refused(self):
         for row in (self.weapon, self.armor):
             with self.subTest(row=type(row).__name__):
@@ -8032,6 +8129,26 @@ class AttackModeCritTests(TestCase):
                     (roll.crit_count, roll.successes_count),
                     (2 if can_crit else 0, 2),
                 )
+
+        # A broken weapon can neither attack nor parry: nothing is rolled and
+        # no ammunition is used.
+        roll_and_send.reset_mock()
+        self.row.refresh_from_db()
+        capacity_used = self.row.capacity_used
+        type(self.row).objects.filter(pk=self.row.pk).update(condition=0)
+        response = self.client.post(
+            reverse(
+                "characters:attack",
+                kwargs={
+                    "characterweapon_pk": self.row.pk,
+                    "attack_mode_pk": self.single.pk,
+                },
+            )
+        )
+        self.assertEqual(response.status_code, 400)
+        roll_and_send.assert_not_called()
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.capacity_used, capacity_used)
 
 
 class WeaponModificationModalTests(TestCase):

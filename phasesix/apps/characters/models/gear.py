@@ -143,6 +143,13 @@ class CharacterWeapon(models.Model):
     def may_edit(self, user):
         return self.character.may_edit(user)
 
+    @property
+    def is_broken(self):
+        """At 0 % condition the weapon is broken: it can neither attack nor parry
+        until it is repaired (rulebook, "Zustand von Waffen und Rüstung"). Above 0 %
+        the condition changes no value."""
+        return self.condition <= 0
+
     def value_for_attack_mode(self, attack_mode):
         # Throwing before hand to hand before shooting; one query for the row.
         skills = self.character.characterskill_set.with_skill()
@@ -268,6 +275,19 @@ class CharacterRiotGear(models.Model):
 
     def may_edit(self, user):
         return self.character.may_edit(user)
+
+    @property
+    def is_broken(self):
+        """At 0 % condition the armour or shield is broken: it gives no protection
+        and a shield no cover, but it still encumbers and keeps its modifiers
+        (rulebook, "Zustand von Waffen und Rüstung"). Above 0 % the condition
+        changes no value."""
+        return self.condition <= 0
+
+    @property
+    def shield_cover(self):
+        """The cover the shield gives now: its riot gear's, None when broken."""
+        return None if self.is_broken else self.riot_gear.shield_cover
 
     class Meta:
         ordering = ("riot_gear__id",)

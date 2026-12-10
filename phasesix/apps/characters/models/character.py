@@ -1613,13 +1613,14 @@ class Character(
 
     def _protection_rows(self):
         """``(riot gear protection, the equipped row it counts for, used)`` for
-        each protection of each equipped riot gear row. Loaded once per
-        character object, two queries at most (reset by
+        each protection of each equipped riot gear row that is not broken (a
+        broken one gives no protection, ``CharacterRiotGear.is_broken``). Loaded
+        once per character object, two queries at most (reset by
         ``clear_aspect_modifiers_cache``)."""
         cached = self.__dict__.get("_protection_rows_cache")
         if cached is not None:
             return cached
-        equipped = self._equipped_riot_gear()
+        equipped = [row for row in self._equipped_riot_gear() if not row.is_broken]
         rows = []
         if equipped:
             # Used protection counts on the first equipped row of a riot gear.

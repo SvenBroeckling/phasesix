@@ -14,9 +14,13 @@
     </div>
   </div>
 
+  {% if object.is_broken %}
+    <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %} {% trans "No attack and no parry until it is repaired." %}</p>
+  {% endif %}
+
   {% if may_edit %}
     <div class="sidebar-actions">
-      {% for am in object.weapon.attack_modes.all %}
+      {% if not object.is_broken %}{% for am in object.weapon.attack_modes.all %}
         <button type="button" class="btn btn-primary sidebar-roll"
                 data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:attack' characterweapon_pk=object.id attack_mode_pk=am.id %}">
@@ -24,7 +28,7 @@
           <span class="sidebar-roll-label">{% trans 'Attack:' %} {{ am.name }}{% if not am.can_crit %}<small>{% trans "no crits" %}</small>{% endif %}</span>
           <span class="sidebar-roll-dice">{{ object|value_for_attack_mode:am }}{% trans "d6" %}</span>
         </button>
-      {% endfor %}
+      {% endfor %}{% endif %}
 
       {% if object.capacity %}
         <button type="button" class="btn btn-outline-primary"

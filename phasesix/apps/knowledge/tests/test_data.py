@@ -105,6 +105,46 @@ class CharacterTest(DataTestCase):
         self.assertIn("* Attributes: Strength 3\n* Skills: Climbing 3\n", text)
         self.assertIn('description: "Human player character in Ashes"', text)
 
+        # Broken gear (0 % condition) is named so, its protection is gone.
+        from apps.armory.models import (
+            ProtectionType,
+            RiotGear,
+            RiotGearProtection,
+            RiotGearType,
+            Weapon,
+            WeaponType,
+        )
+
+        knife = self.pc.characterweapon_set.create(
+            weapon=Weapon.objects.create(
+                name_en="Knife",
+                type=WeaponType.objects.create(name_de="Blades"),
+                weight=1,
+                price=1,
+            ),
+            condition=0,
+        )
+        vest = self.pc.characterriotgear_set.create(
+            riot_gear=RiotGear.objects.create(
+                name_en="Vest",
+                type=RiotGearType.objects.create(name_de="Vests"),
+                weight=1,
+                price=1,
+            ),
+            condition=0,
+        )
+        RiotGearProtection.objects.create(
+            riot_gear=vest.riot_gear,
+            protection_type=ProtectionType.objects.create(name_en="Ballistic"),
+            value=2,
+        )
+        text = self.call("read", path=f"/characters/{self.pc.slug}.md", lang="en")
+        self.assertIn("* Weapons: Knife (broken)\n", text)
+        self.assertIn("* Armor: Vest (equipped) (broken)\n", text)
+        self.assertNotIn("Ballistic", text)
+        knife.delete()
+        vest.delete()
+
         def queries():
             doc = CharacterDoc(Context(self.user, "en"), slug=self.pc.slug)
             with CaptureQueriesContext(connection) as captured:

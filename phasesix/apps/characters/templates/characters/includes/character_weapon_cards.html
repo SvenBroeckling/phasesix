@@ -26,6 +26,9 @@
       </div>
 
       <div class="catalog-card-body">
+        {% if character_weapon.is_broken %}
+          <p class="small text-body-secondary">{% include "characters/_broken_label.html" %} {% trans "No attack and no parry until it is repaired." %}</p>
+        {% endif %}
         {% include "homebrew/_made_by_label.html" with creator=character_weapon.weapon.created_by extra_class="mb-2" %}
 
         <div class="row">

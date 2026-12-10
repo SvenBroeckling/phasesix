@@ -3,8 +3,11 @@
 <div class="sidebar-stack">
   <div class="sidebar-hero">
     <div class="sidebar-figure">
-      {% if object.riot_gear.type.is_shield %}
-        <span class="sidebar-figure-value">{% color_value_span object.riot_gear.shield_cover 6 invert=True %}+</span>
+      {% if object.is_broken %}
+        <span class="sidebar-figure-value">{% include "characters/_broken_label.html" %}</span>
+        <span class="sidebar-figure-label">{% if object.riot_gear.type.is_shield %}{% trans 'Cover' %}{% else %}{% trans 'Protection' %}{% endif %}</span>
+      {% elif object.riot_gear.type.is_shield %}
+        <span class="sidebar-figure-value">{% color_value_span object.shield_cover 6 invert=True %}+</span>
         <span class="sidebar-figure-label">{% trans 'Cover' %}</span>
       {% else %}
         <span class="sidebar-figure-value">{% riot_gear_protection_display object.riot_gear %}</span>
@@ -17,23 +20,28 @@
     </div>
   </div>
 
+  {% if object.is_broken %}
+    <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %}
+      {% if object.riot_gear.type.is_shield %}{% trans "No cover until it is repaired." %}{% else %}{% trans "No protection until it is repaired. It still encumbers." %}{% endif %}</p>
+  {% endif %}
+
   {% if may_edit %}
     <div class="sidebar-actions">
       <div class="form-check form-switch sidebar-switch">
         <input class="form-check-input" type="checkbox"
                id="equip-switch-{{ object.id }}" {% if object.is_equipped %}checked{% endif %}
-               data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+               data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                data-action-trigger-event-type="change"
                data-action-trigger-url="{% url 'characters:xhr_toggle_riot_gear_equipped' pk=object.character.id riot_gear_pk=object.id %}">
         <label class="form-check-label" for="equip-switch-{{ object.id }}">{% trans 'Is equipped' %}</label>
       </div>
       <div class="sidebar-action-row">
         <button type="button" class="btn sidebar-step"
-                data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="damage" %}">
           <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}</button>
         <button type="button" class="btn sidebar-step"
-                data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="repair" %}">
           <i class="fas fa-wrench fa-fw" aria-hidden="true"></i> {% trans 'Repair' %}</button>
       </div>
@@ -62,7 +70,7 @@
     </section>
   {% endif %}
 
-  {% if object.riot_gear.shield_cover %}
+  {% if object.shield_cover %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Shield Cover" %}</h3>
       <p class="sidebar-section-intro">
@@ -113,7 +121,7 @@
     <div class="sidebar-actions is-footer">
       <button type="button" class="btn btn-outline-danger"
               data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide"
+              data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-hide"
               data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="riot_gear" %}?object_id={{ object.id }}">
         <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
     </div>
