@@ -2,9 +2,12 @@
 {% load rules_extras %}
 {% load portal_extras %}
 {% load characters_extras %}
+{% load world_extras %}
 {% load i18n %}
 {% url "characters:xhr_edit_description" pk=object.id as edit_description_url %}
 {% trans "Edit backstory" as edit_description_title %}
+{# [[slug|Label]] in the backstory and the contacts link the wiki of the character's world, as in its notes. #}
+{% character_wiki_links object as wiki_links %}
 {% with world=object.world.world_set.first language_count=object.characterlanguage_set.count contact_count=object.contact_set.count %}
 
   <div class="row g-3 mb-4">
@@ -135,7 +138,7 @@
         <div class="card-body">
           {% if object.description %}
             <div class="story-legend-text">
-              {{ object.description|phasesix_markup }}
+              {{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}
             </div>
           {% elif may_edit %}
             <div class="story-hooks">
@@ -206,12 +209,13 @@
                 {% endif %}
               </div>
               {% if contact.description %}
-                {% if contact.description|wordcount > 40 %}
+                {% with short_text=contact.description|plain_text %}
+                {% if short_text|wordcount > 40 %}
                   <div class="story-contact-text collapse show" id="contact-{{ contact.id }}-short">
-                    {{ contact.description|truncatewords:40 }}
+                    {{ short_text|truncatewords:40 }}
                   </div>
                   <div class="story-contact-text collapse" id="contact-{{ contact.id }}-full">
-                    {{ contact.description|phasesix_markup }}
+                    {{ contact.description|phasesix_markup|resolve_wiki_links:wiki_links }}
                   </div>
                   <button type="button"
                           class="btn btn-link btn-sm p-0 story-more"
@@ -223,8 +227,9 @@
                     <span class="story-more-open">{% trans "Less" %}</span>
                   </button>
                 {% else %}
-                  <div class="story-contact-text">{{ contact.description|phasesix_markup }}</div>
+                  <div class="story-contact-text">{{ contact.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
                 {% endif %}
+                {% endwith %}
               {% endif %}
             </div>
           </article>

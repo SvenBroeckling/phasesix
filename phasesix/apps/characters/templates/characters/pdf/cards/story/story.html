@@ -4,7 +4,7 @@
   <h5 class="card-title">{% trans "Description" %}</h5>
   <div class="card-body">
     {% if object.description %}
-      {{ object.description|phasesix_markup }}
+      {{ object.description|strip_wiki_tags|phasesix_markup }}
     {% else %}
       <span class="text-muted">{% trans "No description yet." %}</span>
     {% endif %}
@@ -38,7 +38,7 @@
     {% for contact in object.contact_set.all %}
       <div class="pdf-list-entry">
         <strong>{{ contact.name }}</strong>{% if contact.occupation %} — {{ contact.occupation }}{% endif %}
-        {% if contact.description %}<div>{{ contact.description|phasesix_markup }}</div>{% endif %}
+        {% if contact.description %}<div>{{ contact.description|strip_wiki_tags|phasesix_markup }}</div>{% endif %}
       </div>
     {% empty %}
       <span class="text-muted">{% trans "No contacts." %}</span>

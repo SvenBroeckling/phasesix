@@ -5033,6 +5033,99 @@ class CharacterNoteWikiLinkTests(TestCase):
         self.assertNotContains(response, "data-wiki-link-insert")
 
 
+class CharacterStoryWikiLinkTests(TestCase):
+    """The backstory and the contacts link ``[[slug|Label]]`` to the wiki of
+    the character's world, like its notes; where no link fits (the short
+    contact text, the meta description, the PDF) they show the label."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.worlds.models import WikiPage
+
+        cls.owner = User.objects.create_user("story-owner")
+        extension = Extension.objects.create(
+            name_de="Moor", identifier="moor-world", type="w"
+        )
+        world = World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            extension=extension,
+        )
+        cls.page = WikiPage.objects.create(
+            name_de="Asgoran", slug="asgoran", world=world
+        )
+        cls.character = make_character(
+            cls.owner,
+            name="Henny",
+            description="Grew up in [[asgoran|the city]], left for [[fremd|abroad]].",
+        )
+        # The full page needs an epoch (its backdrop image).
+        epoch = Extension.objects.create(
+            name_de="Heute", identifier="story-epoch", type="e"
+        )
+        cls.character.extensions.add(extension, epoch)
+        cls.link = f'<a href="{cls.page.get_absolute_url()}">the city</a>'
+        filler = " ".join(["word"] * 40)
+        cls.short = cls.character.contact_set.create(
+            name="Short",
+            description="Met in **[[asgoran|the city]]**, owes [[fremd|abroad]].",
+        )
+        cls.long = cls.character.contact_set.create(
+            name="Long", description=f"Lives in **[[asgoran|the city]]**. {filler}"
+        )
+
+    def description(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": "description"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_the_backstory_and_contacts_link_the_wiki_page(self):
+        html = self.description()
+
+        self.assertNotIn("[[", html)
+        self.assertIn(f"Grew up in {self.link}, left for abroad.", html)
+        self.assertIn(f"Met in <strong>{self.link}</strong>, owes abroad.", html)
+        self.assertIn(f"Lives in <strong>{self.link}</strong>.", html)
+
+    def test_the_short_contact_text_shows_the_label_without_markdown(self):
+        html = self.description()
+        short = html.split(f'id="contact-{self.long.pk}-short">', 1)[1].split(
+            "</div>", 1
+        )[0]
+
+        self.assertEqual(
+            " ".join(short.split()),
+            "Lives in the city. " + " ".join(["word"] * 36) + " …",
+        )
+
+    def test_the_meta_description_shows_the_label(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("characters:detail", kwargs={"slug": self.character.slug})
+        )
+
+        self.assertContains(
+            response, 'content="Grew up in the city, left for abroad."', count=2
+        )
+        self.assertNotContains(response, "[[asgoran")
+
+    def test_the_pdf_shows_the_label(self):
+        from apps.characters.sheet_pdf import character_sheet_values
+
+        character = Character.objects.get(pk=self.character.pk)
+        with patch.object(Character, "get_attribute_value", return_value=0):
+            values = character_sheet_values(character, "en", self.owner)
+
+        self.assertEqual(values["description"], "Grew up in the city, left for abroad.")
+
+
 class CharacterObjectCatalogTests(TestCase):
     """The sheet's add accepts only objects of the character's own catalog:
     canon in its extensions and its own homebrew, never other campaigns' or
