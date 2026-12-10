@@ -4956,6 +4956,7 @@ class CharacterNoteWikiLinkTests(TestCase):
             brand_name_de="Moor",
             slug="moorwelt",
             extension=extension,
+            is_core=True,
         )
         cls.page = WikiPage.objects.create(
             name_de="Asgoran", slug="asgoran", world=world
@@ -5051,6 +5052,7 @@ class CharacterStoryWikiLinkTests(TestCase):
             brand_name_de="Moor",
             slug="moorwelt",
             extension=extension,
+            is_core=True,
         )
         cls.page = WikiPage.objects.create(
             name_de="Asgoran", slug="asgoran", world=world
@@ -5124,6 +5126,92 @@ class CharacterStoryWikiLinkTests(TestCase):
             values = character_sheet_values(character, "en", self.owner)
 
         self.assertEqual(values["description"], "Grew up in the city, left for abroad.")
+
+
+class CharacterPrivateWorldWikiLinkTests(TestCase):
+    """A public sheet links a private world's pages only for viewers who may
+    see the world (``World.objects.visible_to``): anyone else reads the
+    labels, without the world's or the page's slug."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.worlds.models import WikiPage
+
+        cls.owner = User.objects.create_user("secret-world-owner")
+        cls.member = User.objects.create_user("secret-world-member")
+        cls.player = User.objects.create_user("secret-world-player")
+        cls.outsider = User.objects.create_user("secret-world-outsider")
+        world = World.objects.create(
+            name_de="Geheimwelt",
+            brand_name_de="Geheim",
+            slug="geheimwelt",
+            created_by=cls.owner,
+        )
+        world.members.add(cls.member)
+        page = WikiPage.objects.create(
+            name_de="Verrat", slug="the-butler-did-it", world=world
+        )
+        epoch = Extension.objects.create(
+            name_de="Heute", identifier="secret-epoch", type="e"
+        )
+        campaign = Campaign.objects.create(
+            name="Secret campaign",
+            created_by=cls.owner,
+            world=world,
+            world_extension=Extension.objects.create(
+                name_de="Geheim", identifier="secret-world", type="w"
+            ),
+            epoch_extension=epoch,
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+            visibility=Campaign.Visibility.PARTICIPANTS,
+        )
+        cls.character = make_character(
+            cls.player,
+            name="Witness",
+            campaign=campaign,
+            description="Ask [[the-butler-did-it|the butler]].",
+        )
+        cls.character.extensions.add(epoch)
+        cls.character.characternote_set.create(
+            text="Watch [[the-butler-did-it|the butler]]."
+        )
+        cls.href = f'href="{page.get_absolute_url()}"'
+
+    def fragment(self, user, name):
+        self.client.logout()
+        if user is not None:
+            self.client.force_login(user)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": name},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_only_viewers_of_the_world_get_the_links(self):
+        for user, linked in (
+            (None, False),
+            (self.outsider, False),
+            (self.member, True),
+            (self.owner, True),
+            (self.player, True),
+        ):
+            for name, text in (
+                ("description", "Ask {}."),
+                ("notes", "Watch {}."),
+            ):
+                with self.subTest(user=user, fragment=name):
+                    html = self.fragment(user, name)
+                    self.assertNotIn("[[", html)
+                    if linked:
+                        self.assertIn(self.href, html)
+                    else:
+                        self.assertNotIn("the-butler-did-it", html)
+                        self.assertNotIn("geheimwelt", html)
+                        self.assertIn(text.format("the butler"), html)
 
 
 class CharacterObjectCatalogTests(TestCase):
