@@ -6,6 +6,13 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-10
+
+### Characters
+- NPCs may have any number of contacts. Their sheet shows the number of contacts without a
+  limit and always offers "Add a contact", and the MCP no longer refuses more. Player
+  characters keep their limit.
+
 ## [0.12.1] - 2026-12-10
 
 ### Characters
@@ -268,7 +275,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.2...main
+[0.12.2]: https://lorebase.eu/sven/phasesix/compare/0.12.1...0.12.2
 [0.12.1]: https://lorebase.eu/sven/phasesix/compare/0.12.0...0.12.1
 [0.12.0]: https://lorebase.eu/sven/phasesix/compare/0.11.3...0.12.0
 [0.11.3]: https://lorebase.eu/sven/phasesix/compare/0.11.2...0.11.3
