@@ -6,6 +6,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
+### Characters
+- Wiki links in a character's backstory and in the descriptions of their contacts link to the
+  wiki page instead of showing as `[[...]]`. An unknown page shows its name, and so does the
+  shortened contact text.
+- Wiki links on the character sheet, in its notes too, only link for viewers who may see the
+  character's world. Everyone else sees the names without links.
+
 ## [0.12.0] - 2026-12-10
 
 ### Characters
@@ -259,7 +268,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.1...main
+[0.12.1]: https://lorebase.eu/sven/phasesix/compare/0.12.0...0.12.1
 [0.12.0]: https://lorebase.eu/sven/phasesix/compare/0.11.3...0.12.0
 [0.11.3]: https://lorebase.eu/sven/phasesix/compare/0.11.2...0.11.3
 [0.11.2]: https://lorebase.eu/sven/phasesix/compare/0.11.1...0.11.2
