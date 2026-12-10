@@ -4,7 +4,12 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.html import escape
@@ -36,6 +41,10 @@ class CharacterAttackView(View):
 
         if not character_weapon.character.may_edit(request.user):
             raise PermissionDenied()
+        if character_weapon.is_broken:
+            # A broken weapon can neither attack nor parry (the parry is rolled
+            # like an attack); the sheet offers no such roll.
+            return HttpResponseBadRequest("The weapon is broken.")
 
         character_weapon.capacity_used += attack_mode.capacity_consumed
         character_weapon.save()
@@ -90,7 +99,8 @@ class XhrRemoveWeaponModificationView(CharacterEditView):
 
 class ConditionView(CharacterEditView):
     """Damage or repair a piece of the character's equipment by 10 points,
-    within 0 to 100 like the MCP. The condition is a note with no rule effect."""
+    within 0 to 100 like the MCP. Only 0 % has a rule effect: the piece is
+    broken (``is_broken``) until a repair raises it again."""
 
     forbidden_response = FORBIDDEN
     related_name = None

@@ -58,7 +58,9 @@ from apps.vehicles.rules import uses_fuel
 
 CONDITION_HINT = (
     "Condition in percent, 0 to 100; the sheet's damage and repair buttons "
-    "change it by 10."
+    "change it by 10. Above 0 it changes no value. At 0 the piece is broken "
+    "until repaired: a weapon can neither attack nor parry, armor gives no "
+    "protection but still encumbers, a shield gives no cover."
 )
 
 

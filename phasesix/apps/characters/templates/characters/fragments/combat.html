@@ -119,7 +119,9 @@
                   <span class="combat-card-type">{{ w.weapon.type }}</span>
                   <span class="combat-range" title="{% trans 'Range' %}">{% color_value_span modified_keywords.range_meter.value|default:1 20 %} <span class="combat-unit">{% trans "Meter" %}</span></span>
                 </div>
-                {% if w.weapon.attack_modes.all %}
+                {% if w.is_broken %}
+                  <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %} {% trans "No attack and no parry until it is repaired." %}</p>
+                {% elif w.weapon.attack_modes.all %}
                   <ul class="combat-attacks">
                     {% for am in w.weapon.attack_modes.all %}
                       <li class="combat-attack">
@@ -167,16 +169,20 @@
                 <span class="combat-card-type">{{ r.riot_gear.type }}</span>
                 <span class="combat-range" title="{% trans 'Range' %}">{% color_value_span 1 5 %} <span class="combat-unit">{% trans "Meter" %}</span></span>
               </div>
-              <ul class="combat-attacks">
-                <li class="combat-attack">
-                  <span class="combat-attack-name">{% trans "Shield Block - Cover" %}</span>
-                  <span class="combat-dice">{% color_value_span r.riot_gear.shield_cover 6 invert=True %}+</span>
-                </li>
-                <li class="combat-attack">
-                  <span class="combat-attack-name">{% trans "Shield Parry - Cover" %}</span>
-                  <span class="combat-dice">{% color_value_span r.riot_gear.shield_cover 6 invert=True %}+</span>
-                </li>
-              </ul>
+              {% if r.is_broken %}
+                <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %} {% trans "No cover until it is repaired." %}</p>
+              {% else %}
+                <ul class="combat-attacks">
+                  <li class="combat-attack">
+                    <span class="combat-attack-name">{% trans "Shield Block - Cover" %}</span>
+                    <span class="combat-dice">{% color_value_span r.shield_cover 6 invert=True %}+</span>
+                  </li>
+                  <li class="combat-attack">
+                    <span class="combat-attack-name">{% trans "Shield Parry - Cover" %}</span>
+                    <span class="combat-dice">{% color_value_span r.shield_cover 6 invert=True %}+</span>
+                  </li>
+                </ul>
+              {% endif %}
               {% include "homebrew/_made_by_label.html" with creator=r.riot_gear.created_by extra_class="combat-card-credit" %}
             </li>
           {% endfor %}

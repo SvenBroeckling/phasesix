@@ -161,15 +161,24 @@ def _character_values(character, user):
     return values
 
 
+def broken_note():
+    """The note of a weapon, armour or shield at 0 % condition (``is_broken``)."""
+    return pgettext("gear condition", "Broken")
+
+
 def _gear_values(character):
     values = {}
     weapons = []
     for character_weapon in character.characterweapon_set.with_weapon():
         keywords = character_weapon.modified_keywords
+        broken = character_weapon.is_broken
         weapons.append(
             [
                 character_weapon.weapon.name,
-                _join(
+                # A broken weapon has no attack (and parry) dice.
+                ""
+                if broken
+                else _join(
                     f"{mode.name} {character_weapon.value_for_attack_mode(mode)}"
                     for mode in character_weapon.weapon.attack_modes.all()
                 ),
@@ -184,7 +193,12 @@ def _gear_values(character):
                 f"{keywords['range_meter']['value']} m"
                 if "range_meter" in keywords
                 else "",
-                _join(m.name for m in character_weapon.modifications.all()),
+                _join(
+                    [
+                        *(m.name for m in character_weapon.modifications.all()),
+                        broken_note() if broken else "",
+                    ]
+                ),
             ]
         )
     values.update(_rows("weapons", weapons))
@@ -192,17 +206,21 @@ def _gear_values(character):
     riot_gear = []
     for character_riot_gear in character.characterriotgear_set.with_gear():
         gear = character_riot_gear.riot_gear
+        broken = character_riot_gear.is_broken
         riot_gear.append(
             [
                 gear.name,
-                _join(
+                # Broken: no protection, but it still encumbers.
+                ""
+                if broken
+                else _join(
                     f"{p.protection_type.letter or p.protection_type.name}{p.value}"
                     for p in gear.riotgearprotection_set.select_related(
                         "protection_type"
                     )
                 ),
                 gear.encumbrance,
-                "",
+                broken_note() if broken else "",
                 "x" if character_riot_gear.is_equipped else "",
             ]
         )

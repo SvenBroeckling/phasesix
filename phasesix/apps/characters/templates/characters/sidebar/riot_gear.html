@@ -3,8 +3,11 @@
 <div class="sidebar-stack">
   <div class="sidebar-hero">
     <div class="sidebar-figure">
-      {% if object.riot_gear.type.is_shield %}
-        <span class="sidebar-figure-value">{% color_value_span object.riot_gear.shield_cover 6 invert=True %}+</span>
+      {% if object.is_broken %}
+        <span class="sidebar-figure-value">{% include "characters/_broken_label.html" %}</span>
+        <span class="sidebar-figure-label">{% if object.riot_gear.type.is_shield %}{% trans 'Cover' %}{% else %}{% trans 'Protection' %}{% endif %}</span>
+      {% elif object.riot_gear.type.is_shield %}
+        <span class="sidebar-figure-value">{% color_value_span object.shield_cover 6 invert=True %}+</span>
         <span class="sidebar-figure-label">{% trans 'Cover' %}</span>
       {% else %}
         <span class="sidebar-figure-value">{% riot_gear_protection_display object.riot_gear %}</span>
@@ -16,6 +19,11 @@
       <span class="sidebar-figure-label">{% trans 'Condition' %}</span>
     </div>
   </div>
+
+  {% if object.is_broken %}
+    <p class="small text-body-secondary mb-0">{% include "characters/_broken_label.html" %}
+      {% if object.riot_gear.type.is_shield %}{% trans "No cover until it is repaired." %}{% else %}{% trans "No protection until it is repaired. It still encumbers." %}{% endif %}</p>
+  {% endif %}
 
   {% if may_edit %}
     <div class="sidebar-actions">
@@ -62,7 +70,7 @@
     </section>
   {% endif %}
 
-  {% if object.riot_gear.shield_cover %}
+  {% if object.shield_cover %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Shield Cover" %}</h3>
       <p class="sidebar-section-intro">

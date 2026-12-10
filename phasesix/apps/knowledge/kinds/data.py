@@ -284,9 +284,13 @@ def _values(character):
         "Stress": [f"{character.stress}"],
         "Protection": [f"base {character.base_protection}", *protection],
         "Templates": [t.template.name for t in templates],
-        "Weapons": [w.weapon.name for w in weapons],
+        "Weapons": [
+            w.weapon.name + (" (broken)" if w.is_broken else "") for w in weapons
+        ],
         "Armor": [
-            g.riot_gear.name + (" (equipped)" if g.is_equipped else "")
+            g.riot_gear.name
+            + (" (equipped)" if g.is_equipped else "")
+            + (" (broken)" if g.is_broken else "")
             for g in riot_gear
         ],
         "Items": [
