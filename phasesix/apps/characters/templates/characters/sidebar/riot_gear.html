@@ -30,18 +30,18 @@
       <div class="form-check form-switch sidebar-switch">
         <input class="form-check-input" type="checkbox"
                id="equip-switch-{{ object.id }}" {% if object.is_equipped %}checked{% endif %}
-               data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+               data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                data-action-trigger-event-type="change"
                data-action-trigger-url="{% url 'characters:xhr_toggle_riot_gear_equipped' pk=object.character.id riot_gear_pk=object.id %}">
         <label class="form-check-label" for="equip-switch-{{ object.id }}">{% trans 'Is equipped' %}</label>
       </div>
       <div class="sidebar-action-row">
         <button type="button" class="btn sidebar-step"
-                data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="damage" %}">
           <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}</button>
         <button type="button" class="btn sidebar-step"
-                data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="repair" %}">
           <i class="fas fa-wrench fa-fw" aria-hidden="true"></i> {% trans 'Repair' %}</button>
       </div>
@@ -121,7 +121,7 @@
     <div class="sidebar-actions is-footer">
       <button type="button" class="btn btn-outline-danger"
               data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide"
+              data-action-trigger-event-after="refresh-character-gear,refresh-character-status,refresh-character-combat,sidebar-right-hide"
               data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="riot_gear" %}?object_id={{ object.id }}">
         <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
     </div>
