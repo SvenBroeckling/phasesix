@@ -1,7 +1,8 @@
 """A character's contacts and foes (companions and familiars), as on the sheet.
 
 Contacts have no catalog: they are written like the sheet's contact form
-(name, occupation template, description), within the open contact slots.
+(name, occupation template, description), within the open contact slots of
+a player character; a plot NPC may have any number of them.
 Foes come from the sheet's object modal (``FoeObject``); a row takes the
 fields of the sheet's foe form, its health stays on the sheet.
 """
@@ -79,8 +80,17 @@ class ContactsRelation(Relation):
                 )
         assign(row, fields, tuple(self.hints(character)))
 
+    def adding_note(self, character):
+        if not character.has_contact_limit:
+            return "An NPC has no contact limit: add as many as the plot needs."
+        return None
+
     def create(self, character, fields):
-        limit = sheet_limit(character, "max_contacts")
+        limit = (
+            sheet_limit(character, "max_contacts")
+            if character.has_contact_limit
+            else None
+        )
         count = character.contact_set.count()
         if limit is not None and count >= limit:
             raise ValidationError(

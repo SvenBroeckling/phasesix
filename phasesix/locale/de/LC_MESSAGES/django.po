@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 05:04+0000\n"
+"POT-Creation-Date: 2026-12-10 20:46+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -631,7 +631,7 @@ msgstr "Seltenheit"
 #: apps/armory/templates/armory/weapon_detail.html:24
 #: apps/campaigns/templates/campaigns/sidebar/item.html:46
 #: apps/characters/forms.py:147
-#: apps/characters/templates/characters/fragments/description.html:46
+#: apps/characters/templates/characters/fragments/description.html:49
 #: apps/characters/templates/characters/pdf/cards/story/story.html:19
 #: apps/characters/templates/characters/sidebar/item.html:123
 #: apps/characters/templates/characters/sidebar/riot_gear.html:103
@@ -756,7 +756,7 @@ msgstr "Kaufen"
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:35
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:9
 #: apps/characters/templates/characters/sidebar/riot_gear.html:99
-#: apps/characters/templatetags/characters_extras.py:478
+#: apps/characters/templatetags/characters_extras.py:490
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:16
 msgid "Encumbrance"
 msgstr "Belastung"
@@ -843,7 +843,7 @@ msgstr "Zauber"
 #: apps/characters/templates/characters/_tabs.html:58
 #: apps/characters/templates/characters/fragments/body_modifications.html:13
 #: apps/characters/templates/characters/fragments/combat.html:278
-#: apps/characters/templatetags/characters_extras.py:30
+#: apps/characters/templatetags/characters_extras.py:34
 #: apps/rulebook/appendixes.py:141
 msgid "Body Modifications"
 msgstr "Körpermodifikationen"
@@ -853,7 +853,7 @@ msgstr "Körpermodifikationen"
 #: apps/characters/templates/characters/_tabs.html:72
 #: apps/characters/templates/characters/fragments/vehicles.html:12
 #: apps/characters/templates/characters/fragments/vehicles.html:27
-#: apps/characters/templatetags/characters_extras.py:38
+#: apps/characters/templatetags/characters_extras.py:42
 #: apps/search/providers/content.py:209
 #: apps/table_phasesix/providers/tokens.py:642
 #: apps/vehicles/templates/vehicles/vehicle_list.html:27
@@ -868,7 +868,7 @@ msgstr "Verwendung"
 #: apps/armory/templates/armory/_usage_card.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:24
 #: apps/characters/templates/characters/sidebar/attribute.html:7
-#: apps/characters/templatetags/characters_extras.py:475
+#: apps/characters/templatetags/characters_extras.py:487
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:23
 #: apps/rules/templates/rules/_modifier_widget.html:19
 msgid "Attribute"
@@ -877,7 +877,7 @@ msgstr "Attribut"
 #: apps/armory/templates/armory/_usage_card.html:11
 #: apps/characters/templates/characters/pdf/cards/background/background.html:30
 #: apps/characters/templates/characters/sidebar/skill.html:7
-#: apps/characters/templatetags/characters_extras.py:476
+#: apps/characters/templatetags/characters_extras.py:488
 #: apps/rules/models.py:618
 #: apps/rules/templates/rules/_foe_card_stat_block.html:101
 #: apps/rules/templates/rules/_modifier_widget.html:26
@@ -1399,13 +1399,13 @@ msgstr "Eigenarten"
 
 #: apps/campaigns/homebrew.py:47
 #: apps/characters/templates/characters/includes/sheet_shadow.html:39
-#: apps/characters/templatetags/characters_extras.py:473
+#: apps/characters/templatetags/characters_extras.py:485
 msgid "Quirk"
 msgstr "Eigenart"
 
 #: apps/campaigns/homebrew.py:51
-#: apps/characters/templates/characters/fragments/description.html:65
-#: apps/characters/templates/characters/fragments/description.html:70
+#: apps/characters/templates/characters/fragments/description.html:68
+#: apps/characters/templates/characters/fragments/description.html:73
 #: apps/characters/templates/characters/pdf/cards/story/story.html:25
 #: apps/characters/templates/characters/sidebar/languages.html:7
 #: phasesix/settings.py:563
@@ -4134,7 +4134,7 @@ msgstr "Charakterwerte"
 #: apps/characters/admin.py:128
 #: apps/characters/templates/characters/_tabs.html:58
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:36
-#: apps/characters/templatetags/characters_extras.py:34
+#: apps/characters/templatetags/characters_extras.py:38
 msgid "Horror"
 msgstr "Horror"
 
@@ -4271,14 +4271,14 @@ msgid "Name"
 msgstr "Name"
 
 #: apps/characters/forms.py:116
-#: apps/characters/templates/characters/fragments/description.html:60
+#: apps/characters/templates/characters/fragments/description.html:63
 #: apps/characters/views/creation.py:389
 msgid "Pronouns"
 msgstr "Pronomen"
 
 #: apps/characters/forms.py:119
 #: apps/characters/templates/characters/pdf/character_pdf.html:155
-#: apps/characters/templatetags/characters_extras.py:469
+#: apps/characters/templatetags/characters_extras.py:481
 #: apps/plots/forms.py:308
 msgid "Lineage"
 msgstr "Abstammung"
@@ -4294,7 +4294,7 @@ msgstr "Startkapital"
 #: apps/characters/forms.py:146
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:248
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
-#: apps/characters/templates/characters/fragments/description.html:39
+#: apps/characters/templates/characters/fragments/description.html:42
 #: apps/characters/templates/characters/modals/vehicle_slot.html:12
 #: apps/characters/vehicle_sheet.py:323 apps/characters/views/creation.py:374
 #: apps/vehicles/rules.py:95
@@ -4344,8 +4344,8 @@ msgid "Contact"
 msgstr "Kontakt"
 
 #: apps/characters/models/character.py:107
-#: apps/characters/templates/characters/fragments/description.html:176
-#: apps/characters/templates/characters/fragments/description.html:181
+#: apps/characters/templates/characters/fragments/description.html:179
+#: apps/characters/templates/characters/fragments/description.html:185
 #: apps/characters/templates/characters/pdf/cards/story/story.html:36
 #: apps/characters/templates/characters/sidebar/contacts.html:7
 msgid "Contacts"
@@ -4599,7 +4599,7 @@ msgstr "Rezept"
 #: apps/characters/templates/characters/_tabs.html:82
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:70
-#: apps/characters/templatetags/characters_extras.py:42
+#: apps/characters/templatetags/characters_extras.py:46
 #: phasesix/settings.py:599
 msgid "Recipes"
 msgstr "Rezepte"
@@ -4644,13 +4644,13 @@ msgid "Modifier"
 msgstr "Modifikator"
 
 #: apps/characters/models/traits.py:130
-#: apps/characters/templatetags/characters_extras.py:468
+#: apps/characters/templatetags/characters_extras.py:480
 msgid "Base value"
 msgstr "Basiswert"
 
 #: apps/characters/models/traits.py:132
 #: apps/characters/templates/characters/sidebar/attribute.html:17
-#: apps/characters/templatetags/characters_extras.py:477
+#: apps/characters/templatetags/characters_extras.py:489
 #: apps/characters/tests.py:3231
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
@@ -5119,7 +5119,7 @@ msgid "- no available protection -"
 msgstr "- kein verfügbarer Schutz -"
 
 #: apps/characters/templates/characters/_tabs.html:6
-#: apps/characters/templatetags/characters_extras.py:23
+#: apps/characters/templatetags/characters_extras.py:27
 msgid "Sheet"
 msgstr "Bogen"
 
@@ -5127,12 +5127,12 @@ msgstr "Bogen"
 #: apps/characters/templates/characters/fragments/status.html:35
 #: apps/characters/templates/characters/fragments/status.html:38
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:4
-#: apps/characters/templatetags/characters_extras.py:22
+#: apps/characters/templatetags/characters_extras.py:26
 msgid "Combat"
 msgstr "Kampf"
 
 #: apps/characters/templates/characters/_tabs.html:22
-#: apps/characters/templatetags/characters_extras.py:24
+#: apps/characters/templatetags/characters_extras.py:28
 msgid "Gear"
 msgstr "Ausrüstung"
 
@@ -5143,7 +5143,7 @@ msgstr "Magie & Glaube"
 #: apps/characters/templates/characters/_tabs.html:36
 #: apps/characters/templates/characters/fragments/magic.html:8
 #: apps/characters/templates/characters/fragments/magic.html:18
-#: apps/characters/templatetags/characters_extras.py:25
+#: apps/characters/templatetags/characters_extras.py:29
 #: apps/rules/templates/rules/_template_widget.html:47
 #: apps/rules/templates/rules/template_detail.html:22
 msgid "Magic"
@@ -5153,7 +5153,7 @@ msgstr "Magie"
 #: apps/characters/templates/characters/fragments/pantheon.html:8
 #: apps/characters/templates/characters/fragments/pantheon.html:27
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:59
-#: apps/characters/templatetags/characters_extras.py:26
+#: apps/characters/templatetags/characters_extras.py:30
 msgid "Belief"
 msgstr "Glaube"
 
@@ -5198,7 +5198,7 @@ msgstr "Werdegang"
 
 #: apps/characters/templates/characters/_tabs.html:99
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:25
-#: apps/characters/templatetags/characters_extras.py:43
+#: apps/characters/templatetags/characters_extras.py:47
 msgid "Notes"
 msgstr "Notizen"
 
@@ -5480,6 +5480,15 @@ msgstr "0 Würfel oder weniger: nur mit Bonus- oder Schicksalswürfeln"
 #: apps/characters/templates/characters/fragments/_body_socket.html:88
 msgid "No modification yet"
 msgstr "Noch keine Modifikation"
+
+#: apps/characters/templates/characters/fragments/_contact_slot.html:9
+#: apps/characters/templates/characters/fragments/_contact_slot.html:11
+msgid "Add a contact"
+msgstr "Kontakt hinzufügen"
+
+#: apps/characters/templates/characters/fragments/_contact_slot.html:14
+msgid "Open contact"
+msgstr "Freier Kontakt"
 
 #: apps/characters/templates/characters/fragments/_gear_item.html:31
 msgid "Add Items"
@@ -6207,68 +6216,68 @@ msgstr ""
 "höchstens so viele Aktionen, wie deine Wahrnehmung beträgt, aber nie unter "
 "2. Ein Angriff ist entweder gezielt oder genau, nicht beides."
 
-#: apps/characters/templates/characters/fragments/description.html:7
+#: apps/characters/templates/characters/fragments/description.html:8
 msgid "Edit backstory"
 msgstr "Vorgeschichte bearbeiten"
 
-#: apps/characters/templates/characters/fragments/description.html:13
+#: apps/characters/templates/characters/fragments/description.html:16
 msgid "Dossier"
 msgstr "Dossier"
 
-#: apps/characters/templates/characters/fragments/description.html:18
+#: apps/characters/templates/characters/fragments/description.html:21
 #, python-format
 msgid "Portrait of %(t_name)s"
 msgstr "Porträt von %(t_name)s"
 
-#: apps/characters/templates/characters/fragments/description.html:32
+#: apps/characters/templates/characters/fragments/description.html:35
 #, python-format
 msgid "by <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>"
 msgstr "von <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>"
 
-#: apps/characters/templates/characters/fragments/description.html:53
+#: apps/characters/templates/characters/fragments/description.html:56
 msgid "Born"
 msgstr "Geboren"
 
-#: apps/characters/templates/characters/fragments/description.html:66
+#: apps/characters/templates/characters/fragments/description.html:69
 #, python-format
 msgid "Languages: %(count)s of %(maximum)s, where they come from"
 msgstr "Sprachen: %(count)s von %(maximum)s, woher sie kommen"
 
-#: apps/characters/templates/characters/fragments/description.html:69
+#: apps/characters/templates/characters/fragments/description.html:72
 #: apps/characters/templates/characters/sidebar/languages.html:11
 msgid "Where the languages come from"
 msgstr "Woher die Sprachen kommen"
 
-#: apps/characters/templates/characters/fragments/description.html:77
+#: apps/characters/templates/characters/fragments/description.html:80
 #, python-format
 msgid "Spoken by %(t_amount)s individuals"
 msgstr "Wird von %(t_amount)s Individuen gesprochen"
 
-#: apps/characters/templates/characters/fragments/description.html:83
-#: apps/characters/templates/characters/fragments/description.html:200
-#: apps/characters/templates/characters/fragments/description.html:295
+#: apps/characters/templates/characters/fragments/description.html:86
+#: apps/characters/templates/characters/fragments/description.html:208
+#: apps/characters/templates/characters/fragments/description.html:299
 #, python-format
 msgid "Remove %(t_name)s"
 msgstr "%(t_name)s entfernen"
 
-#: apps/characters/templates/characters/fragments/description.html:100
-#: apps/characters/templates/characters/fragments/description.html:101
+#: apps/characters/templates/characters/fragments/description.html:103
+#: apps/characters/templates/characters/fragments/description.html:104
 msgid "Learn a language"
 msgstr "Sprache lernen"
 
-#: apps/characters/templates/characters/fragments/description.html:105
+#: apps/characters/templates/characters/fragments/description.html:108
 msgid "Unlearned language"
 msgstr "Noch nicht gelernte Sprache"
 
-#: apps/characters/templates/characters/fragments/description.html:109
+#: apps/characters/templates/characters/fragments/description.html:112
 msgid "No languages yet."
 msgstr "Noch keine Sprachen."
 
-#: apps/characters/templates/characters/fragments/description.html:122
+#: apps/characters/templates/characters/fragments/description.html:125
 msgid "Backstory"
 msgstr "Vorgeschichte"
 
-#: apps/characters/templates/characters/fragments/description.html:143
+#: apps/characters/templates/characters/fragments/description.html:146
 msgid ""
 "Every hero has a past. A few lines are enough to start; the table will fill "
 "in the rest."
@@ -6276,45 +6285,45 @@ msgstr ""
 "Jede Heldin und jeder Held hat eine Vergangenheit. Ein paar Zeilen genügen "
 "für den Anfang, den Rest erzählt der Spieltisch."
 
-#: apps/characters/templates/characters/fragments/description.html:146
+#: apps/characters/templates/characters/fragments/description.html:149
 msgid "Where do you come from, and why did you leave?"
 msgstr "Woher kommst du, und warum bist du fortgegangen?"
 
-#: apps/characters/templates/characters/fragments/description.html:147
+#: apps/characters/templates/characters/fragments/description.html:150
 msgid "What do you want more than anything?"
 msgstr "Was willst du mehr als alles andere?"
 
-#: apps/characters/templates/characters/fragments/description.html:148
+#: apps/characters/templates/characters/fragments/description.html:151
 msgid "What do you fear?"
 msgstr "Wovor fürchtest du dich?"
 
-#: apps/characters/templates/characters/fragments/description.html:149
+#: apps/characters/templates/characters/fragments/description.html:152
 msgid "Who do you owe, and who owes you?"
 msgstr "Wem schuldest du etwas, und wer schuldet dir etwas?"
 
-#: apps/characters/templates/characters/fragments/description.html:150
+#: apps/characters/templates/characters/fragments/description.html:153
 msgid "What would you never do?"
 msgstr "Was würdest du niemals tun?"
 
-#: apps/characters/templates/characters/fragments/description.html:158
+#: apps/characters/templates/characters/fragments/description.html:161
 msgid "Write your backstory"
 msgstr "Schreibe deine Vorgeschichte"
 
-#: apps/characters/templates/characters/fragments/description.html:164
+#: apps/characters/templates/characters/fragments/description.html:167
 msgid "This story has not been told yet."
 msgstr "Diese Geschichte wurde noch nicht erzählt."
 
-#: apps/characters/templates/characters/fragments/description.html:177
+#: apps/characters/templates/characters/fragments/description.html:181
 #, python-format
 msgid "Contacts: %(count)s of %(maximum)s, where they come from"
 msgstr "Kontakte: %(count)s von %(maximum)s, woher sie kommen"
 
-#: apps/characters/templates/characters/fragments/description.html:180
+#: apps/characters/templates/characters/fragments/description.html:184
 #: apps/characters/templates/characters/sidebar/contacts.html:11
 msgid "Where the contacts come from"
 msgstr "Woher die Kontakte kommen"
 
-#: apps/characters/templates/characters/fragments/description.html:222
+#: apps/characters/templates/characters/fragments/description.html:231
 #: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:27
 #: apps/characters/templates/characters/sidebar/item.html:58
 #: apps/portal/templates/portal/_tabs.html:43
@@ -6322,42 +6331,34 @@ msgstr "Woher die Kontakte kommen"
 msgid "More"
 msgstr "Mehr"
 
-#: apps/characters/templates/characters/fragments/description.html:223
+#: apps/characters/templates/characters/fragments/description.html:232
 #: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:27
 #: apps/characters/templates/characters/sidebar/item.html:53
 msgid "Less"
 msgstr "Weniger"
 
-#: apps/characters/templates/characters/fragments/description.html:241
-#: apps/characters/templates/characters/fragments/description.html:243
-msgid "Add a contact"
-msgstr "Kontakt hinzufügen"
-
-#: apps/characters/templates/characters/fragments/description.html:246
-msgid "Open contact"
-msgstr "Freier Kontakt"
-
-#: apps/characters/templates/characters/fragments/description.html:251
+#: apps/characters/templates/characters/fragments/description.html:249
+#: apps/characters/templates/characters/fragments/description.html:256
 msgid "No contacts yet."
 msgstr "Noch keine Kontakte."
 
-#: apps/characters/templates/characters/fragments/description.html:262
+#: apps/characters/templates/characters/fragments/description.html:266
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:5
 #: apps/table_phasesix/providers/tokens.py:640
 msgid "Pets"
 msgstr "Begleiter"
 
-#: apps/characters/templates/characters/fragments/description.html:280
+#: apps/characters/templates/characters/fragments/description.html:284
 msgid "Is familiar"
 msgstr "Ist Vertrauter"
 
-#: apps/characters/templates/characters/fragments/description.html:287
-#: apps/characters/templates/characters/fragments/description.html:290
+#: apps/characters/templates/characters/fragments/description.html:291
+#: apps/characters/templates/characters/fragments/description.html:294
 msgid "Edit pet"
 msgstr "Begleiter bearbeiten"
 
-#: apps/characters/templates/characters/fragments/description.html:314
-#: apps/characters/templates/characters/fragments/description.html:316
+#: apps/characters/templates/characters/fragments/description.html:318
+#: apps/characters/templates/characters/fragments/description.html:320
 msgid "Add pet"
 msgstr "Begleiter hinzufügen"
 
@@ -6942,7 +6943,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:4128
+#: apps/characters/tests.py:4172
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -8447,35 +8448,35 @@ msgstr ""
 "werden.\n"
 "          "
 
-#: apps/characters/templatetags/characters_extras.py:164
+#: apps/characters/templatetags/characters_extras.py:168
 msgctxt "innate protection letter"
 msgid "I"
 msgstr "A"
 
-#: apps/characters/templatetags/characters_extras.py:470
+#: apps/characters/templatetags/characters_extras.py:482
 msgid "Lineage template"
 msgstr "Abstammungsschablone"
 
-#: apps/characters/templatetags/characters_extras.py:471
+#: apps/characters/templatetags/characters_extras.py:483
 #: apps/search/providers/content.py:236
 msgid "Character template"
 msgstr "Charakterschablone"
 
-#: apps/characters/templatetags/characters_extras.py:472
+#: apps/characters/templatetags/characters_extras.py:484
 #: apps/curators_desk/views.py:523 phasesix/settings.py:592
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/characters/templatetags/characters_extras.py:474
+#: apps/characters/templatetags/characters_extras.py:486
 #: apps/search/providers/content.py:182
 msgid "Body modification"
 msgstr "Körpermodifikation"
 
-#: apps/characters/templatetags/characters_extras.py:499
+#: apps/characters/templatetags/characters_extras.py:511
 msgid "Other"
 msgstr "Sonstiges"
 
-#: apps/characters/templatetags/characters_extras.py:575
+#: apps/characters/templatetags/characters_extras.py:587
 msgctxt "dice notation, the d of 2d6"
 msgid "d"
 msgstr "W"

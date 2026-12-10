@@ -3,7 +3,7 @@
 <div class="sidebar-stack">
   <div class="sidebar-hero">
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ object.contact_set.count }}<span class="sidebar-figure-of">/ {{ contacts_breakdown.total }}</span></span>
+      <span class="sidebar-figure-value">{{ object.contact_set.count }}{% if object.has_contact_limit %}<span class="sidebar-figure-of">/ {{ contacts_breakdown.total }}</span>{% endif %}</span>
       <span class="sidebar-figure-label">{% trans "Contacts" %}</span>
     </div>
   </div>

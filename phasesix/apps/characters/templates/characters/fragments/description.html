@@ -177,12 +177,17 @@
     <h2 class="h4 d-flex align-items-center gap-2" id="story-contacts-title">
       <i class="gi gi-delapouite-three-friends" aria-hidden="true"></i>
       {% trans "Contacts" %}
-      {% blocktrans asvar contacts_count_label with count=contact_count maximum=object.max_contacts %}Contacts: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
-      <button type="button" class="story-slot-count"
-              aria-label="{{ contacts_count_label }}"
-              title="{% trans 'Where the contacts come from' %}"
-              data-sidebar-right-title="{% trans 'Contacts' %}"
-              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='contacts' %}">{{ contact_count }}/{{ object.max_contacts }}</button>
+      {% if object.has_contact_limit %}
+        {% blocktrans asvar contacts_count_label with count=contact_count maximum=object.max_contacts %}Contacts: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
+        <button type="button" class="story-slot-count"
+                aria-label="{{ contacts_count_label }}"
+                title="{% trans 'Where the contacts come from' %}"
+                data-sidebar-right-title="{% trans 'Contacts' %}"
+                data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='contacts' %}">{{ contact_count }}/{{ object.max_contacts }}</button>
+      {% else %}
+        {# An NPC may have any number of contacts: a count without a limit. #}
+        <span class="story-slot-count">{{ contact_count }}</span>
+      {% endif %}
     </h2>
 
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
@@ -236,26 +241,20 @@
         </div>
       {% endfor %}
 
-      {% for slot in object.max_contacts|open_slots:contact_count %}
-        <div class="col">
-          {% if may_edit %}
-            <button type="button"
-                    class="story-slot story-slot-card"
-                    data-modal-url="{% url "characters:xhr_contact" pk=object.id %}"
-                    data-modal-event-after="refresh-character-description"
-                    data-modal-title="{% trans 'Add a contact' %}">
-              <i class="fas fa-plus" aria-hidden="true"></i>
-              {% trans "Add a contact" %}
-            </button>
-          {% else %}
-            <div class="story-slot story-slot-card">{% trans "Open contact" %}</div>
+      {% if object.has_contact_limit %}
+        {% for slot in object.max_contacts|open_slots:contact_count %}
+          {% include "characters/fragments/_contact_slot.html" %}
+        {% empty %}
+          {% if not contact_count %}
+            <div class="col"><p class="story-empty mb-0">{% trans "No contacts yet." %}</p></div>
           {% endif %}
-        </div>
-      {% empty %}
-        {% if not contact_count %}
-          <div class="col"><p class="story-empty mb-0">{% trans "No contacts yet." %}</p></div>
-        {% endif %}
-      {% endfor %}
+        {% endfor %}
+      {% elif may_edit %}
+        {# An NPC has no limit: editors always get one slot to add a contact. #}
+        {% include "characters/fragments/_contact_slot.html" %}
+      {% elif not contact_count %}
+        <div class="col"><p class="story-empty mb-0">{% trans "No contacts yet." %}</p></div>
+      {% endif %}
     </div>
   </section>
 
