@@ -1381,6 +1381,13 @@ class Character(
     def max_contacts(self):
         return self.contacts_breakdown().total
 
+    @property
+    def has_contact_limit(self):
+        """Whether ``max_contacts`` limits the contacts. It does for player
+        characters (and predefined ones a player may take), not for plot NPCs:
+        an NPC may have any number of contacts."""
+        return not self.is_plot_npc
+
     # Civic score (Sternlos)
     @property
     def civic_score(self):

@@ -3849,6 +3849,50 @@ class CharacterStoryFragmentTests(TestCase):
         )
         self.assertContains(response, f'data-modal-url="{add_contact_url}"', count=2)
 
+    def test_an_npc_has_no_contact_limit_but_a_player_character_has(self):
+        from apps.knowledge.tests.utils import create_campaign, create_plot
+
+        campaign = create_campaign("Contact saga", gm=self.owner)
+        plot = create_plot("Contact plot", self.owner, campaign=campaign)
+        npc = make_character(self.owner, name="Contact NPC", plot=plot)
+        pregen = make_character(
+            self.owner, name="Contact pregen", plot=plot, is_pregen=True
+        )
+        self.assertEqual(
+            [c.has_contact_limit for c in (self.character, npc, pregen)],
+            [True, False, True],
+        )
+        self.client.force_login(self.owner)
+        for character, limited in ((self.character, True), (npc, False)):
+            character.contact_set.create(name="Informant")
+            with self.subTest(limited=limited):
+                with patch.object(
+                    Character, "max_contacts", new_callable=PropertyMock, return_value=1
+                ):
+                    response = self.client.get(
+                        reverse(
+                            "characters:xhr_detail_fragment",
+                            kwargs={
+                                "pk": character.pk,
+                                "fragment_template": "description",
+                            },
+                        )
+                    )
+                add_contact_url = reverse(
+                    "characters:xhr_contact", kwargs={"pk": character.pk}
+                )
+                # Full at 1 of 1: a PC has no open slot left, an NPC always one.
+                self.assertContains(
+                    response,
+                    f'data-modal-url="{add_contact_url}"',
+                    count=0 if limited else 1,
+                )
+                self.assertEqual(b">1/1</button>" in response.content, limited)
+                self.assertEqual(
+                    b'<span class="story-slot-count">1</span>' in response.content,
+                    not limited,
+                )
+
 
 class CharacterReputationTests(TestCase):
     """Reputation is awarded from the sidebar and logged as a chronicle."""

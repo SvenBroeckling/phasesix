@@ -1,0 +1,16 @@
+{% load i18n %}
+{# One open contact slot of the background tab: editors add a contact here. #}
+<div class="col">
+  {% if may_edit %}
+    <button type="button"
+            class="story-slot story-slot-card"
+            data-modal-url="{% url "characters:xhr_contact" pk=object.id %}"
+            data-modal-event-after="refresh-character-description"
+            data-modal-title="{% trans 'Add a contact' %}">
+      <i class="fas fa-plus" aria-hidden="true"></i>
+      {% trans "Add a contact" %}
+    </button>
+  {% else %}
+    <div class="story-slot story-slot-card">{% trans "Open contact" %}</div>
+  {% endif %}
+</div>

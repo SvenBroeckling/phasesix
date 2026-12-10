@@ -65,6 +65,24 @@ class ContactsTest(CharacterTestCase):
         self.write(index, {"name": "B"})
         text = self.write(index, {"name": "C"}, expect_error=True)
         self.assertIn("already has 2 of 2 contacts", text)
+        self.assertNotIn("no contact limit", self.call("read", path=index))
+
+    def test_an_npc_takes_any_number_of_contacts(self):
+        for row in self.attributes.values():
+            self.npc.characterattribute_set.create(attribute=row.attribute)
+        self.npc.extensions.add(self.world)
+        self.assertEqual(self.npc.max_contacts, 2)
+        index = f"/characters/{self.npc.slug}/contacts/index.md"
+        self.assertIn(
+            "An NPC has no contact limit",
+            self.call("read", token=self.gm_token, path=index),
+        )
+        for name in ("A", "B", "C", "D"):
+            self.write(index, {"name": name}, token=self.gm_token)
+        self.assertEqual(
+            sorted(self.npc.contact_set.values_list("name", flat=True)),
+            ["A", "B", "C", "D"],
+        )
 
 
 class FoesTest(CharacterTestCase):
