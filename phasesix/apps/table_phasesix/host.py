@@ -63,6 +63,7 @@ from apps.table_phasesix import (
     bridge,
     defaults,
     dice_system,
+    hints,
     props,
     roll_log,
     wiki_text,
@@ -228,6 +229,21 @@ class PhaseSixHost(DefaultHost):
             members.append(Member(user_id, name, ROLE_PLAYER))
         return members
 
+    def display_name(self, user, table=None):
+        """At a table, the name ``members`` gives: ``user (character, ...)`` for a
+        player of the campaign, else the username, as without a table (Taflor 1.1.0).
+        The table instance keeps the names (``bridge.table_memo``), so a document
+        that names many controllers costs the members' queries once."""
+        username = user.get_username()
+        if table is None:
+            return username
+        memo = bridge.table_memo(table, "display_names")
+        if "names" not in memo:
+            memo["names"] = {
+                member.user_id: member.name for member in self.members(table)
+            }
+        return memo["names"].get(user.pk) or username
+
     # -- what a table offers ---------------------------------------------------
 
     def token_providers(self, table):
@@ -325,6 +341,10 @@ class PhaseSixHost(DefaultHost):
                 "origins": [],
             }
         return {"identity": identity, "host": host}
+
+    def empty_hints(self, request, table, role):
+        """What the GM's empty pickers say and link (``hints``, Taflor 1.1.0)."""
+        return hints.empty_hints(request, table, role)
 
     def table_page_redirect(self, request, table, role):
         """A master plot's table: its staff to the curators desk, whoever may read the
