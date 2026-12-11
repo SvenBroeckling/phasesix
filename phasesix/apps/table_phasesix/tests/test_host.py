@@ -3,17 +3,22 @@
 import json
 import re
 
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.staticfiles import finders
+from django.db import connection
 from django.templatetags.static import static
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 from taflor_protocol import validator
 from taflor_server.host import ROLE_DENIED, ROLE_GM, ROLE_PLAYER, ROLE_VIEWER
+from taflor_server.views import host_empty_hints
 
 from apps.table_phasesix import bridge
-from apps.table_phasesix.host import MASTER_DROPS, PhaseSixHost
+from apps.table_phasesix.host import MASTER_DROPS, PhaseSixHost, master_plot_url
 from apps.table_phasesix.tests.utils import create_table_world
+from apps.worlds.models import World
 
 PAGE_CONFIG = validator("page-config/v1.json")
 
@@ -273,3 +278,144 @@ def foe_part(obj, for_gm):
 
 def item_part(obj, for_gm):
     return {"plot_item": {"name": "Letter"}} if for_gm else {}
+
+
+class DisplayNameTests(TestCase):
+    """``display_name`` (Taflor 1.1.0): at a table, the name ``members`` gives."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.models import Character
+
+        create_table_world(cls)
+        cls.second = User.objects.create_user("table-second")
+        for name in ("Bea", "Ann"):
+            Character.objects.create(
+                name=name,
+                created_by=cls.second,
+                campaign=cls.campaign,
+                lineage=cls.character.lineage,
+                pronoun=cls.character.pronoun,
+                currency_map=cls.character.currency_map,
+            )
+
+    def setUp(self):
+        self.host = PhaseSixHost()
+
+    def fresh_table(self, table=None):
+        """A table instance of its own, without the memos of another."""
+        return type(self.table).objects.get(pk=(table or self.table).pk)
+
+    def test_players_are_named_with_their_characters(self):
+        table = self.fresh_table()
+        for user, name in (
+            (self.player, "table-player (Player character)"),
+            (self.second, "table-second (Ann, Bea)"),
+            (self.gm, "table-gm"),
+            (self.stranger, "table-stranger"),
+        ):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.host.display_name(user, table), name)
+                self.assertEqual(self.host.display_name(user), user.username)
+        master = self.fresh_table(self.master_table)
+        self.assertEqual(self.host.display_name(self.staff, master), "table-staff")
+
+    def queries(self, users):
+        """The queries of naming ``users`` at a fresh instance of the table."""
+        table = self.fresh_table()
+        with CaptureQueriesContext(connection) as queries:
+            for user in users:
+                self.host.display_name(user, table)
+        return len(queries)
+
+    def test_the_names_cost_the_same_queries_for_one_member_or_many(self):
+        one = self.queries([self.player])
+        self.assertGreater(one, 0)
+        many = (self.player, self.second, self.gm, self.stranger) * 3
+        self.assertEqual(self.queries(many), one)
+
+
+class EmptyHintsTests(TestCase):
+    """``empty_hints`` (Taflor 1.1.0): the GM's empty pickers say where things come
+    from and link the GM's pages. Players never open a picker and get none."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+
+    def setUp(self):
+        self.host = PhaseSixHost()
+
+    def hints(self, user, table=None, role=ROLE_GM):
+        request = RequestFactory().get("/")
+        request.user = user
+        with translation.override("en"):
+            # Taflor's own check of the hints' shape.
+            return host_empty_hints(self.host, request, table or self.table, role)
+
+    @staticmethod
+    def links(hint):
+        return [(link["url"], link["label"]) for link in hint.get("links", [])]
+
+    def test_only_the_gm_gets_hints(self):
+        for role in (ROLE_PLAYER, ROLE_VIEWER):
+            with self.subTest(role=role):
+                self.assertEqual(self.hints(self.player, role=role), {})
+
+    def test_a_campaign_table_leads_the_gm_to_the_campaign(self):
+        hints = self.hints(self.gm)
+        campaign = [(self.campaign.get_absolute_url(), "Campaign")]
+        self.assertIn("player characters", hints["tokens"]["text"])
+        self.assertEqual(self.links(hints["tokens"]), campaign)
+        self.assertEqual(self.links(hints["tokenKinds"]["character"]), campaign)
+        adventure = hints["libraries"]["adventure"]
+        self.assertEqual(adventure["text"], "This campaign has no plot yet.")
+        self.assertEqual(self.links(adventure), campaign)
+        plot = self.campaign.get_or_create_plot()
+        adventure = self.hints(self.gm)["libraries"]["adventure"]
+        self.assertIn("no scenes", adventure["text"])
+        self.assertEqual(self.links(adventure), [(plot.get_editor_url(), "Plot")])
+
+    def test_a_master_table_leads_its_gm_to_the_master_plot(self):
+        hints = self.hints(self.staff, self.master_table)
+        master = [(master_plot_url(self.master), "Master plot")]
+        self.assertIn("predefined characters", hints["tokens"]["text"])
+        for hint in (
+            hints["tokens"],
+            hints["tokenKinds"]["character"],
+            hints["libraries"]["adventure"],
+        ):
+            with self.subTest(hint=hint["text"]):
+                self.assertEqual(self.links(hint), master)
+
+    def test_the_world_wiki_is_linked_for_whoever_may_edit_the_world(self):
+        self.assertEqual(
+            self.hints(self.gm)["libraries"]["world"],
+            {"text": "There is no world wiki for this table."},
+        )
+        world = World.objects.create(
+            name_en="Tirakan",
+            slug="tirakan",
+            extension=self.campaign.world_extension,
+            created_by=self.gm,
+        )
+        hint = self.hints(self.gm)["libraries"]["world"]
+        self.assertIn("Tirakan", hint["text"])
+        self.assertEqual(self.links(hint), [(world.get_absolute_url(), "Tirakan")])
+        World.objects.filter(pk=world.pk).update(created_by=self.staff)
+        self.assertNotIn("links", self.hints(self.gm)["libraries"]["world"])
+
+    def test_the_props_admin_is_linked_for_staff(self):
+        self.assertNotIn("links", self.hints(self.gm)["props"])
+        props = self.hints(self.staff, self.master_table)["props"]
+        self.assertEqual(
+            self.links(props),
+            [(reverse("admin:table_tableprop_changelist"), "3D objects")],
+        )
+
+    def test_the_gms_page_carries_the_hints_and_the_players_none(self):
+        url = reverse("table:detail", kwargs={"pk": self.table.pk})
+        self.client.force_login(self.gm)
+        self.assertIn("tokens", page_config(self.client.get(url))["host"]["hints"])
+        self.client.force_login(self.player)
+        self.assertNotIn("hints", page_config(self.client.get(url))["host"])

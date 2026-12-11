@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:46+0000\n"
+"POT-Creation-Date: 2026-12-11 11:53+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -794,7 +794,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
 #: apps/plots/templates/plots/library_plot.html:4
-#: apps/table_phasesix/host.py:299 phasesix/settings.py:553
+#: apps/table_phasesix/host.py:318 phasesix/settings.py:553
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -1422,7 +1422,7 @@ msgstr "Sprache"
 #: apps/campaigns/homebrew.py:55
 #: apps/campaigns/templates/campaigns/plot/_add_link.html:9
 #: apps/search/providers/content.py:255
-#: apps/table_phasesix/providers/adventure.py:290
+#: apps/table_phasesix/providers/adventure.py:284
 msgid "Foe"
 msgstr "Gegner"
 
@@ -1604,7 +1604,7 @@ msgstr "Epoche"
 #: apps/plots/models.py:208 apps/plots/views.py:1808 apps/rules/models.py:344
 #: apps/search/providers/content.py:86
 #: apps/search/templates/search/results.html:57
-#: apps/table_phasesix/providers/world.py:68
+#: apps/table_phasesix/providers/world.py:93
 #: apps/worlds/templates/worlds/_tabs.html:7
 #: templates/shared/creation_summary.html:5
 msgid "World"
@@ -1710,7 +1710,8 @@ msgstr "erledigte Punkte der Session Zero"
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:28
 #: apps/portal/templates/portal/index/_own_campaigns.html:47
 #: apps/portal/templates/portal/index/_own_characters.html:25
-#: apps/search/providers/people.py:90
+#: apps/search/providers/people.py:90 apps/table_phasesix/hints.py:34
+#: apps/table_phasesix/hints.py:77
 #: apps/worlds/templates/worlds/_world_card.html:40
 #: templates/shared/creation_summary.html:26
 msgid "Campaign"
@@ -3443,7 +3444,7 @@ msgstr "Ort hinzufügen"
 
 #: apps/campaigns/templates/campaigns/plot/_add_link.html:13
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:105
-#: apps/table_phasesix/providers/adventure.py:259
+#: apps/table_phasesix/providers/adventure.py:253
 msgid "Location"
 msgstr "Ort"
 
@@ -3456,7 +3457,7 @@ msgstr "Handout hinzufügen"
 #: apps/campaigns/templates/campaigns/plot/_add_link.html:17
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:112
 #: apps/plots/templates/plots/_chronicle_material.html:16
-#: apps/table_phasesix/providers/adventure.py:260
+#: apps/table_phasesix/providers/adventure.py:254
 msgid "Handout"
 msgstr "Handout"
 
@@ -3625,7 +3626,7 @@ msgid "New plot item"
 msgstr "Neuer Abenteuergegenstand"
 
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:86
-#: apps/table_phasesix/providers/adventure.py:368
+#: apps/table_phasesix/providers/adventure.py:362
 msgid "Not in any scene"
 msgstr "In keiner Szene"
 
@@ -3849,7 +3850,7 @@ msgid "Add player summary…"
 msgstr "Spielerzusammenfassung hinzufügen…"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:186
-#: apps/table_phasesix/providers/adventure.py:254
+#: apps/table_phasesix/providers/adventure.py:248
 msgid "Player summary"
 msgstr "Spielerzusammenfassung"
 
@@ -3859,7 +3860,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/plots/models.py:949
 #: apps/plots/templates/plots/_chronicle_cast_member.html:36
 #: apps/plots/templates/plots/_chronicle_spoiler.html:12
-#: apps/table_phasesix/providers/adventure.py:245
+#: apps/table_phasesix/providers/adventure.py:239
 msgid "GM notes"
 msgstr "SL-Notizen"
 
@@ -4403,6 +4404,7 @@ msgstr "Währungstabelle"
 #: apps/plots/templates/plots/sidebar/create_material.html:23
 #: apps/plots/templates/plots/sidebar/create_pregen.html:16
 #: apps/plots/templates/plots/sidebar/create_pregen.html:18
+#: apps/table_phasesix/hints.py:79
 #: apps/worlds/templates/worlds/_world_card.html:45
 #: templates/shared/creation_summary.html:20
 msgid "Plot"
@@ -10215,7 +10217,8 @@ msgid "Everything in %(name)s is translated."
 msgstr "In %(name)s ist alles übersetzt."
 
 #: apps/curators_desk/templates/curators_desk/master_plot.html:4
-#: apps/search/providers/people.py:120
+#: apps/search/providers/people.py:120 apps/table_phasesix/hints.py:53
+#: apps/table_phasesix/hints.py:79
 msgid "Master plot"
 msgstr "Abenteuervorlage"
 
@@ -15220,12 +15223,12 @@ msgid "table object"
 msgstr "Spieltisch-Objekt"
 
 #: apps/table_links/models.py:102
-#: apps/table_phasesix/providers/adventure.py:407
+#: apps/table_phasesix/providers/adventure.py:401
 msgid "handout"
 msgstr "Handout"
 
 #: apps/table_links/models.py:110
-#: apps/table_phasesix/providers/adventure.py:408
+#: apps/table_phasesix/providers/adventure.py:402
 msgid "location"
 msgstr "Ort"
 
@@ -15279,49 +15282,102 @@ msgstr ""
 "NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, "
 "sobald sie die Szene betreten."
 
-#: apps/table_phasesix/host.py:309
+#: apps/table_phasesix/hints.py:38
+msgid ""
+"Tokens come from this campaign: its player characters with their pets and "
+"vehicles, and the NPCs and foes of its plot."
+msgstr ""
+"Die Tokens kommen aus dieser Kampagne: ihre Spielercharaktere mit deren "
+"Begleitern und Fahrzeugen, dazu die NSCs und Gegner ihres Abenteuers."
+
+#: apps/table_phasesix/hints.py:46
+msgid ""
+"Player characters show up here once players join the campaign with a "
+"character."
+msgstr ""
+"Spielercharaktere erscheinen hier, sobald Spieler mit einem Charakter der "
+"Kampagne beitreten."
+
+#: apps/table_phasesix/hints.py:57
+msgid ""
+"Tokens come from this master plot: its predefined characters, its NPCs with "
+"their vehicles, and its foes."
+msgstr ""
+"Die Tokens kommen aus dieser Abenteuervorlage: ihre vorgefertigten "
+"Charaktere, ihre NSCs mit deren Fahrzeugen und ihre Gegner."
+
+#: apps/table_phasesix/hints.py:64
+msgid "The predefined characters of the master plot show up here."
+msgstr "Hier erscheinen die vorgefertigten Charaktere der Abenteuervorlage."
+
+#: apps/table_phasesix/hints.py:76
+msgid "This campaign has no plot yet."
+msgstr "Diese Kampagne hat noch kein Abenteuer."
+
+#: apps/table_phasesix/hints.py:81
+msgid "The plot has no scenes, locations, handouts or foes yet."
+msgstr "Das Abenteuer hat noch keine Szenen, Orte, Handouts oder Gegner."
+
+#: apps/table_phasesix/hints.py:90
+msgid "There is no world wiki for this table."
+msgstr "Zu diesem Spieltisch gehört kein Welt-Wiki."
+
+#: apps/table_phasesix/hints.py:92
+#, python-format
+msgid "The wiki of %(world)s has no pages with a picture or a text yet."
+msgstr "Das Wiki von %(world)s hat noch keine Seiten mit Bild oder Text."
+
+#: apps/table_phasesix/hints.py:107
+msgid "No 3D objects fit the world and epoch of this table yet."
+msgstr "Zur Welt und Epoche dieses Spieltisches passen noch keine 3D-Objekte."
+
+#: apps/table_phasesix/hints.py:108
+msgid "3D objects"
+msgstr "3D-Objekte"
+
+#: apps/table_phasesix/host.py:328
 #: apps/table_phasesix/templates/table_phasesix/preview.html:9
 #: apps/table_phasesix/views/pages.py:255
 msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: apps/table_phasesix/host.py:343 templates/errors/500.html:114
+#: apps/table_phasesix/host.py:366 templates/errors/500.html:114
 #: templates/errors/_error_body.html:34
 msgid "To the start page"
 msgstr "Zur Startseite"
 
-#: apps/table_phasesix/providers/adventure.py:147
-#: apps/table_phasesix/providers/adventure.py:567
+#: apps/table_phasesix/providers/adventure.py:141
+#: apps/table_phasesix/providers/adventure.py:561
 msgid "The image file could not be read."
 msgstr "Die Bilddatei konnte nicht gelesen werden."
 
-#: apps/table_phasesix/providers/adventure.py:259
+#: apps/table_phasesix/providers/adventure.py:253
 msgid "Location text"
 msgstr "Ortstext"
 
-#: apps/table_phasesix/providers/adventure.py:260
+#: apps/table_phasesix/providers/adventure.py:254
 msgid "Handout text"
 msgstr "Handouttext"
 
-#: apps/table_phasesix/providers/adventure.py:402
+#: apps/table_phasesix/providers/adventure.py:396
 msgid "Adventure"
 msgstr "Abenteuer"
 
-#: apps/table_phasesix/providers/adventure.py:535
+#: apps/table_phasesix/providers/adventure.py:529
 msgid "Give it a name."
 msgstr "Gib ihm einen Namen."
 
-#: apps/table_phasesix/providers/adventure.py:538
+#: apps/table_phasesix/providers/adventure.py:532
 #, python-format
 msgid "The name may have at most %(count)d characters."
 msgstr "Der Name darf höchstens %(count)d Zeichen haben."
 
-#: apps/table_phasesix/providers/adventure.py:543
+#: apps/table_phasesix/providers/adventure.py:537
 msgid "Only images can be kept as a handout or location."
 msgstr "Nur Bilder lassen sich als Handout oder Ort behalten."
 
-#: apps/table_phasesix/providers/adventure.py:547
+#: apps/table_phasesix/providers/adventure.py:541
 msgid "This table belongs to no campaign or plot."
 msgstr "Dieser Spieltisch gehört zu keiner Kampagne und keinem Abenteuer."
 
@@ -15343,11 +15399,11 @@ msgstr "Gegner der Welt"
 msgid "This companion can't be used here any more."
 msgstr "Dieser Begleiter kann hier nicht mehr genutzt werden."
 
-#: apps/table_phasesix/providers/world.py:96
+#: apps/table_phasesix/providers/world.py:121
 msgid "Wiki image"
 msgstr "Wiki-Bild"
 
-#: apps/table_phasesix/providers/world.py:107
+#: apps/table_phasesix/providers/world.py:132
 msgid "Wiki text"
 msgstr "Wiki-Text"
 
@@ -18307,10 +18363,6 @@ msgstr "Seitenaktionen"
 #~ msgstr "Tokens"
 
 #~ msgctxt "table"
-#~ msgid "All objects"
-#~ msgstr "Alle Objekte"
-
-#~ msgctxt "table"
 #~ msgid "Align left edges"
 #~ msgstr "Linke Kanten ausrichten"
 
@@ -20081,10 +20133,6 @@ msgstr "Seitenaktionen"
 #~ msgctxt "table"
 #~ msgid "This campaign's world has no wiki."
 #~ msgstr "Die Welt dieser Kampagne hat kein Wiki."
-
-#~ msgctxt "table"
-#~ msgid "The world's wiki has nothing to add yet."
-#~ msgstr "Das Wiki der Welt hat noch nichts zum Hinzufügen."
 
 #~ msgctxt "table"
 #~ msgid "No wiki page matches."
