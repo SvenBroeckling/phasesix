@@ -3,8 +3,8 @@ table's world wiki on the table.
 
 ``browse`` lists the active pages of the campaign's or plot's world (``apps.worlds
 .resolve``) by name, searched in every language, at most ``MAX_PAGES`` of them: a page's
-picture (entry ``page:<pk>``) and its text as a note (``page_text:<pk>``), wiki links as
-their link text and gallery images left out. Pages with neither are left out. The ids are
+picture (entry ``page:<pk>``) and its text as a note (``page_text:<pk>``), with its wiki
+links and without gallery images (``wiki_text``). Pages with neither are left out. The ids are
 what the MCP's ``wiki_item`` creator takes from sources.md.
 """
 
@@ -20,7 +20,7 @@ from apps.table_phasesix.providers.adventure import (
     note_spec,
     thumbnail_url,
 )
-from apps.table_phasesix.wiki_text import plain_wiki_text
+from apps.table_phasesix.wiki_text import without_wiki_images
 
 #: The most pages one browse lists; a search finds the others.
 MAX_PAGES = 30
@@ -54,8 +54,33 @@ def pages_of(world):
 
 
 def note_text(page):
-    """The page's text with wiki links as their link text and gallery images left out."""
-    return plain_wiki_text(page.text or "", page.world)
+    """The page's text with its wiki links and without gallery images: the table shows
+    the links (``PhaseSixHost.note_text``)."""
+    return without_wiki_images(page.text or "")
+
+
+def note_link_world(table):
+    """The world whose pages the wiki links of the table's notes and GM info lead to
+    (``PhaseSixHost.note_text``), or None for labels only.
+
+    Taflor caches the text per role, not per user, so the world must be one that
+    everyone who sees the table may open: the campaign's own world (``World.objects
+    .visible_to`` gives it to whoever may view the campaign) or a world anyone may see.
+    A private world that comes from a world extension, such as a master plot's that
+    others preview, gets labels."""
+    from django.contrib.auth.models import AnonymousUser
+
+    from apps.worlds.models import World
+
+    world = table_world(table)
+    if world is None:
+        return None
+    campaign = bridge.scope_of(table).campaign
+    if campaign is not None and campaign.world_id == world.pk:
+        return world
+    if World.objects.visible_to(AnonymousUser()).filter(pk=world.pk).exists():
+        return world
+    return None
 
 
 class WorldLibrary:

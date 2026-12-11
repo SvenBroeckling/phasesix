@@ -400,15 +400,16 @@ class AdventureLibraryTests(LibraryClient, TestCase):
             (gminfo.kind, gminfo.name, gminfo.hidden, gminfo.data["text"]),
             (api.KIND_GMINFO, "At the tavern", True, "The innkeeper lies."),
         )
-        # The table renders no wiki links: GM info and notes get their link text.
+        # GM info and notes keep their wiki links, which the table shows as links
+        # (``PhaseSixHost.note_text``), and leave out gallery images.
         self.tavern_element.gm_notes = "Ask [[henny|Henny]] about [[cellar]].{{map|x}}"
         self.tavern_element.save()
         self.cellar.description = "Below [[the-tavern|the tavern]]"
         self.cellar.save()
         [gminfo] = self.added(f"gm_notes:{h}", path)
-        self.assertEqual(gminfo.data["text"], "Ask Henny about cellar.")
+        self.assertEqual(gminfo.data["text"], "Ask [[henny|Henny]] about [[cellar]].")
         [note] = self.added(f"location_text:{h}:{self.cellar.pk}", path)
-        self.assertEqual(note.data["text"], "Below the tavern")
+        self.assertEqual(note.data["text"], "Below [[the-tavern|the tavern]]")
         self.tavern_element.player_summary = "word " * 400
         self.tavern_element.save()
         [tall] = self.added(f"player_summary:{h}", path)

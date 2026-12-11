@@ -271,9 +271,9 @@ class TableDocsTest(KnowledgeTestCase):
         text = self.write({"kind": "wiki_item", "page": "wiki 5"}, expect_error=True)
         self.assertIn("no library for a wiki_item", text)
 
-    def test_written_texts_get_link_text_for_wiki_links(self):
-        """The table renders no wiki links: a note's or GM info's text written through
-        the MCP gets their link text, on create and on change."""
+    def test_written_texts_keep_their_wiki_links(self):
+        """A note's or GM info's text written through the MCP keeps its wiki links, on
+        create and on change: the table shows them as links (``note_text``)."""
         note = self.created(
             self.write({"kind": "note", "text": "In [[bielefeld|Bielefeld]]."})
         )
@@ -281,14 +281,17 @@ class TableDocsTest(KnowledgeTestCase):
             self.write({"kind": "gminfo:gminfo", "text": "Ask [[henny|Henny]]."})
         )
         self.assertEqual(
-            [note.data["text"], gminfo.data["text"]], ["In Bielefeld.", "Ask Henny."]
+            [note.data["text"], gminfo.data["text"]],
+            ["In [[bielefeld|Bielefeld]].", "Ask [[henny|Henny]]."],
         )
         self.write(
             {"data": {"text": "Near [[waldhoehe|Waldhöhe]] and [[lindenhof]]."}},
             path=f"/tables/{self.table.pk}/objects/{note.pk}.md",
         )
         note.refresh_from_db()
-        self.assertEqual(note.data["text"], "Near Waldhöhe and lindenhof.")
+        self.assertEqual(
+            note.data["text"], "Near [[waldhoehe|Waldhöhe]] and [[lindenhof]]."
+        )
 
     def upload(self, fields, data=None):
         text = self.call("table_upload_url", path=self.objects_path, fields=fields)

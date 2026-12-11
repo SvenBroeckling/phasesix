@@ -40,7 +40,7 @@ from taflor_server import api
 from transmeta import get_real_fieldname
 
 from apps.table_phasesix import bridge
-from apps.table_phasesix.wiki_text import plain_wiki_text
+from apps.table_phasesix.wiki_text import without_wiki_images
 
 #: A folder entry (Taflor ``LibraryPicker``): the client opens it with its ``path``.
 FOLDER = "folder"
@@ -103,16 +103,10 @@ def note_height(text):
     return max(low, min(high, 60 + lines * NOTE_LINE_HEIGHT))
 
 
-def table_text(table, text):
-    """A plot text as the table shows it: wiki links as their link text, gallery images
-    left out (``wiki_text``); the table's world names the pages of links without text."""
-
-    def world():
-        from apps.table_phasesix.providers.world import table_world
-
-        return table_world(table)
-
-    return plain_wiki_text(text, world)
+def table_text(text):
+    """A plot text for a note or GM info: its wiki links stay, which the table shows as
+    links (``PhaseSixHost.note_text``), its gallery images go (``wiki_text``)."""
+    return without_wiki_images(text)
 
 
 def note_spec(name, text):
@@ -444,7 +438,7 @@ class AdventureLibrary:
         if what in ("gm_notes", "player_summary"):
             if element is None or not has_text(getattr(element, what)):
                 raise LookupError(entry_id)
-            text = table_text(table, getattr(element, what))
+            text = table_text(getattr(element, what))
             if what == "gm_notes":
                 return [gminfo_spec(element.name, text)]
             return [note_spec(element.name, text)]
@@ -469,7 +463,7 @@ class AdventureLibrary:
             return [image_spec(item.name, item.image)]
         if not has_text(item.description):
             raise LookupError(entry_id)
-        return [note_spec(item.name, table_text(table, item.description))]
+        return [note_spec(item.name, table_text(item.description))]
 
     @staticmethod
     def _element(plot, pk):
