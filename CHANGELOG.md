@@ -6,6 +6,20 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-11
+
+### Table
+- PhaseSix runs on Taflor 1.1.0.
+- Wiki links in table notes and GM info show as links to the wiki page, for worlds the viewer
+  may see. Other links show as names.
+- Players show as "username (Character)" in the presence list, pings, rulers and cursors.
+- Empty pickers tell the game master where tokens, scenes, handouts and wiki pages come from,
+  with links to the campaign, the plot or the world.
+
+### MCP
+- Wiki links written into table texts and plot texts that come to the table keep their
+  `[[slug|Label]]` form instead of being turned into names.
+
 ## [0.12.2] - 2026-12-10
 
 ### Characters
@@ -275,7 +289,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.12.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.13.0...main
+[0.13.0]: https://lorebase.eu/sven/phasesix/compare/0.12.2...0.13.0
 [0.12.2]: https://lorebase.eu/sven/phasesix/compare/0.12.1...0.12.2
 [0.12.1]: https://lorebase.eu/sven/phasesix/compare/0.12.0...0.12.1
 [0.12.0]: https://lorebase.eu/sven/phasesix/compare/0.11.3...0.12.0
