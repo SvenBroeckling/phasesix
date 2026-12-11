@@ -1,7 +1,6 @@
 """The world library (``providers.world``): pages of the table's world wiki on the table."""
 
 import json
-from unittest import skipUnless
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -11,7 +10,12 @@ from taflor_server import api, shaping
 from apps.rules.models import Extension
 from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import world as world_library
-from apps.table_phasesix.tests.utils import TableObject, create_table_world, image_bytes
+from apps.table_phasesix.tests.utils import (
+    TableObject,
+    create_table_world,
+    image_bytes,
+    make_table,
+)
 from apps.worlds.models import WikiPage, World
 
 
@@ -165,17 +169,16 @@ class WorldLibraryTests(TestCase):
         self.assertEqual(len(self.browse()), 4)
         self.assertFalse(TableObject.objects.exists())
 
-    def test_page_text_becomes_a_visible_note_without_wiki_markup(self):
-        self.city.slug = "harbour-city"
-        self.city.short_name_en = "the harbour"
-        self.city.save()
+    def test_page_text_becomes_a_visible_note_with_its_wiki_links(self):
         self.market.text_en += " {{gallery-image|left}}"
         self.market.save()
         note = self.added(f"page_text:{self.market.pk}")
         self.assertEqual(
             (note.kind, note.name, note.hidden), (api.KIND_NOTE, "Market", False)
         )
-        self.assertEqual(note.data, {"text": "Next to the harbour and the gate."})
+        self.assertEqual(
+            note.data, {"text": "Next to [[harbour-city]] and [[x|the gate]]."}
+        )
 
     def test_note_texts_link_the_wiki_pages_of_the_tables_world(self):
         """``note_text`` (Taflor 1.1.0): wiki links in a stored note link the pages of the
@@ -203,9 +206,14 @@ class WorldLibraryTests(TestCase):
         for for_gm in (True, False):
             with self.subTest(for_gm=for_gm):
                 self.assertEqual(host.note_text(self.table, None, text, for_gm), linked)
-        self.assertEqual(
-            host.note_text(self.table, None, "No links.", False), "No links."
-        )
+        # Without a link, not even the world is looked up.
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                host.note_text(self.table, None, "No links.", False), "No links."
+            )
+            self.assertEqual(
+                host.note_text(self.table, None, "A map.{{map|x}}", False), "A map."
+            )
         self.world.is_active = False
         self.world.save()
         self.assertEqual(
@@ -213,9 +221,45 @@ class WorldLibraryTests(TestCase):
             "Ask harbour-city and the stalls about Nowhere, it and foreign-market.",
         )
 
-    @skipUnless(
-        hasattr(shaping, "host_has_note_text"), "the installed Taflor has no note_text"
-    )
+    def test_note_texts_link_only_worlds_everyone_at_the_table_may_open(self):
+        """Taflor caches a note's text per role, not per user: the links lead to the
+        campaign's own world, which its viewers see, or to a world anyone sees. A
+        private world from a world extension (a master plot's, which others preview)
+        gets labels."""
+        from apps.campaigns.models import Campaign
+
+        self.market.slug = "market"
+        self.market.save()
+        host = PhaseSixHost()
+        text = "See [[market|the stalls]]."
+        linked = f"See [the stalls]({self.market.get_absolute_url()})."
+        labelled = "See the stalls."
+        # Fresh tables, so no scope is remembered from an earlier case.
+        cases = (
+            ("public world, campaign", World.Visibility.PUBLIC, None, False, linked),
+            ("public world, master", World.Visibility.PUBLIC, None, True, linked),
+            (
+                "private world, campaign",
+                World.Visibility.PRIVATE,
+                None,
+                False,
+                labelled,
+            ),
+            ("private world, master", World.Visibility.PRIVATE, None, True, labelled),
+            ("campaign's own", World.Visibility.PRIVATE, "own", False, linked),
+        )
+        for label, visibility, own, master, expected in cases:
+            with self.subTest(label):
+                World.objects.filter(pk=self.world.pk).update(visibility=visibility)
+                Campaign.objects.filter(pk=self.campaign.pk).update(
+                    world=self.world if own else None
+                )
+                record = (
+                    self.master if master else Campaign.objects.get(pk=self.campaign.pk)
+                )
+                table = make_table(record, label)
+                self.assertEqual(host.note_text(table, None, text, False), expected)
+
     def test_a_shown_note_links_the_page_and_keeps_its_text(self):
         self.market.slug = "market"
         self.market.save()

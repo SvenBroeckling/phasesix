@@ -42,6 +42,7 @@ The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is o
 until Taflor M2 lets a host choose (G1).
 """
 
+import functools
 from importlib import import_module
 
 from django.templatetags.static import static
@@ -252,9 +253,11 @@ class PhaseSixHost(DefaultHost):
     def note_text(self, table, obj, text, for_gm):
         """Wiki links in a note or GM info as links to the pages of the table's world
         (Taflor 1.1.0, SPEC §5.8): shown only, ``data.text`` keeps them as typed. The
-        same for both roles: the players of a campaign may view its world, and PhaseSix
-        has no wiki pages for the GM alone."""
-        return wiki_text.linked_wiki_text(text, world.table_world(table))
+        same for both roles (``world.note_link_world``): PhaseSix has no wiki pages for
+        the GM alone. The world is looked up only for a text with links."""
+        return wiki_text.linked_wiki_text(
+            text, functools.partial(world.note_link_world, table)
+        )
 
     # -- libraries (SW5) ------------------------------------------------------------
 

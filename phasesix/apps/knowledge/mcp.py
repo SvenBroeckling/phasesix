@@ -408,8 +408,6 @@ def tool_write(ctx, args):
     if not isinstance(fields, dict):
         raise ToolError("'fields' must be an object of field values.")
     doc = open_doc(ctx, _string(args, "path"))
-    # The table shows no wiki links: a note's or GM info's text gets their link text.
-    fields = table_docs.plain_table_texts(doc, fields)
     # A table file stored by a failing write goes with its row.
     with remove_files_on_error(), transaction.atomic():
         path = doc.write(fields)
