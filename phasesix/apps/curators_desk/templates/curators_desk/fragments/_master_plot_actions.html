@@ -15,7 +15,17 @@
       <i class="fas fa-lock me-1" aria-hidden="true"></i>{% trans "Make private" %}
     {% endif %}
   </button>
-  {% if master.table_url %}
+  {% if master.table_archived %}
+    {# The game is archived on its management screen: its table doesn't open. #}
+    <span class="badge text-bg-secondary align-self-center">
+      <i class="fas fa-archive me-1" aria-hidden="true"></i>{% trans "Master table archived" %}
+    </span>
+    {% if master.table_manage_url %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ master.table_manage_url }}">
+        <i class="fas fa-box-open me-1" aria-hidden="true"></i>{% trans "Restore in the game settings" %}
+      </a>
+    {% endif %}
+  {% elif master.table_url %}
     <a class="btn btn-sm btn-outline-primary" href="{{ master.table_url }}">
       <i class="fas fa-chess-board me-1" aria-hidden="true"></i>{% trans "Open master table" %}
     </a>

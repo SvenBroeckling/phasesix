@@ -29,7 +29,17 @@
       </button>
     </li>
     <li>
-      {% if plot.table_url %}
+      {% if plot.table_archived %}
+        {# The game is archived on its management screen: its table doesn't open. #}
+        <span class="dropdown-item-text text-body-secondary">
+          <i class="fas fa-archive fa-fw me-2" aria-hidden="true"></i>{% trans "Master table archived" %}
+        </span>
+        {% if plot.table_manage_url %}
+          <a class="dropdown-item" href="{{ plot.table_manage_url }}">
+            <i class="fas fa-box-open fa-fw me-2" aria-hidden="true"></i>{% trans "Restore in the game settings" %}
+          </a>
+        {% endif %}
+      {% elif plot.table_url %}
         <a class="dropdown-item" href="{{ plot.table_url }}">
           <i class="fas fa-chess-board fa-fw me-2" aria-hidden="true"></i>{% trans "Open master table" %}
         </a>

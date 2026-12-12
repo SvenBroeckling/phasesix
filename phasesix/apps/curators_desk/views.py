@@ -984,12 +984,24 @@ class GenerateHomebrewImageView(View):
         return render_review_form(request, obj, refreshed_form)
 
 
-def master_table_urls(master):
-    """Where to open a master's table, or create one."""
+def set_master_table_links(master):
+    """Put the master's table links on it: ``table_url`` to open its table or
+    ``create_table_url`` to create one. While its game is archived (on the game's
+    management screen) neither, but ``table_archived`` and ``table_manage_url``, the
+    screen where staff restore it, as the campaigns' table links do."""
+    master.table_url = master.create_table_url = master.table_manage_url = None
+    archived = bridge.archived_game(master)
+    master.table_archived = archived is not None
+    if archived is not None:
+        master.table_manage_url = bridge.game_screen_url(archived)
+        return
     table = bridge.tables_of(master).order_by("name", "pk").first()
     if table is not None:
-        return master_table_url(master, table), None
-    return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
+        master.table_url = master_table_url(master, table)
+    else:
+        master.create_table_url = reverse(
+            "table:create_master_table", kwargs={"pk": master.pk}
+        )
 
 
 class MasterTableView(TableDetailView):
@@ -1027,7 +1039,7 @@ class MasterPlotsView(TemplateView):
             .with_has_pregens()
         )
         for master in masters:
-            master.table_url, master.create_table_url = master_table_urls(master)
+            set_master_table_links(master)
         context["groups"] = master_plot_groups(masters)
         context["master_count"] = len(masters)
         return context
@@ -1173,7 +1185,7 @@ def unshared_master_world(plot):
 def master_header_context(plot):
     """The editor header's summary and menu, the lore tab's count and the
     master's world if it is not shared with every game master."""
-    plot.table_url, plot.create_table_url = master_table_urls(plot)
+    set_master_table_links(plot)
     plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
     return {
         "plot": plot,

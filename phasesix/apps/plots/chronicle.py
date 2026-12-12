@@ -128,7 +128,10 @@ def chronicle_context(plot, user, world, page_url):
     ``user`` may open it (``Character.may_view_sheet``), else None. ``tables``
     are the plot's virtual tables ``user`` may look at in the read-only
     preview (``table_phasesix.host.may_preview``: whoever may read this chronicle), each
-    with ``preview_url``, which leads back to ``page_url``.
+    with ``preview_url``, which leads back to ``page_url``. While the plot's game is
+    archived (on the game's management screen) its tables don't open: ``tables`` is empty,
+    ``table_archived`` is set if the plot has one, and ``table_manage_url`` is the screen
+    that restores it, for whoever may edit the plot (its staff).
     ``content_warnings`` are the plot's, all of them, in the author's order;
     ``content_warnings_described`` tells whether one has a description (the
     page's "Descriptions" disclosure).
@@ -143,6 +146,12 @@ def chronicle_context(plot, user, world, page_url):
 
     previewable = may_preview(bridge.Scope(plot=plot), user)
     tables = list(bridge.tables_of(plot).order_by("name", "pk")) if previewable else []
+    archived = bridge.archived_game(plot) if tables else None
+    table_manage_url = None
+    if archived is not None:
+        tables = []
+        if plot.may_edit(user):
+            table_manage_url = bridge.game_screen_url(archived)
     for table in tables:
         preview_url = reverse("table:preview", kwargs={"pk": table.pk})
         table.preview_url = f"{preview_url}?{urlencode({'back': page_url})}"
@@ -153,6 +162,8 @@ def chronicle_context(plot, user, world, page_url):
         "wiki_links": WikiLinks(world),
         "may_edit_plot": plot.may_edit(user),
         "tables": tables,
+        "table_archived": archived is not None,
+        "table_manage_url": table_manage_url,
         "opengraph": chronicle.opengraph,
         "content_warnings": content_warnings,
         "content_warnings_described": any(

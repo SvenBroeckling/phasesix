@@ -26,6 +26,7 @@ from apps.campaigns.models import Campaign
 from apps.plots.models import Plot
 from apps.table_phasesix import brand, bridge
 from apps.table_phasesix.host import (
+    master_plot_url,
     master_table_url,
     may_preview,
     showcase_image_url,
@@ -169,7 +170,8 @@ class MasterTableCreateView(View):
     """Staff: open the master plot's table, creating an empty one if it has none.
 
     The master table is edited like a campaign table, without players; a
-    campaign that adopts the plot gets a copy.
+    campaign that adopts the plot gets a copy. While the plot's game is archived, staff
+    land on the master plot's editor, which says so.
     """
 
     http_method_names = ["post"]
@@ -178,6 +180,9 @@ class MasterTableCreateView(View):
         plot = get_object_or_404(Plot.objects.templates(), pk=pk)
         if not request.user.is_authenticated or not plot.may_edit(request.user):
             raise PermissionDenied
+        if bridge.archived_game(plot) is not None:
+            # Its table doesn't open and it gets no new one, as in TableOpenView.
+            return redirect(master_plot_url(plot))
         with api.remove_files_on_error(), transaction.atomic():
             # Locking the plot row serializes concurrent clicks, like TableOpenView.
             Plot.objects.select_for_update().filter(pk=plot.pk).first()
@@ -249,13 +254,25 @@ class TablePreviewView(TemplateView):
     before the switch: the chronicle's spoilers are for every reader. The spoiler switch
     hides them on screen. The config has no socket, no CSRF token and no endpoint but the
     one that reads a token's portrait, so nothing a visitor does reaches the server.
+
+    While the plot's game is archived its table doesn't open, the preview neither: the
+    visitor goes back to the chronicle, which offers no preview then.
     """
 
     template_name = "table_phasesix/preview.html"
 
     def dispatch(self, request, *args, **kwargs):
         self.table, self.plot = previewable_table(request.user, kwargs["pk"])
+        if bridge.archived_game(self.plot) is not None:
+            return redirect(self.back_url())
         return super().dispatch(request, *args, **kwargs)
+
+    def back_url(self):
+        """The chronicle page the visitor came from (it passes its own address), else the
+        plot's chronicle."""
+        return local_path(self.request.GET.get("back")) or chronicle_url(
+            self.plot, self.request.user
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -269,10 +286,7 @@ class TablePreviewView(TemplateView):
             skin=brand.game_skin(self.request, table.game),
             labels={"status.offline": pgettext("table", "Preview")},
         )
-        # The chronicle page the visitor came from passes its own address.
-        context["back_url"] = local_path(self.request.GET.get("back")) or chronicle_url(
-            plot, user
-        )
+        context["back_url"] = self.back_url()
         if plot.may_edit(user):
             context["master_table_url"] = master_table_url(plot, table)
         return context
@@ -302,7 +316,9 @@ class TablePreviewPortraitView(View):
     http_method_names = ["get"]
 
     def get(self, request, pk, object_id):
-        table, _plot = previewable_table(request.user, pk)
+        table, plot = previewable_table(request.user, pk)
+        if bridge.archived_game(plot) is not None:
+            raise Http404
         token = (
             bridge.object_model()
             .objects.filter(table=table, kind=api.KIND_TOKEN, pk=object_id)
