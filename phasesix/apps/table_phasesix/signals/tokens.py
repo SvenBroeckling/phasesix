@@ -26,7 +26,8 @@ The characters app knows nothing about this.
   after its foe, a vehicle without one after the catalogue's vehicle and its character
   (``providers.tokens.vehicle_name``). A token numbered after the old name keeps its number.
   Foe and vehicle names are translated, and a token has the name in the language it was
-  placed in: the rename takes the language whose old name the tokens carry.
+  placed in: the rename takes the language whose old name the tokens carry. Tokens that
+  carry different old names of several languages keep their names.
 - A deleted character, pet, vehicle or foe unlinks its tokens (``api.source_removed``); they
   keep their last data.
 """
@@ -294,7 +295,9 @@ NAME_FIELDS = {
     Foe: tuple(get_real_fieldname_in_each_language("name")),
     Vehicle: tuple(get_real_fieldname_in_each_language("name")),
 }
+#: The name fields as committed, and whether a save's new ones wait for the commit.
 NAME_SNAPSHOT = "_table_name_snapshot"
+NAME_PENDING = "_table_name_pending"
 #: A field the instance was loaded without (``only``, ``defer``).
 UNKNOWN = object()
 LANGUAGE_CODES = tuple(code for code, _name in settings.LANGUAGES)
@@ -362,8 +365,10 @@ def remember_name(sender, instance, **kwargs):
 @receiver(post_save, sender=Vehicle)
 def name_saved(sender, instance, created, update_fields=None, raw=False, **kwargs):
     """A save that changes what a token's name is made of renames the tokens after the
-    commit. Other saves cost nothing. An instance loaded without those fields doesn't
-    know its old name, so its rename is left out."""
+    commit (``queue_rename``). Other saves cost nothing. The instance takes its new names
+    as its old ones only with the commit, so after a rollback its next save renames. An
+    instance loaded without those fields doesn't know its old name, so its rename is
+    left out."""
     fields = NAME_FIELDS[sender]
     if update_fields is not None and not _update_field_names(
         fields
@@ -371,14 +376,47 @@ def name_saved(sender, instance, created, update_fields=None, raw=False, **kwarg
         return
     before = getattr(instance, NAME_SNAPSHOT, None)
     after = _names_snapshot(instance, fields)
-    setattr(instance, NAME_SNAPSHOT, after)
+    # An earlier save of the transaction may wait with other names: this one's win.
+    if before == after and not getattr(instance, NAME_PENDING, False):
+        return
+    using = kwargs["using"]
+    setattr(instance, NAME_PENDING, True)
+
+    def committed():
+        setattr(instance, NAME_SNAPSHOT, after)
+        setattr(instance, NAME_PENDING, False)
+
+    transaction.on_commit(committed, using=using)
     if created or raw or before is None or before == after or UNKNOWN in before:
         return
-    old = dict(zip(fields, before, strict=True))
-    pk = instance.pk
-    transaction.on_commit(
-        lambda: rename_tokens_of(sender, pk, old), using=kwargs["using"], robust=True
-    )
+    queue_rename(sender, instance.pk, dict(zip(fields, before, strict=True)), using)
+
+
+#: Per connection: the records with a queued rename in the current transaction, and the
+#: name fields each one had before it.
+RENAMES = "_table_renames"
+
+
+def queue_rename(model, pk, old, using):
+    """Rename the tokens named after ``model`` ``pk`` after the commit, once per record
+    and transaction, from the names it had before the first change (``old``)."""
+    connection = transaction.get_connection(using)
+    pending = {}
+    if connection.in_atomic_block:
+        queued = getattr(connection, RENAMES, None)
+        # A new transaction (or a rolled back savepoint) starts another on-commit list.
+        if queued is None or queued[0] is not connection.run_on_commit:
+            queued = (connection.run_on_commit, {})
+            setattr(connection, RENAMES, queued)
+        pending = queued[1]
+        if (model, pk) in pending:
+            return
+    pending[(model, pk)] = old
+
+    def rename():
+        rename_tokens_of(model, pk, pending.pop((model, pk), old))
+
+    transaction.on_commit(rename, using=using, robust=True)
 
 
 def _renames(model, pk, old):
@@ -472,27 +510,32 @@ def _renames(model, pk, old):
 def _placed_with(token_name, name):
     """Whether a token called ``token_name`` carries ``name``, plain or numbered."""
     return token_name == name or bool(
-        re.fullmatch(rf"{re.escape(name)} \d+", token_name)
+        re.fullmatch(rf"{re.escape(name)} [0-9]+", token_name)
     )
 
 
 def placed_language(token_names, old):
-    """The language whose old name (``old``, ``{language: name}``) the tokens carry: the
-    active language first. Without a match the active language."""
+    """The language whose old name (``old``, ``{language: name}``) the tokens carry, the
+    active language first, and without a match the active language. None when they
+    carry different old names of several languages: one name for all of them would
+    give some tokens another language and drop their numbers."""
     active = (get_language() or settings.LANGUAGE_CODE)[:2]
-    order = [active, *LANGUAGE_CODES]
-    order = [code for code in dict.fromkeys(order) if code in old]
-    for code in order:
-        if any(_placed_with(name, old[code]) for name in token_names):
-            return code
-    return order[0]
+    order = [code for code in dict.fromkeys([active, *LANGUAGE_CODES]) if code in old]
+    carried = [
+        code
+        for code in order
+        if any(_placed_with(name, old[code]) for name in token_names)
+    ]
+    if len({old[code] for code in carried}) > 1:
+        return None
+    return carried[0] if carried else order[0]
 
 
 def rename_tokens_of(model, pk, old):
     """Rename the tokens named after the record ``model`` ``pk``, whose name fields were
-    ``old`` (``NAME_FIELDS``), through ``api.rename_source``. Sources without tokens and
-    names that didn't change in the tokens' language are left out. Returns the renamed
-    tokens."""
+    ``old`` (``NAME_FIELDS``), through ``api.rename_source``. Sources without tokens,
+    with tokens in several languages (``placed_language``) and names that didn't change
+    in the tokens' language are left out. Returns the renamed tokens."""
     renames = {
         key: names
         for key, names in _renames(model, pk, old).items()
@@ -514,7 +557,7 @@ def rename_tokens_of(model, pk, old):
     for key, names in token_names.items():
         old_names, new_names = renames[key]
         language = placed_language(names, old_names)
-        if old_names[language] == new_names[language]:
+        if language is None or old_names[language] == new_names[language]:
             continue
         changed += api.rename_source(
             bridge.source_ref(*key), new_names[language], old=old_names[language]

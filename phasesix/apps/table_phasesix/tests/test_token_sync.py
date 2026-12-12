@@ -14,7 +14,11 @@ from taflor_server import api
 
 from apps.characters.models import Character, CharacterFoe, CharacterVehicle
 from apps.rules.models import Foe
-from apps.table_phasesix.signals.tokens import placed_language, sync_tokens
+from apps.table_phasesix.signals.tokens import (
+    everywhere,
+    placed_language,
+    sync_tokens,
+)
 from apps.table_phasesix.tests.token_fixtures import (
     BLEEDING,
     create_sources,
@@ -309,6 +313,72 @@ class RenameTests(TokenSyncTestCase):
         self.assertEqual(self.name(stray_token), "Ghast")
         self.assertEqual(len(calls), 2)
 
+    def test_tokens_of_a_foe_in_two_languages_keep_their_names(self):
+        """A German table and an English one play the same core foe: a German edit
+        would give the English tokens the German name without their numbers."""
+        second = make_table(self.campaign, "Second")
+        stray = CharacterFoe.objects.create(
+            character=self.character, foe=self.ghoul, health=5, max_health=5
+        )
+        with translation.override("de"):
+            german = place(self.table, self.ghoul)
+            german_pet = place(self.table, stray)
+        with translation.override("en"):
+            first = place(second, self.ghoul, name="Ghoul 1")
+            second_ghoul = place(second, self.ghoul, name="Ghoul 2")
+            english_pet = place(second, stray)
+
+        foe = Foe.objects.get(pk=self.ghoul.pk)
+        foe.name_de = "Gruftghul"
+        with translation.override("de"):
+            self.assertEqual(self.renamed(foe.save), [])
+        self.assertEqual(
+            [
+                self.name(token)
+                for token in (german, german_pet, first, second_ghoul, english_pet)
+            ],
+            ["Ghul", "Ghul", "Ghoul 1", "Ghoul 2", "Ghoul"],
+        )
+
+    def test_a_rolled_back_rename_renames_with_the_next_save(self):
+        token = place(self.table, self.character)
+        character = Character.objects.get(pk=self.character.pk)
+        character.name = "Rolled"
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaises(RuntimeError), transaction.atomic():
+                character.save()
+                raise RuntimeError
+        self.assertEqual(self.name(token), "Player character")
+
+        self.renamed(character.save)
+        self.assertEqual(self.name(token), "Rolled")
+
+    def test_saves_in_one_transaction_rename_once(self):
+        token = place(self.table, self.character)
+        character = Character.objects.get(pk=self.character.pk)
+
+        def saves():
+            with transaction.atomic():
+                for name in ("First", "Second", "Third"):
+                    character.name = name
+                    character.save()
+
+        calls = self.renamed(saves)
+        self.assertEqual(
+            calls, [mock.call(ref(self.character), "Third", old="Player character")]
+        )
+        self.assertEqual(self.name(token), "Third")
+
+        # Back to the committed name in the same transaction: nothing to rename.
+        def there_and_back():
+            with transaction.atomic():
+                for name in ("Fourth", "Third"):
+                    character.name = name
+                    character.save()
+
+        self.assertEqual(self.renamed(there_and_back), [])
+        self.assertEqual(self.name(token), "Third")
+
     def test_a_catalogue_vehicle_renames_the_vehicles_without_a_name(self):
         car = place(self.table, self.car)
         vehicle = self.car.vehicle
@@ -319,8 +389,13 @@ class RenameTests(TokenSyncTestCase):
     def test_the_language_is_the_one_whose_old_name_the_tokens_carry(self):
         old = {"de": "Ghul", "en": "Ghoul"}
         with translation.override("de"):
-            self.assertEqual(placed_language(["Ghoul 2"], old), "en")
-            self.assertEqual(placed_language(["Ghul", "Ghoul"], old), "de")
+            self.assertEqual(placed_language(["Ghoul 2", "Boss"], old), "en")
+            # Tokens of both languages: none.
+            self.assertIsNone(placed_language(["Ghul", "Ghoul 1"], old))
+            # An English name the same as the German one is one language.
+            self.assertEqual(
+                placed_language(["Augura", "Augura 2"], everywhere("Augura")), "de"
+            )
             # Renamed by hand: the active language.
             self.assertEqual(placed_language(["Boss"], old), "de")
         with translation.override("en"):
@@ -338,19 +413,19 @@ class RenameTests(TokenSyncTestCase):
             # Not saved with the name: renamed with the next save that has it.
             character.save(update_fields=["health"])
 
-        def renames(callbacks):
+        def ours(callbacks, prefix=("name_saved.", "queue_rename.")):
             return [
                 c
                 for c in callbacks
-                if getattr(c, "__qualname__", "").startswith("name_saved.")
+                if getattr(c, "__qualname__", "").startswith(prefix)
             ]
 
         with self.captureOnCommitCallbacks() as callbacks:
             saves()
-        self.assertEqual(renames(callbacks), [])
+        self.assertEqual(ours(callbacks), [])
         with self.captureOnCommitCallbacks() as callbacks:
             character.save(update_fields=["name"])
-        self.assertEqual(len(renames(callbacks)), 1)
+        self.assertEqual(len(ours(callbacks, "queue_rename.")), 1)
 
         # A source without tokens: no call.
         npc = Character.objects.get(pk=self.npc.pk)
