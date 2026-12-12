@@ -48,6 +48,10 @@ urlpatterns = [
         "content-warnings/",
         include("apps.content_warnings.urls", namespace="content_warnings"),
     ),
+    # Taflor's management pages (plugins, skins, audit log, a game's screens): instance
+    # admins (superusers) see every screen, a GM the screens of the games they lead
+    # (PhaseSixHost.led_game_ids). The table page's "Manage" link leads here.
+    path("table/manage/", include("taflor_server.manage.urls")),
     path("table/", include("apps.table_phasesix.urls", namespace="table")),
     path("llm/", include("apps.knowledge.urls", namespace="knowledge")),
     path("search/", include("apps.search.urls", namespace="search")),

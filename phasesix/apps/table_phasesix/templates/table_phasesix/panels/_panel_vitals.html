@@ -14,12 +14,12 @@
   health or protection changes elsewhere (another tab, a player's pet, the character sheet), so
   an open panel follows (table_phasesix/panel_embed.js).
 {% endcomment %}
-<section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' %}" data-panel-refresh="{{ refresh_event }}"
+<section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' context 'life points' %}" data-panel-refresh="{{ refresh_event }}"
          hx-get="{{ request.path }}" hx-select="#{{ card_id }}" hx-swap="outerHTML settle:700ms"
          hx-trigger="{{ refresh_event }} from:document">
   <div class="panel-vitals-reading">
     <p class="panel-vitals-figure">
-      <span class="panel-vitals-label">{% trans "Health" %}</span>
+      <span class="panel-vitals-label">{% trans "Health" context "life points" %}</span>
       <span class="panel-vitals-value">{{ health }}</span>
       <span class="panel-vitals-of"><span class="visually-hidden">{% trans "of" context "health, as in 17 of 30" %}</span><span aria-hidden="true">/</span> {{ max_health }}</span>
     </p>

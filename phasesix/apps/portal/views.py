@@ -363,11 +363,15 @@ class IndexView(TemplateView):
 
     @staticmethod
     def newest_table_id():
-        """The pk of a campaign's most recently modified table, for ``annotate``."""
+        """The pk of a campaign's most recently modified table, for ``annotate``. None while
+        its game is archived: its tables don't open then."""
         # ``Table.modified_at`` is stable for reading since Taflor G15 (the last save).
         tables = (
             bridge.table_model()
-            .objects.filter(game__phasesix_scope__campaign=OuterRef("pk"))
+            .objects.filter(
+                game__phasesix_scope__campaign=OuterRef("pk"),
+                game__archived_at__isnull=True,
+            )
             .order_by("-modified_at", "-pk")
         )
         return Subquery(tables.values("pk")[:1])
@@ -416,7 +420,8 @@ class IndexView(TemplateView):
             campaigns.annotate(
                 has_table=Exists(
                     bridge.table_model().objects.filter(
-                        game__phasesix_scope__campaign=OuterRef("pk")
+                        game__phasesix_scope__campaign=OuterRef("pk"),
+                        game__archived_at__isnull=True,
                     )
                 )
             )

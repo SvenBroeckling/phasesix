@@ -12,7 +12,11 @@
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ campaign }}</span>
       <h3>
-        <a class="catalog-card-title-link stretched-link" href="{{ url }}">{{ table.name }}</a>
+        {% if url %}
+          <a class="catalog-card-title-link stretched-link" href="{{ url }}">{{ table.name }}</a>
+        {% else %}
+          {{ table.name }}
+        {% endif %}
       </h3>
     </div>
   </div>
@@ -25,10 +29,17 @@
       </span>
     </div>
     <div class="catalog-card-action">
-      <span class="btn btn-sm btn-primary" aria-hidden="true">
-        {% trans 'Take a seat' %}
-        <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-      </span>
+      {% if url %}
+        <span class="btn btn-sm btn-primary" aria-hidden="true">
+          {% trans 'Take a seat' %}
+          <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+        </span>
+      {% else %}
+        <span class="badge text-bg-secondary">
+          <i class="fas fa-archive" aria-hidden="true"></i>
+          {% trans 'Archived' %}
+        </span>
+      {% endif %}
     </div>
   </div>
 </article>

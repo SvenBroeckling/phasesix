@@ -9,6 +9,7 @@ from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
+from taflor_server import api
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
@@ -234,6 +235,11 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(
             response.context["showcase_campaign"].newest_table_id, table.pk
         )
+        # An archived game's tables don't open: the tour doesn't link them.
+        api.archive_game(table.game)
+        response = self.get_index()
+        self.assertIsNone(response.context["showcase_campaign"].newest_table_id)
+        api.restore_game(table.game)
 
         # A brand picks only its own campaigns, falling back to its own one.
         self.assertEqual(showcases(BRAND_HOST), {self.brand_campaign})
@@ -314,6 +320,14 @@ class LoggedInIndexTests(IndexTestData):
             {c: c.newest_table_id for c in response.context["own_campaigns"]},
             {self.public_campaign: self.public_table.pk, self.private_campaign: None},
         )
+        # An archived game's table isn't linked: the button lands on the table list.
+        api.archive_game(self.public_table.game)
+        response = self.get_index(self.gm)
+        self.assertEqual(
+            {c: c.newest_table_id for c in response.context["own_campaigns"]},
+            {self.public_campaign: None, self.private_campaign: None},
+        )
+        api.restore_game(self.public_table.game)
 
         response = self.get_index(self.player)
         self.assertEqual(

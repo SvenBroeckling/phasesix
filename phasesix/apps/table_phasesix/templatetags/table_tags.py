@@ -22,7 +22,10 @@ def has_tables(record):
 def campaign_table_link(campaign, user, gm_only=False, viewers=False):
     """Where the table action of ``campaign`` leads ``user``, or None to hide it.
 
-    Returns ``{"url", "open_url", "list_url", "has_table", "campaign_id"}``.
+    Returns ``{"url", "open_url", "list_url", "has_table", "campaign_id"}``. While the
+    campaign's game is archived, its GM and players get ``{"archived": True, "list_url",
+    "manage_url", "campaign_id"}`` instead, ``manage_url`` (the game's management screen,
+    where it is restored) for the GM only, and viewers get nothing.
     ``url`` is the campaign's most recently modified table, or None when the
     campaign has none yet: then the button posts to ``open_url``, which
     creates the first table. ``gm_only`` hides the action from players (NPC
@@ -39,6 +42,17 @@ def campaign_table_link(campaign, user, gm_only=False, viewers=False):
         viewers and campaign.visibility == campaign.Visibility.PUBLIC
     ):
         return None
+    archived = bridge.archived_game(campaign)
+    if archived is not None:
+        if not participant:
+            return None
+        is_gm = campaign.may_edit(user)
+        return {
+            "archived": True,
+            "list_url": reverse("table:list", kwargs={"campaign_slug": campaign.slug}),
+            "manage_url": bridge.game_screen_url(archived) if is_gm else None,
+            "campaign_id": campaign.pk,
+        }
     table = bridge.newest_table(campaign)
     table_id = table.pk if table is not None else None
     if not participant:
