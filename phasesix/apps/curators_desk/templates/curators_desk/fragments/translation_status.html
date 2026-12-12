@@ -39,7 +39,7 @@
           <select class="form-select" id="translation-model-select" name="model"
                   hx-get="{{ status_url }}" hx-target="#translation-status" hx-swap="outerHTML">
             {% if open_models %}
-              <optgroup label="{% trans "Open" %}">
+              <optgroup label="{% trans "Open" context "translation status" %}">
                 {% for model in open_models %}
                   <option value="{{ model.label }}"{% if model.label == selected.label %} selected{% endif %}>{{ model.name }} ({{ model.open }})</option>
                 {% endfor %}

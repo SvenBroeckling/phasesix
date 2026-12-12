@@ -14,7 +14,7 @@
             data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
       <span class="character-vital-head">
         <span class="character-vital-label">{% trans "Wounds" %}</span>
-        <span class="character-vital-count" title="{% trans 'Health' %}">
+        <span class="character-vital-count" title="{% trans 'Health' context 'life points' %}">
           {{ object.health }}<span class="character-vital-of">/{{ object.max_health }}</span>{% if object.boost %} <span class="text-info">+{{ object.boost }}</span>{% endif %}
         </span>
       </span>

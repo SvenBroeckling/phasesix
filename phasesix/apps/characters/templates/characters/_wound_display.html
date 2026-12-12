@@ -1,7 +1,7 @@
 {% load i18n %}
 {% load characters_extras %}
 {% for i in character.health|to_range %}
-  <i class="fas fa-heart text-danger" title="{% trans 'Health' %}" role="img" aria-label="{% trans 'Health' %}"></i>
+  <i class="fas fa-heart text-danger" title="{% trans 'Health' context 'life points' %}" role="img" aria-label="{% trans 'Health' context 'life points' %}"></i>
 {% endfor %}
 {% for i in character.wounds_taken|to_range %}
   <i class="far fa-heart text-danger" title="{% trans 'Wound' %}" role="img" aria-label="{% trans 'Wound' %}"></i>

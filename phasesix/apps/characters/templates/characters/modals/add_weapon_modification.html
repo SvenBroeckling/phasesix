@@ -25,7 +25,7 @@
         </div>
       </div>
       <div class="wm-installed">
-        <h4 class="wm-installed-title">{% trans "Installed" %}</h4>
+        <h4 class="wm-installed-title">{% trans "Installed" context "installed part" %}</h4>
         {% if installed %}
           <ul class="wm-plates">
             {% for modification in installed %}
@@ -98,7 +98,7 @@
                     {{ modification.price|floatformat:"-2" }}{% if currency_unit %}<span class="visually-hidden"> {{ currency_unit }}</span>{% endif %}
                   </span>
                   {% if option.installed %}
-                    <span class="wm-installed-tag"><i class="fas fa-check" aria-hidden="true"></i> {% trans "Installed" %}</span>
+                    <span class="wm-installed-tag"><i class="fas fa-check" aria-hidden="true"></i> {% trans "Installed" context "installed part" %}</span>
                   {% elif may_edit %}
                     <form data-fetch-form="true"
                           data-fetch-form-follow-redirect="true"

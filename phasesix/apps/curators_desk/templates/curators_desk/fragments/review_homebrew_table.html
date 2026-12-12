@@ -19,7 +19,7 @@
                 data-bs-target="#homebrew-form-{{ table.model_name }}-{{ object.id }}"
                 aria-expanded="{% if object.review_form %}true{% else %}false{% endif %}"
                 aria-controls="homebrew-form-{{ table.model_name }}-{{ object.id }}">
-          <i class="fas fa-pen" aria-hidden="true"></i> {% trans "Review" %}
+          <i class="fas fa-pen" aria-hidden="true"></i> {% trans "Review" context "verb" %}
         </button>
       </div>
       <div id="homebrew-form-{{ table.model_name }}-{{ object.id }}"

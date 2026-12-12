@@ -14,7 +14,7 @@
   </p>
 
   <section class="vehicle-slot-dialog-current" aria-labelledby="slot-current-{{ mount.pk }}">
-    <h4 class="vehicle-gauge-label" id="slot-current-{{ mount.pk }}">{% trans "Installed" %}</h4>
+    <h4 class="vehicle-gauge-label" id="slot-current-{{ mount.pk }}">{% trans "Installed" context "installed part" %}</h4>
     {% if installed %}
       <div class="vehicle-slot-choice is-installed{% if not installed.is_operational %} is-failed{% endif %}">
         {% include "characters/modals/_vehicle_slot_machinery.html" with machinery=installed.machinery installed=installed %}
@@ -48,7 +48,7 @@
             <button type="button" class="btn btn-sm btn-outline-primary"
                     data-action-trigger-event-after="refresh-character-vehicles,modal-hide"
                     data-action-trigger-url="{% url 'characters:xhr_vehicle_slot' pk=object.id vehicle_pk=row.pk mount_pk=mount.pk %}?action=install&amp;machinery={{ machinery.pk }}">
-              {% if installed %}{% trans "Replace" %}{% else %}{% trans "Install" %}{% endif %}
+              {% if installed %}{% trans "Replace" %}{% else %}{% trans "Install" context "installed part" %}{% endif %}
             </button>
             {% if machinery.price %}
               <button type="button" class="btn btn-sm btn-primary"

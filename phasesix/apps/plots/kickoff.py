@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from django import forms
 from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.plots.models import (
     STUB_PLOT_MARKER,
@@ -45,7 +46,7 @@ STRUCTURES = {
         icon="fas fa-theater-masks",
         chapters=(
             Part(
-                _("Setup"),
+                pgettext_lazy("story act", "Setup"),
                 _(
                     "Bring the characters together and show the normal world. End with the "
                     "event that pulls them into the story."
@@ -216,7 +217,7 @@ class PlotKickoffForm(forms.Form):
                 widget=forms.TextInput(attrs={"list": "plot-kickoff-roles"}),
             )
             self.fields[f"npc_{index}_note"] = forms.CharField(
-                label=_("Note"), max_length=500, required=False
+                label=pgettext_lazy("note text", "Note"), max_length=500, required=False
             )
 
     def npc_rows(self):

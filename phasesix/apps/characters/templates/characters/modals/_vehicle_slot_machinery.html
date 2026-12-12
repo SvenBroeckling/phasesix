@@ -10,7 +10,7 @@
   <span class="vehicle-slot-choice-meta">{{ machinery.get_kind_display }}, {{ machinery.get_size_display }}{% if machinery.weapon %}: {{ machinery.weapon }}{% endif %}</span>
   {% with effects=machinery|machinery_effects %}{% if effects %}<span class="vehicle-slot-effects">{{ effects }}</span>{% endif %}{% endwith %}
   {% if installed %}
-    {% if not installed.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
+    {% if not installed.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" context "installed part" %}</span>{% endif %}
     {% if not machinery.is_homebrew and request.world|world_has_extension:"vehicles" %}
       {# Its Material page (VM1) in a new tab, so the dialog stays. #}
       <a class="vehicle-slot-material small" href="{{ machinery.get_absolute_url }}" target="_blank" rel="noopener">{% trans "In the material" %}</a>

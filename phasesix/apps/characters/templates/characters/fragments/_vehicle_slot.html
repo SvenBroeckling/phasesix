@@ -24,7 +24,7 @@
   {% if slot.machinery %}
     <span class="vehicle-slot-machinery">{{ slot.machinery }}</span>
     {% if slot.machinery.weapon %}<span class="vehicle-slot-detail">{{ slot.machinery.weapon }}</span>{% endif %}
-    {% if not slot.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
+    {% if not slot.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" context "installed part" %}</span>{% endif %}
   {% else %}
     <span class="vehicle-slot-empty">{% trans "Empty" %}</span>
   {% endif %}

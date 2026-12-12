@@ -399,7 +399,9 @@ def _mount_rows(panel):
                     [
                         slot.mount.name,
                         " / ".join(mode for mode, _dice in modes),
-                        _("Failed") if not slot.is_operational else "",
+                        pgettext("installed part", "Failed")
+                        if not slot.is_operational
+                        else "",
                     ]
                 ),
             ]

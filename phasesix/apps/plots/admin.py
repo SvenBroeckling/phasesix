@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
 from apps.homebrew.canon import promote
@@ -166,7 +167,7 @@ class PlotAdmin(ModelAdmin):
         if obj.campaign_id:
             return _("Campaign plot")
         if obj.cloned_from_id:
-            return _("Copy")
+            return pgettext_lazy("a copy", "Copy")
         if obj.is_homebrew:
             return _("Private master")
         return _("Published template")

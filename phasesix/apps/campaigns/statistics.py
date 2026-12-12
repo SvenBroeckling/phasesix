@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.characters.models import Character
 
@@ -14,7 +15,7 @@ RECORD_STATS = (
     ("highest_single_roll", _("Highest single die"), False),
     ("successes_count", _("Successes"), False),
     ("successes_sum", _("Successes sum"), False),
-    ("fails_count", _("Fails"), True),
+    ("fails_count", pgettext_lazy("dice", "Fails"), True),
     ("fails_sum", _("Fails sum"), True),
     ("crit_count", _("Crits"), False),
     ("crit_sum", _("Crit sum"), False),

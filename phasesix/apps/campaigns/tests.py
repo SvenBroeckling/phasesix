@@ -3963,6 +3963,18 @@ class CampaignSettingsTests(TestCase):
         self.npc.refresh_from_db()
         self.assertEqual(self.npc.currency_map, self.coins)
 
+    def test_a_campaign_without_any_picture_has_no_backdrop(self):
+        """Neither the campaign, its world nor its epoch has a picture: the campaign page
+        shows no backdrop instead of failing in sorl."""
+        self.assertFalse(self.campaign.backdrop_image)
+        self.assertFalse(self.campaign.world_extension.image)
+        self.assertFalse(self.campaign.epoch_extension.image)
+        self.assertIsNone(self.campaign.get_backdrop_image_source())
+        self.assertIsNone(self.campaign.get_backdrop_image_url())
+        self.client.force_login(self.game_master)
+        page = self.client.get(self.campaign.get_absolute_url())
+        self.assertEqual(page.status_code, 200)
+
     def test_settings_are_shown_only_to_game_master_and_players(self):
         from django.contrib.auth.models import User
         from django.core.files.uploadedfile import SimpleUploadedFile

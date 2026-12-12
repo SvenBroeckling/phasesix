@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.armory.models import RiotGear, Weapon
 from apps.homebrew.forms import (
@@ -31,7 +32,7 @@ class CombatSimDummyForm(forms.Form):
     )
     attack_value = forms.IntegerField(label=_("Attack value"))
     cover = forms.ChoiceField(label=_("Cover"), choices=COVER_CHOICES)
-    health = forms.IntegerField(label=_("Health"))
+    health = forms.IntegerField(label=pgettext_lazy("life points", "Health"))
 
 
 class MultipleFileInput(forms.ClearableFileInput):
