@@ -21,16 +21,27 @@ The characters app knows nothing about this.
   a foe's role and tier) is cached by Taflor: a change of it sends the tokens again
   (``api.object_changed``), and so does a character joining or leaving a campaign or
   changing hands.
+- A renamed character, pet, vehicle or foe renames its tokens (``api.rename_source``), and
+  so does a change of what their name is made of: a pet without a name of its own is called
+  after its foe, a vehicle without one after the catalogue's vehicle and its character
+  (``providers.tokens.vehicle_name``). A token numbered after the old name keeps its number.
+  Foe and vehicle names are translated, and a token has the name in the language it was
+  placed in: the rename takes the language whose old name the tokens carry.
 - A deleted character, pet, vehicle or foe unlinks its tokens (``api.source_removed``); they
   keep their last data.
 """
 
 import copy
+import re
 
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.signals import post_delete, post_init, post_save, pre_delete
 from django.dispatch import receiver
+from django.utils.translation import get_language
 from taflor_server import api
+from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
 from apps.characters.models import (
     Character,
@@ -43,6 +54,7 @@ from apps.characters.models import (
 from apps.rules.models import Foe
 from apps.table_phasesix import bridge
 from apps.table_phasesix.providers import tokens as sources
+from apps.vehicles.models import Vehicle
 
 # -- mirrored data ----------------------------------------------------------------------
 
@@ -269,6 +281,245 @@ def refresh_tokens(record):
     """Send the tokens of ``record`` (and of a character's pets and vehicles) again."""
     for token in tokens_shown_with(record):
         api.object_changed(token)
+
+
+# -- renamed sources ----------------------------------------------------------------------
+
+#: The fields a token's name is made of, by the model that has them (a catalogue vehicle
+#: names the tokens of the character vehicles without a name of their own).
+NAME_FIELDS = {
+    Character: ("name",),
+    CharacterFoe: ("name", "foe_id"),
+    CharacterVehicle: ("name", "vehicle_id"),
+    Foe: tuple(get_real_fieldname_in_each_language("name")),
+    Vehicle: tuple(get_real_fieldname_in_each_language("name")),
+}
+NAME_SNAPSHOT = "_table_name_snapshot"
+#: A field the instance was loaded without (``only``, ``defer``).
+UNKNOWN = object()
+LANGUAGE_CODES = tuple(code for code, _name in settings.LANGUAGES)
+
+
+def _names_snapshot(instance, fields):
+    return tuple(instance.__dict__.get(field, UNKNOWN) for field in fields)
+
+
+def _update_field_names(fields):
+    return {field.removesuffix("_id") for field in fields}
+
+
+def in_each_language(record, field="name", values=None):
+    """``{language: text}`` of a translated field as transmeta reads it in each language:
+    the language's own text, else the default language's. ``values`` (``{real field
+    name: text}``) instead of the record's current ones."""
+    if values is None:
+        values = {
+            get_real_fieldname(field, code): getattr(
+                record, get_real_fieldname(field, code)
+            )
+            for code in LANGUAGE_CODES
+        }
+    default = values.get(get_real_fieldname(field, settings.LANGUAGE_CODE)) or ""
+    return {
+        code: values.get(get_real_fieldname(field, code)) or default
+        for code in LANGUAGE_CODES
+    }
+
+
+def everywhere(name):
+    """An untranslated name, the same in each language."""
+    return dict.fromkeys(LANGUAGE_CODES, name)
+
+
+def pet_names(name, foe):
+    """A pet token's name in each language (``str(CharacterFoe)``)."""
+    return everywhere(name) if name else in_each_language(foe)
+
+
+def vehicle_names(name, vehicle, character_name):
+    """A vehicle token's name in each language (``providers.tokens.vehicle_name``)."""
+    if name:
+        return everywhere(name)
+    return {
+        code: f"{catalogue} ({character_name})"
+        for code, catalogue in in_each_language(vehicle).items()
+    }
+
+
+@receiver(post_init, sender=Character)
+@receiver(post_init, sender=CharacterFoe)
+@receiver(post_init, sender=CharacterVehicle)
+@receiver(post_init, sender=Foe)
+@receiver(post_init, sender=Vehicle)
+def remember_name(sender, instance, **kwargs):
+    setattr(instance, NAME_SNAPSHOT, _names_snapshot(instance, NAME_FIELDS[sender]))
+
+
+@receiver(post_save, sender=Character)
+@receiver(post_save, sender=CharacterFoe)
+@receiver(post_save, sender=CharacterVehicle)
+@receiver(post_save, sender=Foe)
+@receiver(post_save, sender=Vehicle)
+def name_saved(sender, instance, created, update_fields=None, raw=False, **kwargs):
+    """A save that changes what a token's name is made of renames the tokens after the
+    commit. Other saves cost nothing. An instance loaded without those fields doesn't
+    know its old name, so its rename is left out."""
+    fields = NAME_FIELDS[sender]
+    if update_fields is not None and not _update_field_names(
+        fields
+    ) & _update_field_names(update_fields):
+        return
+    before = getattr(instance, NAME_SNAPSHOT, None)
+    after = _names_snapshot(instance, fields)
+    setattr(instance, NAME_SNAPSHOT, after)
+    if created or raw or before is None or before == after or UNKNOWN in before:
+        return
+    old = dict(zip(fields, before, strict=True))
+    pk = instance.pk
+    transaction.on_commit(
+        lambda: rename_tokens_of(sender, pk, old), using=kwargs["using"], robust=True
+    )
+
+
+def _renames(model, pk, old):
+    """``{(reference kind, pk): (old names, new names)}`` of the sources whose tokens are
+    named after the record ``model`` ``pk``, its fields ``old`` before the change."""
+    if model is Character:
+        character = Character.objects.filter(pk=pk).first()
+        if character is None:
+            return {}
+        renames = {
+            (sources.REF_CHARACTER, pk): (
+                everywhere(old["name"]),
+                everywhere(character.name),
+            )
+        }
+        for vehicle in CharacterVehicle.objects.filter(
+            character_id=pk, name=""
+        ).select_related("vehicle"):
+            renames[(sources.REF_VEHICLE, vehicle.pk)] = (
+                vehicle_names("", vehicle.vehicle, old["name"]),
+                vehicle_names("", vehicle.vehicle, character.name),
+            )
+        return renames
+    if model is CharacterFoe:
+        pet = CharacterFoe.objects.select_related("foe").filter(pk=pk).first()
+        if pet is None:
+            return {}
+        old_foe = pet.foe
+        if old["foe_id"] != pet.foe_id:
+            old_foe = Foe.objects.filter(pk=old["foe_id"]).first()
+            if old_foe is None:
+                return {}
+        return {
+            (sources.REF_PET, pk): (
+                pet_names(old["name"], old_foe),
+                pet_names(pet.name, pet.foe),
+            )
+        }
+    if model is CharacterVehicle:
+        vehicle = (
+            CharacterVehicle.objects.select_related("vehicle", "character")
+            .filter(pk=pk)
+            .first()
+        )
+        if vehicle is None:
+            return {}
+        old_vehicle = vehicle.vehicle
+        if old["vehicle_id"] != vehicle.vehicle_id:
+            old_vehicle = Vehicle.objects.filter(pk=old["vehicle_id"]).first()
+            if old_vehicle is None:
+                return {}
+        return {
+            (sources.REF_VEHICLE, pk): (
+                vehicle_names(old["name"], old_vehicle, vehicle.character.name),
+                vehicle_names(vehicle.name, vehicle.vehicle, vehicle.character.name),
+            )
+        }
+    if model is Foe:
+        foe = Foe.objects.filter(pk=pk).first()
+        if foe is None:
+            return {}
+        names = (in_each_language(None, values=old), in_each_language(foe))
+        renames = {(sources.REF_FOE, pk): names}
+        for pet_pk in CharacterFoe.objects.filter(
+            Q(name__isnull=True) | Q(name=""), foe_id=pk
+        ).values_list("pk", flat=True):
+            renames[(sources.REF_PET, pet_pk)] = names
+        return renames
+    vehicle = Vehicle.objects.filter(pk=pk).first()
+    if vehicle is None:
+        return {}
+    old_names = in_each_language(None, values=old)
+    new_names = in_each_language(vehicle)
+    return {
+        (sources.REF_VEHICLE, owned.pk): (
+            {
+                code: f"{name} ({owned.character.name})"
+                for code, name in old_names.items()
+            },
+            {
+                code: f"{name} ({owned.character.name})"
+                for code, name in new_names.items()
+            },
+        )
+        for owned in CharacterVehicle.objects.filter(
+            vehicle_id=pk, name=""
+        ).select_related("character")
+    }
+
+
+def _placed_with(token_name, name):
+    """Whether a token called ``token_name`` carries ``name``, plain or numbered."""
+    return token_name == name or bool(
+        re.fullmatch(rf"{re.escape(name)} \d+", token_name)
+    )
+
+
+def placed_language(token_names, old):
+    """The language whose old name (``old``, ``{language: name}``) the tokens carry: the
+    active language first. Without a match the active language."""
+    active = (get_language() or settings.LANGUAGE_CODE)[:2]
+    order = [active, *LANGUAGE_CODES]
+    order = [code for code in dict.fromkeys(order) if code in old]
+    for code in order:
+        if any(_placed_with(name, old[code]) for name in token_names):
+            return code
+    return order[0]
+
+
+def rename_tokens_of(model, pk, old):
+    """Rename the tokens named after the record ``model`` ``pk``, whose name fields were
+    ``old`` (``NAME_FIELDS``), through ``api.rename_source``. Sources without tokens and
+    names that didn't change in the tokens' language are left out. Returns the renamed
+    tokens."""
+    renames = {
+        key: names
+        for key, names in _renames(model, pk, old).items()
+        if names[0] != names[1]
+    }
+    token_names = {}
+    for kind in {kind for kind, _pk in renames}:
+        ids = [
+            str(source_pk) for source_kind, source_pk in renames if source_kind == kind
+        ]
+        for token in api.objects_with_sources(sources.PROVIDER_ID, kind, ids).only(
+            "name", "source"
+        ):
+            ref = api.source_of(token)
+            token_names.setdefault((ref.kind, sources.number(ref.id)), []).append(
+                token.name
+            )
+    changed = []
+    for key, names in token_names.items():
+        old_names, new_names = renames[key]
+        language = placed_language(names, old_names)
+        if old_names[language] == new_names[language]:
+            continue
+        changed += api.rename_source(
+            bridge.source_ref(*key), new_names[language], old=old_names[language]
+        )
+    return changed
 
 
 # -- deleted sources ----------------------------------------------------------------------
