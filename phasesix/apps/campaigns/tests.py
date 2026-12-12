@@ -3974,6 +3974,7 @@ class CampaignSettingsTests(TestCase):
         self.client.force_login(self.game_master)
         page = self.client.get(self.campaign.get_absolute_url())
         self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "has-backdrop")
 
     def test_settings_are_shown_only_to_game_master_and_players(self):
         from django.contrib.auth.models import User
