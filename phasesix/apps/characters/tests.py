@@ -1831,6 +1831,7 @@ class ScheduledTasksTests(SimpleTestCase):
         from apps.characters.tasks import delete_anonymous_characters
         from apps.portal.tasks import clear_unused_images
         from apps.search.tasks import rebuild_search_index
+        from apps.table_phasesix.tasks import prune_table_audit
 
         schedule = {
             entry["task"]: entry["schedule"]
@@ -1843,6 +1844,7 @@ class ScheduledTasksTests(SimpleTestCase):
                 clear_unused_images,
                 [call("clear_unused_images", "--delete"), call("thumbnail", "cleanup")],
             ),
+            (prune_table_audit, [call("taflor_audit_prune")]),
         ):
             with self.subTest(task=task.name):
                 self.assertIn(task.name, schedule)

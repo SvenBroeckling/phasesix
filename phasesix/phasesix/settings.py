@@ -407,6 +407,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.portal.tasks.clear_unused_images",
         "schedule": crontab(hour=4, minute=30),
     },
+    # Taflor's audit log (management pages) keeps its rows 365 days.
+    "prune-table-audit": {
+        "task": "apps.table_phasesix.tasks.prune_table_audit",
+        "schedule": crontab(hour=4, minute=45),
+    },
 }
 
 USE_I18N = True
