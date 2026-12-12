@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 11:53+0000\n"
+"POT-Creation-Date: 2026-12-12 17:28+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -23,7 +23,7 @@ msgstr ""
 #: apps/characters/character_objects.py:525
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:17
 #: apps/horror/admin.py:45 apps/magic/admin.py:83 apps/pantheon/admin.py:48
-#: apps/pantheon/admin.py:85 apps/plots/admin.py:153
+#: apps/pantheon/admin.py:85 apps/plots/admin.py:154
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:8
 #: apps/portal/templates/portal/index/_tour.html:145
 #: apps/portal/templates/portal/index/_tour.html:158 apps/potions/admin.py:87
@@ -262,7 +262,7 @@ msgstr "Name"
 #: apps/armory/models.py:416 apps/armory/models.py:458
 #: apps/armory/models.py:519 apps/armory/models.py:552
 #: apps/armory/models.py:608 apps/body_modifications/models.py:152
-#: apps/campaigns/models.py:728 apps/characters/models/character.py:102
+#: apps/campaigns/models.py:735 apps/characters/models/character.py:102
 #: apps/characters/models/character.py:252 apps/content_warnings/models.py:101
 #: apps/horror/models.py:52 apps/pantheon/models.py:13
 #: apps/pantheon/models.py:80 apps/plots/models.py:891 apps/plots/models.py:910
@@ -430,7 +430,7 @@ msgstr "Würfelbonus"
 msgid "capacity consumed"
 msgstr "Benutzte Kapazität"
 
-#: apps/armory/models.py:261 apps/campaigns/models.py:740
+#: apps/armory/models.py:261 apps/campaigns/models.py:747
 msgid "can crit"
 msgstr "kann kritisch treffen"
 
@@ -766,7 +766,7 @@ msgstr "Belastung"
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:42
 #: apps/characters/templates/characters/sidebar/riot_gear.html:8
 #: apps/characters/templates/characters/sidebar/riot_gear.html:11
-#: apps/curators_desk/forms.py:33
+#: apps/curators_desk/forms.py:34
 msgid "Cover"
 msgstr "Deckung"
 
@@ -778,7 +778,7 @@ msgstr "Deckung"
 #: apps/rules/templates/rules/foetype_list.html:8
 #: apps/rules/templates/rules/foetype_list.html:12 apps/rules/views.py:33
 #: apps/search/providers/content.py:256 phasesix/admin_dashboard.py:26
-#: phasesix/settings.py:579
+#: phasesix/settings.py:602
 msgid "Foes"
 msgstr "Gegner"
 
@@ -794,7 +794,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
 #: apps/plots/templates/plots/library_plot.html:4
-#: apps/table_phasesix/host.py:318 phasesix/settings.py:553
+#: apps/table_phasesix/host.py:357 phasesix/settings.py:576
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -806,7 +806,7 @@ msgstr "Abenteuer"
 #: apps/curators_desk/views.py:520 apps/plots/visibility.py:495
 #: apps/plots/visibility.py:503 apps/rulebook/appendixes.py:94
 #: apps/search/providers/content.py:156 phasesix/admin_dashboard.py:21
-#: phasesix/settings.py:587
+#: phasesix/settings.py:610
 msgid "Items"
 msgstr "Gegenstände"
 
@@ -817,7 +817,7 @@ msgstr "Gegenstände"
 #: apps/characters/templates/characters/fragments/gear.html:20
 #: apps/curators_desk/views.py:263 apps/curators_desk/views.py:521
 #: apps/rulebook/appendixes.py:61 apps/search/providers/content.py:165
-#: phasesix/admin_dashboard.py:22 phasesix/settings.py:588
+#: phasesix/admin_dashboard.py:22 phasesix/settings.py:611
 msgid "Weapons"
 msgstr "Waffen"
 
@@ -857,7 +857,7 @@ msgstr "Körpermodifikationen"
 #: apps/search/providers/content.py:209
 #: apps/table_phasesix/providers/tokens.py:642
 #: apps/vehicles/templates/vehicles/vehicle_list.html:27
-#: apps/vehicles/views.py:39 apps/vehicles/views.py:65 phasesix/settings.py:598
+#: apps/vehicles/views.py:39 apps/vehicles/views.py:65 phasesix/settings.py:621
 msgid "Vehicles"
 msgstr "Fahrzeuge"
 
@@ -890,7 +890,7 @@ msgstr "Fertigkeit"
 #: apps/characters/templates/characters/fragments/character.html:65
 #: apps/characters/templates/characters/pdf/cards/background/background.html:36
 #: apps/characters/templates/characters/sidebar/knowledge.html:8
-#: apps/rules/templates/rules/_modifier_widget.html:33 phasesix/settings.py:577
+#: apps/rules/templates/rules/_modifier_widget.html:33 phasesix/settings.py:600
 msgid "Knowledge"
 msgstr "Wissen"
 
@@ -999,7 +999,7 @@ msgstr "Waffen und ihre Eigenschaften"
 #: apps/armory/views.py:29 apps/armory/views.py:71
 #: apps/campaigns/homebrew.py:29 apps/campaigns/homebrew.py:30
 #: apps/characters/templates/characters/fragments/gear.html:6
-#: apps/curators_desk/forms.py:30 apps/rulebook/appendixes.py:83
+#: apps/curators_desk/forms.py:31 apps/rulebook/appendixes.py:83
 #: apps/search/providers/content.py:173 apps/search/providers/content.py:174
 msgid "Armor"
 msgstr "Rüstung"
@@ -1015,7 +1015,7 @@ msgstr "Alle möglichen nützlichen Dinge"
 #: apps/body_modifications/admin.py:31 apps/body_modifications/admin.py:107
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:69
 #: apps/forum/views.py:115 apps/magic/admin.py:140 apps/magic/admin.py:166
-#: apps/pantheon/admin.py:37 apps/plots/admin.py:140 apps/rulebook/admin.py:34
+#: apps/pantheon/admin.py:37 apps/plots/admin.py:141 apps/rulebook/admin.py:34
 #: apps/rules/admin.py:536 apps/vehicles/admin.py:142
 #: apps/vehicles/admin.py:188 apps/worlds/admin.py:92 apps/worlds/admin.py:182
 #: apps/worlds/forms.py:25
@@ -1179,7 +1179,7 @@ msgstr "Energieverbrauch"
 #: apps/characters/templates/characters/fragments/_vehicle_rule_help.html:10
 #: apps/characters/templates/characters/sidebar/wounds.html:83
 #: apps/magic/admin.py:81 apps/magic/admin.py:119 apps/rules/admin.py:151
-#: apps/search/templates/search/_palette_empty.html:15 phasesix/settings.py:567
+#: apps/search/templates/search/_palette_empty.html:15 phasesix/settings.py:590
 msgid "Rules"
 msgstr "Regeln"
 
@@ -1284,7 +1284,7 @@ msgstr "Wähle eine Währung"
 #: apps/characters/forms.py:107 apps/characters/forms.py:142
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_list_card.html:42
 #: apps/curators_desk/views.py:534 phasesix/admin_dashboard.py:27
-#: phasesix/settings.py:571 templates/shared/creation_summary.html:14
+#: phasesix/settings.py:594 templates/shared/creation_summary.html:14
 msgid "Extensions"
 msgstr "Erweiterungen"
 
@@ -1377,7 +1377,7 @@ msgstr "Gegenstand"
 
 #: apps/campaigns/homebrew.py:23
 #: apps/characters/templates/characters/pdf/cards/gear/weapons.html:7
-#: apps/curators_desk/forms.py:28 apps/search/providers/content.py:164
+#: apps/curators_desk/forms.py:29 apps/search/providers/content.py:164
 #: apps/vehicles/templates/vehicles/_machinery_widget.html:47
 #: apps/vehicles/templates/vehicles/vehiclemachinery_detail.html:29
 msgid "Weapon"
@@ -1393,7 +1393,7 @@ msgstr "Schablone"
 
 #: apps/campaigns/homebrew.py:47
 #: apps/characters/templates/characters/sidebar/horror.html:48
-#: apps/rulebook/appendixes.py:132 phasesix/settings.py:615
+#: apps/rulebook/appendixes.py:132 phasesix/settings.py:638
 msgid "Quirks"
 msgstr "Eigenarten"
 
@@ -1408,7 +1408,7 @@ msgstr "Eigenart"
 #: apps/characters/templates/characters/fragments/description.html:73
 #: apps/characters/templates/characters/pdf/cards/story/story.html:25
 #: apps/characters/templates/characters/sidebar/languages.html:7
-#: phasesix/settings.py:563
+#: phasesix/settings.py:586
 msgid "Languages"
 msgstr "Sprachen"
 
@@ -1560,7 +1560,7 @@ msgstr "Bild Copyright URL"
 msgid "abstract"
 msgstr "Zusammenfassung"
 
-#: apps/campaigns/models.py:159 apps/campaigns/models.py:726
+#: apps/campaigns/models.py:159 apps/campaigns/models.py:733
 #: apps/characters/models/gear.py:79 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:66
 #: apps/characters/models/traits.py:208 apps/forum/models.py:23
@@ -1722,92 +1722,92 @@ msgstr "Kampagne"
 #: apps/characters/templates/_main_nav.html:192
 #: apps/portal/templates/portal/_tabs.html:25
 #: apps/search/providers/people.py:91 phasesix/admin_dashboard.py:95
-#: phasesix/settings.py:552
+#: phasesix/settings.py:575
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:597 apps/campaigns/tests.py:4084
+#: apps/campaigns/models.py:604 apps/campaigns/tests.py:4097
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:688 apps/characters/models/character.py:318
+#: apps/campaigns/models.py:695 apps/characters/models/character.py:318
 msgid "archived at"
 msgstr "Archiviert am"
 
-#: apps/campaigns/models.py:691
+#: apps/campaigns/models.py:698
 msgid "Archived campaign"
 msgstr "Archivierte Kampagne"
 
-#: apps/campaigns/models.py:692
+#: apps/campaigns/models.py:699
 msgid "Archived campaigns"
 msgstr "Archivierte Kampagnen"
 
-#: apps/campaigns/models.py:724
+#: apps/campaigns/models.py:731
 msgid "pet"
 msgstr "Begleiter"
 
-#: apps/campaigns/models.py:727
+#: apps/campaigns/models.py:734
 msgid "header"
 msgstr "Kopfzeile"
 
-#: apps/campaigns/models.py:730
+#: apps/campaigns/models.py:737
 msgid "roll string"
 msgstr "Würfelstring"
 
-#: apps/campaigns/models.py:734
+#: apps/campaigns/models.py:741
 msgid "results_csv"
 msgstr "Ergebniss csv"
 
-#: apps/campaigns/models.py:736
+#: apps/campaigns/models.py:743
 msgid "modifier"
 msgstr "Modifikator"
 
-#: apps/campaigns/models.py:737 apps/rules/models.py:35
+#: apps/campaigns/models.py:744 apps/rules/models.py:35
 #: apps/worlds/models.py:732
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:744
+#: apps/campaigns/models.py:751
 msgid "log entry"
 msgstr "Protokolleintrag"
 
-#: apps/campaigns/models.py:747
+#: apps/campaigns/models.py:754
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:748
+#: apps/campaigns/models.py:755
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:749
+#: apps/campaigns/models.py:756
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:750
+#: apps/campaigns/models.py:757
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:751
+#: apps/campaigns/models.py:758
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:752
+#: apps/campaigns/models.py:759
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:753
+#: apps/campaigns/models.py:760
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:754
+#: apps/campaigns/models.py:761
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:755
+#: apps/campaigns/models.py:762
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:756
+#: apps/campaigns/models.py:763
 msgid "total sum"
 msgstr "Gesamtsumme"
 
@@ -1919,48 +1919,49 @@ msgstr ""
 "Eine kurze Runde nach jeder Sitzung (Sterne und Wünsche). Grenzen und "
 "Schleier dürfen sich jederzeit ändern."
 
-#: apps/campaigns/statistics.py:13
+#: apps/campaigns/statistics.py:14
 msgid "Total sum"
 msgstr "Gesamtsumme"
 
-#: apps/campaigns/statistics.py:14 apps/portal/wrapup/user.py:50
+#: apps/campaigns/statistics.py:15 apps/portal/wrapup/user.py:50
 msgid "Highest single die"
 msgstr "Höchste Augenzahl"
 
-#: apps/campaigns/statistics.py:15
+#: apps/campaigns/statistics.py:16
 msgid "Successes"
 msgstr "Erfolge"
 
-#: apps/campaigns/statistics.py:16
+#: apps/campaigns/statistics.py:17
 msgid "Successes sum"
 msgstr "Summe der Erfolge"
 
-#: apps/campaigns/statistics.py:17
+#: apps/campaigns/statistics.py:18
+msgctxt "dice"
 msgid "Fails"
 msgstr "Misserfolge"
 
-#: apps/campaigns/statistics.py:18
+#: apps/campaigns/statistics.py:19
 msgid "Fails sum"
 msgstr "Summe der Misserfolge"
 
-#: apps/campaigns/statistics.py:19
+#: apps/campaigns/statistics.py:20
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:90
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:103
 #: apps/portal/templates/portal/wrapup/_dice.html:39
 msgid "Crits"
 msgstr "Kritische Erfolge"
 
-#: apps/campaigns/statistics.py:20
+#: apps/campaigns/statistics.py:21
 msgid "Crit sum"
 msgstr "Summe der kritischen Erfolge"
 
-#: apps/campaigns/statistics.py:21
+#: apps/campaigns/statistics.py:22
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:91
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:104
 msgid "Exploding dice"
 msgstr "Explodierende Würfel"
 
-#: apps/campaigns/statistics.py:22
+#: apps/campaigns/statistics.py:23
 msgid "Exploding dice sum"
 msgstr "Summe der explodierenden Würfel"
 
@@ -2006,14 +2007,15 @@ msgstr "Einladungslink kopiert"
 msgid "Close"
 msgstr "Schließen"
 
-#: apps/campaigns/templates/campaigns/_campaign_list_widget.html:38
+#: apps/campaigns/templates/campaigns/_campaign_list_widget.html:43
 #: apps/characters/templates/characters/_character_list_widget.html:49
 msgid "Unarchive"
 msgstr "Aus dem Archiv holen"
 
-#: apps/campaigns/templates/campaigns/_campaign_list_widget.html:40
+#: apps/campaigns/templates/campaigns/_campaign_list_widget.html:45
 #: apps/campaigns/templates/campaigns/fragments/_archive_settings.html:5
 #: apps/characters/templates/characters/_character_list_widget.html:51
+msgctxt "verb"
 msgid "Archive"
 msgstr "Archivieren"
 
@@ -2775,7 +2777,8 @@ msgid "Send dice roll results to Discord"
 msgstr "Sendet die Würfelergebnisse nach Discord"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:190
-#: apps/plots/admin.py:169
+#: apps/plots/admin.py:170
+msgctxt "a copy"
 msgid "Copy"
 msgstr "Kopie"
 
@@ -2887,7 +2890,7 @@ msgstr "Tag"
 #: apps/portal/templates/portal/_tabs.html:7
 #: apps/portal/templates/portal/index/_tour.html:31
 #: apps/search/providers/people.py:40 phasesix/admin_dashboard.py:84
-#: phasesix/settings.py:551
+#: phasesix/settings.py:574
 msgid "Characters"
 msgstr "Charaktere"
 
@@ -4265,7 +4268,7 @@ msgstr "Phase Six letzte Aktualisierungen"
 #: apps/characters/forms.py:114 apps/characters/views/creation.py:367
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
 #: apps/curators_desk/views.py:336 apps/forum/forms.py:6 apps/oidc/forms.py:14
-#: apps/plots/forms.py:299 apps/plots/forms.py:401 apps/plots/kickoff.py:210
+#: apps/plots/forms.py:299 apps/plots/forms.py:401 apps/plots/kickoff.py:211
 #: apps/worlds/forms.py:11 apps/worlds/forms.py:18 apps/worlds/kickoff.py:67
 #: apps/worlds/kickoff.py:80
 msgid "Name"
@@ -4602,7 +4605,7 @@ msgstr "Rezept"
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:70
 #: apps/characters/templatetags/characters_extras.py:46
-#: phasesix/settings.py:599
+#: phasesix/settings.py:622
 msgid "Recipes"
 msgstr "Rezepte"
 
@@ -4861,6 +4864,7 @@ msgstr "Brennt"
 #: apps/characters/sheet_pdf.py:402
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:27
 #: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:13
+msgctxt "installed part"
 msgid "Failed"
 msgstr "Ausgefallen"
 
@@ -4898,7 +4902,7 @@ msgstr "Home"
 #: apps/worlds/templates/worlds/world_list.html:4
 #: apps/worlds/templates/worlds/world_list.html:5
 #: apps/worlds/templates/worlds/world_list.html:9
-#: phasesix/admin_dashboard.py:106 phasesix/settings.py:561
+#: phasesix/admin_dashboard.py:106 phasesix/settings.py:584
 msgid "Worlds"
 msgstr "Welten"
 
@@ -5211,9 +5215,10 @@ msgstr "Notizen"
 #: apps/characters/templates/characters/sidebar/wounds.html:7
 #: apps/characters/templates/characters/sidebar/wounds.html:18
 #: apps/characters/templates/characters/sidebar/wounds.html:99
-#: apps/curators_desk/forms.py:34
+#: apps/curators_desk/forms.py:35
 #: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:17
 #: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:22
+msgctxt "life points"
 msgid "Health"
 msgstr "Lebenspunkte"
 
@@ -5356,7 +5361,7 @@ msgstr "Charaktervorschau"
 
 #: apps/characters/templates/characters/create_character_constructed.html:53
 #: apps/search/providers/content.py:237 phasesix/admin_dashboard.py:25
-#: phasesix/settings.py:574
+#: phasesix/settings.py:597
 msgid "Character templates"
 msgstr "Charakterschablonen"
 
@@ -5921,7 +5926,7 @@ msgstr "Schatten"
 #: apps/characters/templates/characters/pdf/cards/overview/mind_skills.html:5
 #: apps/characters/templates/characters/pdf/cards/overview/practical_skills.html:5
 #: apps/curators_desk/views.py:262 apps/curators_desk/views.py:332
-#: apps/curators_desk/views.py:519 phasesix/settings.py:576
+#: apps/curators_desk/views.py:519 phasesix/settings.py:599
 msgid "Skills"
 msgstr "Fertigkeiten"
 
@@ -6502,7 +6507,8 @@ msgid "Take a note"
 msgstr "Notiz anlegen"
 
 #: apps/characters/templates/characters/fragments/notes.html:19
-#: apps/plots/kickoff.py:219
+#: apps/plots/kickoff.py:220
+msgctxt "note text"
 msgid "Note"
 msgstr "Notiz"
 
@@ -6887,6 +6893,7 @@ msgstr ""
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:28
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:101
 #: apps/characters/templates/characters/modals/vehicle_slot.html:17
+msgctxt "installed part"
 msgid "Installed"
 msgstr "Eingebaut"
 
@@ -7122,6 +7129,7 @@ msgid "Machinery that fits"
 msgstr "Passende Aufbauten"
 
 #: apps/characters/templates/characters/modals/vehicle_slot.html:51
+msgctxt "installed part"
 msgid "Install"
 msgstr "Einbauen"
 
@@ -7225,7 +7233,7 @@ msgstr ""
 
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:5
 #: apps/rules/admin.py:296 apps/search/providers/content.py:183
-#: phasesix/settings.py:594
+#: phasesix/settings.py:617
 msgid "Body modifications"
 msgstr "Körpermodifikationen"
 
@@ -7286,7 +7294,7 @@ msgstr "Keine Kontakte."
 
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:14
 #: apps/characters/templates/characters/sidebar/wounds.html:54
-#: phasesix/settings.py:578
+#: phasesix/settings.py:601
 msgid "Status effects"
 msgstr "Statuseffekte"
 
@@ -8258,7 +8266,7 @@ msgid "Reload"
 msgstr "Nachladen"
 
 #: apps/characters/templates/characters/sidebar/weapon.html:59
-#: phasesix/settings.py:590
+#: phasesix/settings.py:613
 msgid "Weapon modifications"
 msgstr "Waffenmodifikationen"
 
@@ -8465,7 +8473,7 @@ msgid "Character template"
 msgstr "Charakterschablone"
 
 #: apps/characters/templatetags/characters_extras.py:484
-#: apps/curators_desk/views.py:523 phasesix/settings.py:592
+#: apps/curators_desk/views.py:523 phasesix/settings.py:615
 msgid "Riot gear"
 msgstr "Rüstung"
 
@@ -9223,15 +9231,15 @@ msgstr "Inhaltshinweise dieser Kampagne"
 msgid "Topics added in this campaign"
 msgstr "In dieser Kampagne hinzugefügte Themen"
 
-#: apps/curators_desk/forms.py:20
+#: apps/curators_desk/forms.py:21
 msgid "no cover"
 msgstr "Keine Deckung"
 
-#: apps/curators_desk/forms.py:32
+#: apps/curators_desk/forms.py:33
 msgid "Attack value"
 msgstr "Angriffswert"
 
-#: apps/curators_desk/forms.py:139
+#: apps/curators_desk/forms.py:140
 msgid "A plot can have only one place in the order."
 msgstr "Eine Abenteuervorlage kann nur einen Platz in der Reihenfolge haben."
 
@@ -9431,7 +9439,7 @@ msgstr "Veröffentlichen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_actions.html:15
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_menu.html:27
-#: apps/plots/admin.py:183 apps/plots/templates/plots/fragments/masters.html:39
+#: apps/plots/admin.py:184 apps/plots/templates/plots/fragments/masters.html:39
 msgid "Make private"
 msgstr "Privat machen"
 
@@ -9619,7 +9627,7 @@ msgstr ""
 
 #: apps/curators_desk/templates/curators_desk/fragments/create_master_plot.html:26
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:32
-#: apps/plots/admin.py:138
+#: apps/plots/admin.py:139
 msgid "Scope"
 msgstr "Umfang"
 
@@ -10022,6 +10030,7 @@ msgid "waiting for review"
 msgstr "wartet auf Prüfung"
 
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:22
+msgctxt "verb"
 msgid "Review"
 msgstr "Prüfen"
 
@@ -10187,6 +10196,7 @@ msgid "Model"
 msgstr "Modell"
 
 #: apps/curators_desk/templates/curators_desk/fragments/translation_status.html:42
+msgctxt "translation status"
 msgid "Open"
 msgstr "Offen"
 
@@ -10248,7 +10258,7 @@ msgid "Sum"
 msgstr "Summe"
 
 #: apps/curators_desk/views.py:518 phasesix/admin_dashboard.py:24
-#: phasesix/settings.py:572
+#: phasesix/settings.py:595
 msgid "Lineages"
 msgstr "Abstammungen"
 
@@ -10256,7 +10266,7 @@ msgstr "Abstammungen"
 msgid "Weapon mods"
 msgstr "Waffenmods"
 
-#: apps/curators_desk/views.py:525 phasesix/settings.py:609
+#: apps/curators_desk/views.py:525 phasesix/settings.py:632
 msgid "Spell templates"
 msgstr "Zauberschablonen"
 
@@ -11280,57 +11290,57 @@ msgstr "Priesteraktion Wurf"
 msgid "priest action rolls"
 msgstr "Priesteraktion Würfe"
 
-#: apps/plots/admin.py:65 apps/plots/admin.py:164 apps/rules/models.py:572
+#: apps/plots/admin.py:66 apps/plots/admin.py:165 apps/rules/models.py:572
 #: apps/rules/models.py:591 apps/rules/models.py:1240
 #: apps/vehicles/models.py:73 apps/vehicles/models.py:421
 #: apps/vehicles/models.py:489 apps/vehicles/models.py:527
 msgid "kind"
 msgstr "Art"
 
-#: apps/plots/admin.py:70 apps/plots/admin.py:172
+#: apps/plots/admin.py:71 apps/plots/admin.py:173
 msgid "Published template"
 msgstr "Veröffentlichte Vorlage"
 
-#: apps/plots/admin.py:71 apps/plots/admin.py:171
+#: apps/plots/admin.py:72 apps/plots/admin.py:172
 msgid "Private master"
 msgstr "Private Vorlage"
 
-#: apps/plots/admin.py:72 apps/plots/admin.py:167
+#: apps/plots/admin.py:73 apps/plots/admin.py:168
 msgid "Campaign plot"
 msgstr "Kampagnenabenteuer"
 
-#: apps/plots/admin.py:137 apps/worlds/admin.py:180
+#: apps/plots/admin.py:138 apps/worlds/admin.py:180
 msgid "Content"
 msgstr "Inhalt"
 
-#: apps/plots/admin.py:174
+#: apps/plots/admin.py:175
 msgid "Publish master"
 msgstr "Vorlage veröffentlichen"
 
-#: apps/plots/admin.py:179
+#: apps/plots/admin.py:180
 #, python-format
 msgid "%(count)d templates published."
 msgstr "%(count)d Vorlagen veröffentlicht."
 
-#: apps/plots/admin.py:188
+#: apps/plots/admin.py:189
 #, python-format
 msgid "%(count)d templates made private."
 msgstr "%(count)d Vorlagen privat gemacht."
 
-#: apps/plots/admin.py:193
+#: apps/plots/admin.py:194
 msgid "Make master from this campaign plot"
 msgstr "Vorlage aus diesem Kampagnenabenteuer erstellen"
 
-#: apps/plots/admin.py:201
+#: apps/plots/admin.py:202
 #, python-format
 msgid "%(count)d masters created and published."
 msgstr "%(count)d Vorlagen erstellt und veröffentlicht."
 
-#: apps/plots/admin.py:210
+#: apps/plots/admin.py:211
 msgid "Make homebrew canon"
 msgstr "Homebrew in den Kanon übernehmen"
 
-#: apps/plots/admin.py:226
+#: apps/plots/admin.py:227
 msgid "The selected masters use no homebrew."
 msgstr "Die ausgewählten Vorlagen verwenden kein Homebrew."
 
@@ -11452,19 +11462,20 @@ msgstr ""
 msgid "World canon"
 msgstr "Weltkanon"
 
-#: apps/plots/kickoff.py:43
+#: apps/plots/kickoff.py:44
 msgid "Three acts"
 msgstr "Drei Akte"
 
-#: apps/plots/kickoff.py:44
+#: apps/plots/kickoff.py:45
 msgid "Setup, confrontation and finale: the classic arc."
 msgstr "Exposition, Konfrontation und Finale: der klassische Bogen."
 
-#: apps/plots/kickoff.py:48
+#: apps/plots/kickoff.py:49
+msgctxt "story act"
 msgid "Setup"
 msgstr "Exposition"
 
-#: apps/plots/kickoff.py:50
+#: apps/plots/kickoff.py:51
 msgid ""
 "Bring the characters together and show the normal world. End with the event "
 "that pulls them into the story."
@@ -11472,11 +11483,11 @@ msgstr ""
 "Führe die Charaktere zusammen und zeige ihre gewohnte Welt. Am Ende steht "
 "das Ereignis, das sie in die Geschichte zieht."
 
-#: apps/plots/kickoff.py:55
+#: apps/plots/kickoff.py:56
 msgid "Confrontation"
 msgstr "Konfrontation"
 
-#: apps/plots/kickoff.py:57
+#: apps/plots/kickoff.py:58
 msgid ""
 "Raise the stakes: obstacles, allies and enemies, a setback. The characters "
 "learn what they are really up against."
@@ -11484,11 +11495,11 @@ msgstr ""
 "Erhöhe den Einsatz: Hindernisse, Verbündete und Feinde, ein Rückschlag. Die "
 "Charaktere erfahren, womit sie es wirklich zu tun haben."
 
-#: apps/plots/kickoff.py:62
+#: apps/plots/kickoff.py:63
 msgid "Finale"
 msgstr "Finale"
 
-#: apps/plots/kickoff.py:64
+#: apps/plots/kickoff.py:65
 msgid ""
 "The decisive conflict and its consequences. Leave room for the players' "
 "choices and an epilogue."
@@ -11496,73 +11507,73 @@ msgstr ""
 "Der entscheidende Konflikt und seine Folgen. Lass Raum für die "
 "Entscheidungen der Spieler und einen Epilog."
 
-#: apps/plots/kickoff.py:71
+#: apps/plots/kickoff.py:72
 msgid "Five-room dungeon"
 msgstr "Fünf-Räume-Dungeon"
 
-#: apps/plots/kickoff.py:72
+#: apps/plots/kickoff.py:73
 msgid "A compact adventure in five scenes, not only for dungeons."
 msgstr "Ein kompaktes Abenteuer in fünf Szenen, nicht nur für Dungeons."
 
-#: apps/plots/kickoff.py:76
+#: apps/plots/kickoff.py:77
 msgid "Entrance"
 msgstr "Eingang"
 
-#: apps/plots/kickoff.py:77
+#: apps/plots/kickoff.py:78
 msgid "A guardian or obstacle that explains why nobody got here before."
 msgstr ""
 "Ein Wächter oder Hindernis, das erklärt, warum noch niemand hierhergekommen "
 "ist."
 
-#: apps/plots/kickoff.py:80
+#: apps/plots/kickoff.py:81
 msgid "Puzzle"
 msgstr "Rätsel"
 
-#: apps/plots/kickoff.py:82
+#: apps/plots/kickoff.py:83
 msgid ""
 "A riddle, a social challenge or a trap that needs wits rather than weapons."
 msgstr ""
 "Ein Rätsel, eine soziale Herausforderung oder eine Falle, die eher Köpfchen "
 "als Waffen verlangt."
 
-#: apps/plots/kickoff.py:87
+#: apps/plots/kickoff.py:88
 msgid "Setback"
 msgstr "Rückschlag"
 
-#: apps/plots/kickoff.py:88
+#: apps/plots/kickoff.py:89
 msgid "A twist, a betrayal or a trick that raises the tension."
 msgstr "Eine Wendung, ein Verrat oder ein Trick, der die Spannung steigert."
 
-#: apps/plots/kickoff.py:91
+#: apps/plots/kickoff.py:92
 msgid "Climax"
 msgstr "Höhepunkt"
 
-#: apps/plots/kickoff.py:92
+#: apps/plots/kickoff.py:93
 msgid "The big fight or the decisive confrontation."
 msgstr "Der große Kampf oder die entscheidende Auseinandersetzung."
 
-#: apps/plots/kickoff.py:95
+#: apps/plots/kickoff.py:96
 msgid "Reward"
 msgstr "Belohnung"
 
-#: apps/plots/kickoff.py:96
+#: apps/plots/kickoff.py:97
 msgid "Treasure, revelation or a hook that leads to the next adventure."
 msgstr ""
 "Ein Schatz, eine Enthüllung oder ein Aufhänger für das nächste Abenteuer."
 
-#: apps/plots/kickoff.py:101
+#: apps/plots/kickoff.py:102
 msgid "Open sandbox"
 msgstr "Offene Sandbox"
 
-#: apps/plots/kickoff.py:102
+#: apps/plots/kickoff.py:103
 msgid "A starting situation; the players decide where to go."
 msgstr "Eine Ausgangslage; die Spieler entscheiden, wohin es geht."
 
-#: apps/plots/kickoff.py:106
+#: apps/plots/kickoff.py:107
 msgid "Starting situation"
 msgstr "Ausgangslage"
 
-#: apps/plots/kickoff.py:108
+#: apps/plots/kickoff.py:109
 msgid ""
 "Describe the situation, the factions and what happens if the characters do "
 "nothing. Add places as parts below as they come up."
@@ -11570,79 +11581,79 @@ msgstr ""
 "Beschreibe die Lage, die Fraktionen und was passiert, wenn die Charaktere "
 "nichts tun. Lege Schauplätze als Teile darunter an, sobald sie auftauchen."
 
-#: apps/plots/kickoff.py:116
+#: apps/plots/kickoff.py:117
 msgid "Single chapter"
 msgstr "Ein einzelnes Kapitel"
 
-#: apps/plots/kickoff.py:117
+#: apps/plots/kickoff.py:118
 msgid "One chapter to start with; add more whenever you need them."
 msgstr ""
 "Ein Kapitel für den Anfang; weitere fügst du hinzu, wann immer du sie "
 "brauchst."
 
-#: apps/plots/kickoff.py:121
+#: apps/plots/kickoff.py:122
 msgid "Chapter one"
 msgstr "Erstes Kapitel"
 
-#: apps/plots/kickoff.py:122
+#: apps/plots/kickoff.py:123
 msgid "Write down what happens first. Add chapters and parts as you go."
 msgstr ""
 "Schreib auf, was zuerst passiert. Kapitel und Teile fügst du nach und nach "
 "hinzu."
 
-#: apps/plots/kickoff.py:131
+#: apps/plots/kickoff.py:132
 msgid "Hook"
 msgstr "Aufhänger"
 
-#: apps/plots/kickoff.py:132 apps/plots/kickoff.py:179
+#: apps/plots/kickoff.py:133 apps/plots/kickoff.py:180
 #: apps/plots/templates/plots/kickoff/_form.html:39
 msgid "Starting location"
 msgstr "Startort"
 
-#: apps/plots/kickoff.py:133 apps/plots/templates/plots/kickoff/_form.html:46
+#: apps/plots/kickoff.py:134 apps/plots/templates/plots/kickoff/_form.html:46
 msgid "Key NPCs"
 msgstr "Wichtige NSCs"
 
-#: apps/plots/kickoff.py:134 apps/plots/kickoff.py:187
+#: apps/plots/kickoff.py:135 apps/plots/kickoff.py:188
 #: apps/plots/templates/plots/kickoff/_form.html:62
 msgid "Structure"
 msgstr "Aufbau"
 
-#: apps/plots/kickoff.py:165
+#: apps/plots/kickoff.py:166
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:24
 msgid "Plot name"
 msgstr "Name des Abenteuers"
 
-#: apps/plots/kickoff.py:167
+#: apps/plots/kickoff.py:168
 msgid "Premise for everyone"
 msgstr "Ausgangslage für alle"
 
-#: apps/plots/kickoff.py:168
+#: apps/plots/kickoff.py:169
 msgid "What the players know when the campaign starts."
 msgstr "Was die Spieler zu Beginn der Kampagne wissen."
 
-#: apps/plots/kickoff.py:173
+#: apps/plots/kickoff.py:174
 msgid "The secret truth"
 msgstr "Die geheime Wahrheit"
 
-#: apps/plots/kickoff.py:174
+#: apps/plots/kickoff.py:175
 msgid "What is really going on. Only you see this."
 msgstr "Was wirklich vor sich geht. Nur du siehst das."
 
-#: apps/plots/kickoff.py:182
+#: apps/plots/kickoff.py:183
 msgid "What the characters find there"
 msgstr "Was die Charaktere dort vorfinden"
 
-#: apps/plots/kickoff.py:213 apps/rules/templates/rules/_foe_badges.html:16
+#: apps/plots/kickoff.py:214 apps/rules/templates/rules/_foe_badges.html:16
 #: apps/table_phasesix/providers/tokens.py:541
 msgid "Role"
 msgstr "Rolle"
 
-#: apps/plots/kickoff.py:239
+#: apps/plots/kickoff.py:240
 msgid "Give the location a name, or clear its text."
 msgstr "Gib dem Ort einen Namen oder lösche seinen Text."
 
-#: apps/plots/kickoff.py:246
+#: apps/plots/kickoff.py:247
 msgid "Give the NPC a name, or clear its row."
 msgstr "Gib dem NSC einen Namen oder leere seine Zeile."
 
@@ -12819,11 +12830,13 @@ msgstr ""
 "bleiben gleich."
 
 #: apps/portal/models.py:122 apps/search/providers/people.py:189
-#: phasesix/settings.py:550
+#: phasesix/settings.py:573
 msgid "Profiles"
 msgstr "Profile"
 
 #: apps/portal/templates/portal/_archived_section.html:15
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:7
+#: apps/table_phasesix/templates/table_phasesix/_table_card.html:40
 msgid "Archived"
 msgstr "Archiviert"
 
@@ -13037,13 +13050,13 @@ msgstr "Spielleitung"
 
 #: apps/portal/templates/portal/index/_own_campaigns.html:36
 #: apps/portal/templates/portal/index/_own_campaigns.html:42
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:20
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:28
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:50
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:58
 msgid "Open campaign table"
 msgstr "Spieltisch öffnen"
 
 #: apps/portal/templates/portal/index/_own_campaigns.html:41
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:26
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:56
 msgid "No table yet – create one"
 msgstr "Noch kein Spieltisch – jetzt anlegen"
 
@@ -13128,7 +13141,7 @@ msgid "Watch its table"
 msgstr "Spieltisch der Kampagne ansehen"
 
 #: apps/portal/templates/portal/index/_tour.html:79
-#: apps/table_phasesix/apps.py:10 phasesix/settings.py:629
+#: apps/table_phasesix/apps.py:10 phasesix/settings.py:652
 msgid "Virtual table"
 msgstr "Virtueller Spieltisch"
 
@@ -14262,13 +14275,13 @@ msgstr ""
 
 #: apps/rulebook/templates/rulebook/chapter_detail.html:5
 #: apps/search/providers/rulebook.py:15 apps/search/providers/rulebook.py:16
-#: phasesix/settings.py:619
+#: phasesix/settings.py:642
 msgid "Rulebook"
 msgstr "Regelbuch"
 
 #: apps/rulebook/templates/rulebook/chapter_detail.html:15
 #: apps/rulebook/templates/rulebook/chapter_detail.html:22
-#: phasesix/admin_dashboard.py:28 phasesix/settings.py:624
+#: phasesix/admin_dashboard.py:28 phasesix/settings.py:647
 msgid "Chapters"
 msgstr "Kapitel"
 
@@ -15335,14 +15348,14 @@ msgstr "Zur Welt und Epoche dieses Spieltisches passen noch keine 3D-Objekte."
 msgid "3D objects"
 msgstr "3D-Objekte"
 
-#: apps/table_phasesix/host.py:328
+#: apps/table_phasesix/host.py:367
 #: apps/table_phasesix/templates/table_phasesix/preview.html:9
-#: apps/table_phasesix/views/pages.py:255
+#: apps/table_phasesix/views/pages.py:270
 msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: apps/table_phasesix/host.py:366 templates/errors/500.html:114
+#: apps/table_phasesix/host.py:405 templates/errors/500.html:114
 #: templates/errors/_error_body.html:34
 msgid "To the start page"
 msgstr "Zur Startseite"
@@ -15407,23 +15420,30 @@ msgstr "Wiki-Bild"
 msgid "Wiki text"
 msgstr "Wiki-Text"
 
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:6
-msgid "Watch table"
-msgstr "Spieltisch ansehen"
-
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:35
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:13
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:65
 msgid "More tables"
 msgstr "Weitere Spieltische"
 
-#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:41
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:20
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:21
+msgid "Restore in the game settings"
+msgstr "In den Spieleinstellungen wiederherstellen"
+
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:27
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:71
 msgid "All tables"
 msgstr "Alle Spieltische"
 
-#: apps/table_phasesix/templates/table_phasesix/_table_card.html:22
+#: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:36
+msgid "Watch table"
+msgstr "Spieltisch ansehen"
+
+#: apps/table_phasesix/templates/table_phasesix/_table_card.html:26
 msgid "Last change"
 msgstr "Letzte Änderung"
 
-#: apps/table_phasesix/templates/table_phasesix/_table_card.html:29
+#: apps/table_phasesix/templates/table_phasesix/_table_card.html:34
 msgid "Take a seat"
 msgstr "Platz nehmen"
 
@@ -15493,22 +15513,30 @@ msgstr "Spoiler verbergen"
 
 #: apps/table_phasesix/templates/table_phasesix/table_list.html:4
 #: apps/table_phasesix/templates/table_phasesix/table_list.html:5
-#: phasesix/settings.py:633
+#: phasesix/settings.py:656
 msgid "Tables"
 msgstr "Spieltische"
 
-#: apps/table_phasesix/templates/table_phasesix/table_list.html:23
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:19
+msgid "This game is archived, so its tables do not open."
+msgstr "Dieses Spiel ist archiviert, deshalb lassen sich seine Spieltische nicht öffnen."
+
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:24
+msgid "The game master has archived this game, so its tables do not open."
+msgstr "Die Spielleitung hat dieses Spiel archiviert, deshalb lassen sich seine Spieltische nicht öffnen."
+
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:39
 msgid "This campaign has no tables yet."
 msgstr "Für diese Kampagne gibt es noch keinen Spieltisch."
 
-#: apps/table_phasesix/templates/table_phasesix/table_list.html:26
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:42
 msgid ""
 "Create a table to lay out maps, tokens, notes and music for your players."
 msgstr ""
 "Leg einen Spieltisch an, um Karten, Tokens, Notizen und Musik für deine "
 "Spieler bereitzulegen."
 
-#: apps/table_phasesix/templates/table_phasesix/table_list.html:28
+#: apps/table_phasesix/templates/table_phasesix/table_list.html:44
 msgid "Once your game master sets one up, you will find it here."
 msgstr "Sobald deine Spielleitung einen anlegt, findest du ihn hier."
 
@@ -15517,7 +15545,7 @@ msgctxt "table"
 msgid "Name"
 msgstr "Name"
 
-#: apps/table_phasesix/views/pages.py:297
+#: apps/table_phasesix/views/pages.py:312
 msgid "Token not found."
 msgstr "Token nicht gefunden."
 
@@ -17027,15 +17055,15 @@ msgstr "%(world)s ist keine Vorzeigewelt mehr."
 msgid "Choose an image file to upload."
 msgstr "Wähle eine Bilddatei zum Hochladen aus."
 
-#: phasesix/admin_dashboard.py:23 phasesix/settings.py:607
+#: phasesix/admin_dashboard.py:23 phasesix/settings.py:630
 msgid "Base spells"
 msgstr "Basiszauber"
 
-#: phasesix/admin_dashboard.py:29 phasesix/settings.py:562
+#: phasesix/admin_dashboard.py:29 phasesix/settings.py:585
 msgid "Wiki pages"
 msgstr "Wikiseiten"
 
-#: phasesix/admin_dashboard.py:70 phasesix/settings.py:549
+#: phasesix/admin_dashboard.py:70 phasesix/settings.py:572
 msgid "Users"
 msgstr "Benutzer"
 
@@ -17076,55 +17104,55 @@ msgstr "Bildfokus Punkt y"
 msgid "modified at"
 msgstr "Modifiziert am"
 
-#: phasesix/settings.py:545
+#: phasesix/settings.py:568
 msgid "Players and campaigns"
 msgstr "Spieler und Kampagnen"
 
-#: phasesix/settings.py:557
+#: phasesix/settings.py:580
 msgid "Worlds and wiki"
 msgstr "Welten und Wiki"
 
-#: phasesix/settings.py:583
+#: phasesix/settings.py:606
 msgid "Armory and gear"
 msgstr "Arsenal und Ausrüstung"
 
-#: phasesix/settings.py:603
+#: phasesix/settings.py:626
 msgid "Magic and powers"
 msgstr "Magie und Kräfte"
 
-#: phasesix/settings.py:611
+#: phasesix/settings.py:634
 msgid "Entities"
 msgstr "Gottheiten"
 
-#: phasesix/settings.py:613
+#: phasesix/settings.py:636
 msgid "Priest actions"
 msgstr "Priesteraktionen"
 
-#: phasesix/settings.py:623
+#: phasesix/settings.py:646
 msgid "Books"
 msgstr "Bücher"
 
-#: phasesix/settings.py:625
+#: phasesix/settings.py:648
 msgid "World books"
 msgstr "Weltbücher"
 
-#: phasesix/settings.py:634
+#: phasesix/settings.py:657
 msgid "Table props"
 msgstr "3D-Objekte"
 
-#: phasesix/settings.py:638
+#: phasesix/settings.py:661
 msgid "Community and access"
 msgstr "Community und Zugang"
 
-#: phasesix/settings.py:642
+#: phasesix/settings.py:665
 msgid "Boards"
 msgstr "Foren"
 
-#: phasesix/settings.py:643
+#: phasesix/settings.py:666
 msgid "Threads"
 msgstr "Themen"
 
-#: phasesix/settings.py:644
+#: phasesix/settings.py:667
 msgid "Groups"
 msgstr "Gruppen"
 
