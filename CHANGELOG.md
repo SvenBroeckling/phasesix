@@ -6,6 +6,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
+### Table
+- PhaseSix runs on Taflor 1.4.0.
+- When a character, a pet, a vehicle or a foe is renamed, its tokens on the tables take the new
+  name, live for everyone at the table. A numbered token keeps its number, so "Ghoul 3" becomes
+  "Ghast 3". If a foe's tokens show its name in different languages (on German and English
+  tables), they keep their names.
+
 ## [0.14.1] - 2026-12-12
 
 ### Table
@@ -316,7 +325,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.14.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.15.0...main
+[0.15.0]: https://lorebase.eu/sven/phasesix/compare/0.14.1...0.15.0
 [0.14.1]: https://lorebase.eu/sven/phasesix/compare/0.14.0...0.14.1
 [0.14.0]: https://lorebase.eu/sven/phasesix/compare/0.13.0...0.14.0
 [0.13.0]: https://lorebase.eu/sven/phasesix/compare/0.12.2...0.13.0
