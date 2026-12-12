@@ -6,6 +6,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-12
+
+### Table
+- Taflor's audit log is cleaned up every night at 4:45.
+- A master plot whose game is archived shows its table as archived in the curators' desk and in
+  the chronicle, with a link to restore the game for whoever may edit the plot. Until then no
+  new master table is created and the table preview is not offered. A campaign that takes over
+  the master plot still gets a copy of its table.
+
 ## [0.14.0] - 2026-12-12
 
 ### Table
@@ -307,7 +316,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.14.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.14.1...main
+[0.14.1]: https://lorebase.eu/sven/phasesix/compare/0.14.0...0.14.1
 [0.14.0]: https://lorebase.eu/sven/phasesix/compare/0.13.0...0.14.0
 [0.13.0]: https://lorebase.eu/sven/phasesix/compare/0.12.2...0.13.0
 [0.12.2]: https://lorebase.eu/sven/phasesix/compare/0.12.1...0.12.2
