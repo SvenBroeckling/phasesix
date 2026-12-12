@@ -576,15 +576,22 @@ class Campaign(ModelWithImage):
 
     def get_backdrop_image_source(self):
         """The (object, image field) the backdrop shows: the campaign's own
-        backdrop, else its world's image, else its epoch's."""
+        backdrop, else its world's image, else its epoch's. None when none of
+        them has a picture."""
         if self.backdrop_image:
             return self, "backdrop_image"
         if self.world_extension.image:
             return self.world_extension, "image"
-        return self.epoch_extension, "image"
+        if self.epoch_extension.image:
+            return self.epoch_extension, "image"
+        return None
 
     def get_backdrop_image_url(self, geometry="600x160", crop="center"):
-        source, field_name = self.get_backdrop_image_source()
+        """The backdrop's thumbnail URL, None without any picture."""
+        source = self.get_backdrop_image_source()
+        if source is None:
+            return None
+        source, field_name = source
         if crop == "center" and hasattr(source, "get_image_crop"):
             crop = source.get_image_crop(crop, field_name)
         return get_thumbnail(

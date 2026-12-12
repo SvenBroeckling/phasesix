@@ -48,7 +48,7 @@
         {% if character.archived_at %}
           {% trans "Unarchive" as archive_label %}
         {% else %}
-          {% trans "Archive" as archive_label %}
+          {% trans "Archive" context "verb" as archive_label %}
         {% endif %}
         <button type="button" class="btn list-widget-archive"
                 hx-post="{% url "characters:xhr_archive" pk=character.id %}"

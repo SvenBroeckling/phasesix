@@ -16,7 +16,7 @@
       {% character_notes character user as notes %}
       {% character_wiki_links character as wiki_links %}
       {% for note in notes %}
-        <div data-sidebar-right-title="{% trans 'Note' %}"
+        <div data-sidebar-right-title="{% trans 'Note' context 'note text' %}"
              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=note.id sidebar_template="note" %}"
              class="card mb-3">
           <div class="card-header">

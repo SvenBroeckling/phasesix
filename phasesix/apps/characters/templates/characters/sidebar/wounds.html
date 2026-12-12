@@ -4,7 +4,7 @@
   <div class="sidebar-hero">
     <div class="sidebar-tokens">
       {% for i in object.health|to_range %}
-        <i class="fas fa-heart text-danger" title="{% trans 'Health' %}" role="img" aria-label="{% trans 'Health' %}"></i>
+        <i class="fas fa-heart text-danger" title="{% trans 'Health' context 'life points' %}" role="img" aria-label="{% trans 'Health' context 'life points' %}"></i>
       {% endfor %}
       {% for i in object.wounds_taken|to_range %}
         <i class="far fa-heart text-danger" title="{% trans 'Wound' %}" role="img" aria-label="{% trans 'Wound' %}"></i>
@@ -15,7 +15,7 @@
     </div>
     <div class="sidebar-figure">
       <span class="sidebar-figure-value">{{ object.health }}<span class="sidebar-figure-of">/ {{ object.max_health }}</span></span>
-      <span class="sidebar-figure-label">{% trans "Health" %}</span>
+      <span class="sidebar-figure-label">{% trans "Health" context "life points" %}</span>
     </div>
     <div class="sidebar-figure">
       <span class="sidebar-figure-value">{{ object.boost }}</span>
@@ -96,7 +96,7 @@
     <h3 class="sidebar-section-title">{% trans 'Wound Types' %}</h3>
     <dl class="sidebar-legend">
       <div class="sidebar-legend-item">
-        <dt><i class="fas fa-heart text-danger" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Health' %}</span></dt>
+        <dt><i class="fas fa-heart text-danger" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Health' context 'life points' %}</span></dt>
         <dd>{% trans 'A full heart. This can compensate a wound.' %}</dd>
       </div>
       <div class="sidebar-legend-item">

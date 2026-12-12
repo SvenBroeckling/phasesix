@@ -7,7 +7,7 @@
   {% csrf_token %}
   <table class="table">
     <tr>
-      <th><i class="fas fa-heart text-danger" title="{% trans 'Health' %}" aria-hidden="true"> </i> {% trans 'Wounds' %}</th>
+      <th><i class="fas fa-heart text-danger" title="{% trans 'Health' context 'life points' %}" aria-hidden="true"> </i> {% trans 'Wounds' %}</th>
       <td>
         {% color_value_span object.rest_wound_dice 6 %} {% trans 'Dice' %}
       </td>

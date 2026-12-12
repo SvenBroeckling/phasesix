@@ -41,7 +41,7 @@
     <h3 class="sidebar-section-title">{% trans "At a glance" %}</h3>
     <div class="sidebar-breakdown">
       <ul class="sidebar-breakdown-list is-compact">
-        {% trans "Wounds" as row_label %}{% trans "Health" as row_caption %}
+        {% trans "Wounds" as row_label %}{% trans "Health" context "life points" as row_caption %}
         {% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" as row_url %}
         <li class="sidebar-breakdown-entry">
           {% with max_health=object.max_health|stringformat:"d" %}
