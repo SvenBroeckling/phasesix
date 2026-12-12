@@ -484,6 +484,29 @@ TABLE_ADOPTED_MIGRATIONS = [
 # The table page's Content Security Policy stays report-only until the reports
 # (logger taflor_server.csp) are quiet for a while; then "enforce".
 TABLE_CSP = "report-only"
+# What the table may install (Taflor's install policy, SPEC §10.10). Bundled plugins only,
+# Taflor's and PhaseSix's own (TABLE_HOST_PLUGIN_DIRS): nobody installs anything, GMs
+# included, and the plugin registry is never read. GMs still switch the bundled plugins on
+# and off per game on the management pages (/table/manage/), except PhaseSix's own system
+# plugin and skins: "required" keeps them on in every game (also where a game had switched
+# them off), "locked" lets nobody but this setting change them. Written out, although the
+# rest is Taflor's default for a host, so a change of that default doesn't change PhaseSix.
+TABLE_PLUGINS = {
+    "plugins": {
+        "sources": ["bundled"],
+        "gm_may_install": [],
+        "preinstalled": [],
+        "required": ["phasesix", "skin-phasesix"],
+        "locked": ["phasesix", "skin-phasesix"],
+    },
+}
+# Taflor's data folder: installed plugins (plugins/, which the management pages read even
+# while TABLE_PLUGINS allows no installs) and game exports (transfer/, off in PhaseSix).
+# Taflor serves installed plugins itself, so this is no folder under MEDIA_ROOT. Give it a
+# volume of its own before allowing installs.
+TABLE_DATA_DIR = os.path.join(
+    BASE_DIR, os.environ.get("TABLE_DATA_DIR_RELATIVE", "taflor_data")
+)
 # The reverse proxy in front of the app, whose X-Forwarded-For the table trusts
 # for client addresses (comma-separated addresses or networks).
 TABLE_TRUSTED_PROXIES = [

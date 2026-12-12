@@ -1,5 +1,35 @@
 {% load i18n %}
-{% if link.viewer %}
+{% if link.archived %}
+  {# The game is archived: its tables don't open, so nothing links them. #}
+  <div class="btn-group page-action-primary" role="group">
+    <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">
+      <i class="fas fa-archive" aria-hidden="true"></i>
+      <span class="page-action-primary-label">{% trans 'Archived' %}</span>
+    </span>
+    <button type="button"
+            class="btn btn-secondary btn-sm dropdown-toggle dropdown-toggle-split"
+            data-bs-toggle="dropdown"
+            aria-expanded="false">
+      <span class="visually-hidden">{% trans 'More tables' %}</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% if link.manage_url %}
+        <li>
+          <a class="dropdown-item" href="{{ link.manage_url }}">
+            <i class="fas fa-box-open" aria-hidden="true"></i>
+            {% trans 'Restore in the game settings' %}
+          </a>
+        </li>
+      {% endif %}
+      <li>
+        <a class="dropdown-item" href="{{ link.list_url }}">
+          <i class="fas fa-th-large" aria-hidden="true"></i>
+          {% trans 'All tables' %}
+        </a>
+      </li>
+    </ul>
+  </div>
+{% elif link.viewer %}
   <div class="btn-group page-action-primary" role="group">
     <a href="{{ link.url }}" class="btn btn-primary btn-sm">
       <i class="fas fa-eye" aria-hidden="true"></i>

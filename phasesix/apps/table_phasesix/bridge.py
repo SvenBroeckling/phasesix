@@ -157,15 +157,20 @@ def scope_of(table, fresh=False):
     effect at the next check as before."""
     memo = table_memo(table, "scope")
     if fresh or "scope" not in memo:
-        link = (
-            GameLink.objects.select_related("campaign", "plot")
-            .filter(game_id=table.game_id)
-            .first()
-        )
-        memo["scope"] = (
-            Scope() if link is None else Scope(campaign=link.campaign, plot=link.plot)
-        )
+        memo["scope"] = scope_of_game(table.game_id)
     return memo["scope"]
+
+
+def scope_of_game(game_id):
+    """The ``Scope`` of the game ``game_id`` (an empty one without a link), read fresh."""
+    link = (
+        GameLink.objects.select_related("campaign", "plot")
+        .filter(game_id=game_id)
+        .first()
+    )
+    if link is None:
+        return Scope()
+    return Scope(campaign=link.campaign, plot=link.plot)
 
 
 def _scope_field(record):
@@ -182,6 +187,28 @@ def game_of(record):
         .first()
     )
     return None if link is None else link.game
+
+
+def archived_game(record):
+    """The ``Game`` of a campaign or plot while its GM has archived it on the management
+    screen (``Game.archived_at``, a stable field to read since Taflor 0.9), else None. Its
+    tables don't open until the game is restored."""
+    game = game_of(record)
+    if game is None or game.archived_at is None:
+        return None
+    return game
+
+
+def game_screen_url(game):
+    """The game's management screen (``/table/manage/games/g/<key>/``), where its GM
+    restores an archived game, or None where the screens aren't mounted."""
+    from django.urls import NoReverseMatch
+    from taflor_server.manage.games.links import screen_url
+
+    try:
+        return screen_url(game)
+    except NoReverseMatch:
+        return None
 
 
 def game_values(record):

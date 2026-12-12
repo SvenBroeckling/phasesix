@@ -5,9 +5,14 @@
 <div class="campaign-list-widget-container h-100 position-relative">
   <a href="{{ campaign.get_absolute_url }}">
     <div class="card campaign-list-item h-100 position-relative">
-      <img src="{% backdrop_image_url campaign "800x800" %}" alt="{{ campaign }}" class="card-img-top object-fit-cover"
-           {% if campaign.backdrop_image %}{% focal_image_attrs campaign "backdrop_image" backdrop_image_url="800x800" %}{% endif %}
-           style="height:120px;">
+      {% backdrop_image_url campaign "800x800" as backdrop_url %}
+      {% if backdrop_url %}
+        <img src="{{ backdrop_url }}" alt="{{ campaign }}" class="card-img-top object-fit-cover"
+             {% if campaign.backdrop_image %}{% focal_image_attrs campaign "backdrop_image" backdrop_image_url="800x800" %}{% endif %}
+             style="height:120px;">
+      {% else %}
+        <div class="card-img-top bg-body-tertiary" style="height:120px;" aria-hidden="true"></div>
+      {% endif %}
       <div class="d-flex align-items-center hover-pointer"
            style="position:absolute; left:32px; top:32px">
         <img class="img-fluid rounded float-start me-3 border-3 border-black"
@@ -37,7 +42,7 @@
         {% if archived %}
           {% trans "Unarchive" as archive_label %}
         {% else %}
-          {% trans "Archive" as archive_label %}
+          {% trans "Archive" context "verb" as archive_label %}
         {% endif %}
         <button type="button" class="btn list-widget-archive"
                 hx-post="{% url "campaigns:xhr_archive" pk=campaign.id %}"

@@ -91,6 +91,100 @@ class TableListTests(TestCase):
         self.assertEqual(self.client.get(create_url).status_code, 405)
 
 
+class ArchivedGameTests(TestCase):
+    """A game its GM archived on the management screen: PhaseSix's pages list its tables as
+    archived without a way in, the GM gets the way to the screen that restores it, and
+    nothing creates a table in it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.list_url = reverse(
+            "table:list", kwargs={"campaign_slug": cls.campaign.slug}
+        )
+        cls.open_url = reverse(
+            "table:open", kwargs={"campaign_slug": cls.campaign.slug}
+        )
+        cls.create_url = reverse(
+            "table:create", kwargs={"campaign_slug": cls.campaign.slug}
+        )
+        cls.screen_url = f"/table/manage/games/g/{cls.table.game.key}/"
+        api.archive_game(cls.table.game)
+
+    def test_the_campaign_link_says_archived_and_leads_the_gm_to_the_restore(self):
+        from apps.table_phasesix.templatetags.table_tags import campaign_table_link
+
+        self.assertEqual(
+            campaign_table_link(self.campaign, self.gm),
+            {
+                "archived": True,
+                "list_url": self.list_url,
+                "manage_url": self.screen_url,
+                "campaign_id": self.campaign.pk,
+            },
+        )
+        self.assertIsNone(campaign_table_link(self.campaign, self.player)["manage_url"])
+        self.campaign.visibility = self.campaign.Visibility.PUBLIC
+        self.campaign.save()
+        self.assertIsNone(
+            campaign_table_link(self.campaign, self.stranger, viewers=True)
+        )
+
+        api.restore_game(self.table.game)
+        self.assertEqual(
+            campaign_table_link(self.campaign, self.gm)["url"], table_url(self.table)
+        )
+
+    def test_the_campaign_page_offers_no_way_into_the_table(self):
+        # The page header needs a backdrop, and the test extensions have no image.
+        self.campaign.backdrop_image.save("backdrop.png", ContentFile(image_bytes()))
+        self.client.force_login(self.gm)
+        response = self.client.get(self.campaign.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.screen_url)
+        self.assertNotContains(response, table_url(self.table))
+        self.assertNotContains(response, self.open_url)
+
+        self.client.force_login(self.player)
+        response = self.client.get(self.campaign.get_absolute_url())
+        self.assertNotContains(response, self.screen_url)
+        self.assertNotContains(response, table_url(self.table))
+        self.assertNotContains(response, self.open_url)
+
+    def test_the_table_list_shows_the_tables_as_archived(self):
+        self.client.force_login(self.gm)
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["tables"], [(self.table, None)])
+        self.assertTrue(response.context["archived"])
+        self.assertContains(response, self.screen_url)
+        self.assertNotContains(response, table_url(self.table))
+        self.assertNotContains(response, self.create_url)
+        self.assertNotIn("form", response.context)
+
+        self.client.force_login(self.player)
+        response = self.client.get(self.list_url)
+        self.assertNotContains(response, self.screen_url)
+        self.assertNotContains(response, table_url(self.table))
+
+    def test_nothing_creates_or_opens_a_table_of_an_archived_game(self):
+        self.client.force_login(self.gm)
+        response = self.client.post(self.create_url, {"name": "Cave"})
+        self.assertRedirects(response, self.list_url, fetch_redirect_response=False)
+        Table.objects.filter(pk=self.table.pk).delete()
+        for user in (self.gm, self.player):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.post(self.open_url)
+                self.assertRedirects(
+                    response, self.list_url, fetch_redirect_response=False
+                )
+        self.assertFalse(bridge.tables_of(self.campaign).exists())
+
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.post(self.open_url).status_code, 403)
+
+
 class TableOpenViewTests(TestCase):
     """POST /table/campaign/<slug>/open/ opens the newest table or creates one."""
 

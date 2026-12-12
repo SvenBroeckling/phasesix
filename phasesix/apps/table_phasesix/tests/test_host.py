@@ -201,6 +201,18 @@ class HostTests(TestCase):
         config = page_config(self.client.get(url))
         self.assertEqual(config["host"]["theme"], {"skin": SKIN})
 
+    def test_the_skin_the_gm_chose_for_the_game_beats_the_brand(self):
+        from taflor_server.models import Game
+
+        game = self.table.game
+        game.settings = {**(game.settings or {}), Game.SKIN_KEY: "skin-phasesix:nexus"}
+        game.save()
+        self.client.force_login(self.player)
+        config = page_config(
+            self.client.get(reverse("table:detail", kwargs={"pk": self.table.pk}))
+        )
+        self.assertEqual(config["host"]["theme"], {"skin": "skin-phasesix:nexus"})
+
     def test_a_deleted_campaign_or_plot_takes_its_game_tables_and_objects(self):
         from apps.campaigns.deletion import delete_campaign
         from apps.campaigns.models import Campaign
@@ -278,6 +290,140 @@ def foe_part(obj, for_gm):
 
 def item_part(obj, for_gm):
     return {"plot_item": {"name": "Letter"}} if for_gm else {}
+
+
+class ManagePagesTests(TestCase):
+    """Taflor's management pages under ``/table/manage/``: superusers see every screen, a
+    GM the screens of the games they lead (``led_game_ids``), with the way back to the
+    campaign or master plot (``game_url``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.plots.models import Plot
+        from apps.table_phasesix.tests.utils import make_table
+
+        create_table_world(cls)
+        cls.admin = User.objects.create_superuser("table-admin")
+        cls.copy = Plot.objects.create(
+            name="Plot copy",
+            created_by=cls.gm,
+            campaign=cls.campaign,
+            cloned_from=cls.master,
+            world_extension_id=cls.master.world_extension_id,
+            epoch_extension_id=cls.master.epoch_extension_id,
+        )
+        cls.copy_table = make_table(cls.copy, "Copy")
+
+    def setUp(self):
+        self.host = PhaseSixHost()
+
+    def screen(self, table):
+        return reverse("manage:game", args=[table.game.key])
+
+    def test_a_gm_leads_the_games_whose_tables_make_them_gm(self):
+        for user, games in (
+            (self.gm, [self.table.game_id]),
+            (self.staff, [self.master_table.game_id]),
+            (self.player, []),
+            (self.stranger, []),
+            (AnonymousUser(), []),
+        ):
+            with self.subTest(user=str(user)):
+                self.assertEqual(self.host.led_game_ids(user), games)
+
+    def test_the_way_back_is_the_campaign_or_the_master_plot(self):
+        self.assertEqual(
+            self.host.game_url(None, self.table.game),
+            self.campaign.get_absolute_url(),
+        )
+        self.assertEqual(
+            self.host.game_url(None, self.master_table.game),
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+        )
+        self.assertIsNone(self.host.game_url(None, self.copy_table.game))
+
+    def test_superusers_and_the_games_gm_open_its_screens(self):
+        self.assertEqual(
+            self.screen(self.table), f"/table/manage/games/g/{self.table.game.key}/"
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("manage:index")).status_code, 302)
+        for name in ("dashboard", "games", "audit"):
+            with self.subTest(admin=name):
+                response = self.client.get(reverse(f"manage:{name}"))
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(self.screen(self.copy_table)).status_code, 200)
+
+        self.client.force_login(self.gm)
+        response = self.client.get(self.screen(self.table))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{self.campaign.get_absolute_url()}"')
+        self.assertEqual(self.client.get(reverse("manage:games")).status_code, 200)
+        for table in (self.master_table, self.copy_table):
+            with self.subTest(gm_of_another=table.name):
+                self.assertEqual(self.client.get(self.screen(table)).status_code, 404)
+        self.assertEqual(self.client.get(reverse("manage:dashboard")).status_code, 403)
+
+        self.client.force_login(self.staff)
+        self.assertEqual(
+            self.client.get(self.screen(self.master_table)).status_code, 200
+        )
+
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(
+                    self.client.get(self.screen(self.table)).status_code, 403
+                )
+        self.client.logout()
+        self.assertEqual(self.client.get(self.screen(self.table)).status_code, 302)
+
+    def test_phasesix_and_its_skins_stay_on_in_every_game(self):
+        from taflor_server.models import Game
+
+        def switch(action, plugin):
+            return (
+                f'<input type="hidden" name="action" value="{action}"><input '
+                f'type="hidden" name="plugin" value="{plugin}">'
+            )
+
+        self.client.force_login(self.gm)
+        response = self.client.get(self.screen(self.table))
+        for plugin in ("phasesix", "skin-phasesix"):
+            with self.subTest(plugin=plugin):
+                self.assertNotContains(response, switch("disable", plugin))
+                self.assertNotContains(response, switch("enable", plugin))
+        self.assertContains(response, switch("disable", "standard"))
+
+        # A screen that doesn't offer it refuses it as well.
+        plugin_url = reverse("manage:game_plugin", args=[self.table.game.key])
+        response = self.client.post(
+            plugin_url, {"action": "disable", "plugin": "phasesix"}
+        )
+        self.assertEqual(response.status_code, 409)
+
+        # A game that switched them off before keeps them on.
+        game = Game.objects.get(pk=self.table.game_id)
+        game.settings = {
+            **(game.settings or {}),
+            "plugins": {"off": ["phasesix", "skin-phasesix"], "pins": {}},
+        }
+        game.save()
+        config = page_config(
+            self.client.get(reverse("table:detail", kwargs={"pk": self.table.pk}))
+        )
+        ids = {entry["id"] for entry in config["plugins"]}
+        self.assertLessEqual({"phasesix", "skin-phasesix"}, ids)
+
+    def test_the_gms_table_page_links_the_games_screen(self):
+        url = reverse("table:detail", kwargs={"pk": self.table.pk})
+        self.client.force_login(self.gm)
+        config = page_config(self.client.get(url))
+        self.assertEqual(config["host"]["manage"], {"url": self.screen(self.table)})
+        self.client.force_login(self.player)
+        self.assertNotIn("manage", page_config(self.client.get(url))["host"])
 
 
 class DisplayNameTests(TestCase):

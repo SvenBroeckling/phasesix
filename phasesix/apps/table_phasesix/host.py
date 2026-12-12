@@ -16,8 +16,9 @@
 - ``extend_object`` merges the parts of ``EXTENDERS`` (the token and plot item parts of
   the providers) into ``meta.phasesix``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
-  and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
-  the GM and the players. The master table opens locked for its GM, with a link to its
+  and the skin (the GM's choice for the game, else the request's brand's,
+  ``brand.game_skin``) for everyone; the user's own characters and the sheet and panel URLs
+  for the GM and the players. The master table opens locked for its GM, with a link to its
   preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``,
   PhaseSix pages on the table's origin (``views.panels``; Taflor docs/reference/host.md).
 - Token sources (``providers.tokens.PhaseSixTokens``): characters, NPCs, pets, vehicles,
@@ -38,13 +39,23 @@
   start page, under a label that names neither the table nor its campaign or plot
   (``denied_links``, Taflor SPEC §5.8).
 
-The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on per table
-until Taflor M2 lets a host choose (G1).
+Taflor's management pages (``/table/manage/``, Taflor 0.9): instance admins (superusers)
+see every screen, the GM of a campaign or master plot the screens of its game
+(``led_game_ids``, the games whose tables give them the GM role), with the way back to the
+campaign or master plot (``game_url``). PhaseSix makes its games itself (``bridge.game_for``),
+so the screens offer no "New game" (no ``manage_create_game``), and export and import stay
+off (``game_transfer``, the core's ``"none"``).
+
+The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on in every
+game until its GM switches one off on the management pages, except ``phasesix`` and
+``skin-phasesix``, which ``TABLE_PLUGINS`` requires and locks. ``TABLE_PLUGINS`` allows no
+installs.
 """
 
 import functools
 from importlib import import_module
 
+from django.db.models import Q
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
@@ -58,6 +69,7 @@ from taflor_server.host import (
     Member,
 )
 
+from apps.table_links.models import GameLink
 from apps.table_phasesix import (
     brand,
     bridge,
@@ -244,6 +256,33 @@ class PhaseSixHost(DefaultHost):
             }
         return memo["names"].get(user.pk) or username
 
+    # -- the management pages (Taflor 0.9) ---------------------------------------
+
+    def led_game_ids(self, user):
+        """The games ``user`` is GM of, as ``scope_role`` has it: those of the campaigns
+        they created and, for staff, those of the master plots. A campaign's plot copy
+        and an orphan clone give nobody a role, so nobody leads their games."""
+        if not _authenticated(user):
+            return []
+        leads = Q(campaign__created_by=user)
+        if user.is_staff:
+            leads |= Q(
+                plot__isnull=False,
+                plot__campaign__isnull=True,
+                plot__cloned_from__isnull=True,
+            )
+        return list(GameLink.objects.filter(leads).values_list("game_id", flat=True))
+
+    def game_url(self, request, game):
+        """The way back from a game's management screens: its campaign, or the master
+        plot on the curators desk. None for a game without a link or a plot copy's."""
+        scope = bridge.scope_of_game(game.pk)
+        if scope.campaign is not None:
+            return scope.campaign.get_absolute_url()
+        if scope.is_master:
+            return master_plot_url(scope.plot)
+        return None
+
     # -- what a table offers ---------------------------------------------------
 
     def token_providers(self, table):
@@ -327,7 +366,7 @@ class PhaseSixHost(DefaultHost):
                 identity["links"] = [
                     {"url": preview_url(table), "label": pgettext("table", "Preview")}
                 ]
-        host = {"theme": {"skin": brand.table_skin(request)}}
+        host = {"theme": {"skin": brand.game_skin(request, table.game)}}
         if role in (ROLE_GM, ROLE_PLAYER):
             # The user's characters and the sheets go to the GM and the players only
             # (Taflor docs/reference/host.md, "Page config").

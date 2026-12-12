@@ -75,12 +75,18 @@ class TableListView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        archived = bridge.archived_game(self.campaign)
         context["campaign"] = self.campaign
+        # An archived game's tables don't open: they are listed without a link.
         context["tables"] = [
-            (table, table_url(table)) for table in bridge.tables_of(self.campaign)
+            (table, None if archived else table_url(table))
+            for table in bridge.tables_of(self.campaign)
         ]
+        context["archived"] = archived is not None
         context["is_gm"] = self.is_gm
-        if self.is_gm:
+        if self.is_gm and archived is not None:
+            context["manage_url"] = bridge.game_screen_url(archived)
+        elif self.is_gm:
             context.setdefault("form", TableForm())
         return context
 
@@ -93,6 +99,9 @@ class TableCreateView(TableListView):
     def post(self, request, *args, **kwargs):
         if not self.is_gm:
             raise PermissionDenied
+        if bridge.archived_game(self.campaign) is not None:
+            # No new table in an archived game: it wouldn't open either.
+            return redirect("table:list", campaign_slug=self.campaign.slug)
         form = TableForm(request.POST)
         if form.is_valid():
             try:
@@ -123,7 +132,8 @@ class TableOpenView(View):
 
     The "Open campaign table" button posts here, for the GM and the players.
     Viewers of a world viewable campaign open its newest table but never create
-    one; without a table they land on the (empty) table list.
+    one; without a table they land on the (empty) table list. While the game is
+    archived, everyone lands on the table list.
     """
 
     http_method_names = ["post"]
@@ -131,6 +141,11 @@ class TableOpenView(View):
     def post(self, request, campaign_slug):
         campaign = get_campaign(campaign_slug)
         user = request.user
+        if bridge.archived_game(campaign) is not None:
+            # Its tables don't open and it gets no new one: the list says it is archived.
+            if not campaign.may_view(user):
+                raise PermissionDenied
+            return redirect("table:list", campaign_slug=campaign.slug)
         if not campaign.is_participant(user):
             if not campaign.may_view(user):
                 raise PermissionDenied
@@ -251,7 +266,7 @@ class TablePreviewView(TemplateView):
             self.request,
             table,
             portrait_url=preview_portrait_template(table),
-            skin=brand.table_skin(self.request),
+            skin=brand.game_skin(self.request, table.game),
             labels={"status.offline": pgettext("table", "Preview")},
         )
         # The chronicle page the visitor came from passes its own address.
