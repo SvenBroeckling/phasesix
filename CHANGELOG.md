@@ -6,6 +6,24 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
+### Table
+- PhaseSix runs on Taflor 1.3.0.
+- Taflor's management pages are at /table/manage/. A game master manages the plugins, the look,
+  the documents and the archive of their own games there, with a way back to the campaign or the
+  master plot.
+- PhaseSix's own table plugins can't be switched off in a game any more.
+- A look the game master picks for the game is the one the table shows.
+- The tables of an archived game show as archived on the campaign page, in the table list and
+  on the start page, and no longer lead to an error page. The game master gets a link to restore
+  the game in its settings.
+- Taflor's own pages keep Taflor's German words, for example "Zustand" on the dashboard, where
+  PhaseSix's "Lebenspunkte" showed before.
+
+### Campaigns
+- A campaign page opens again when neither the campaign nor its world or epoch has a picture.
+
 ## [0.13.0] - 2026-12-11
 
 ### Table
@@ -289,7 +307,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.13.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.14.0...main
+[0.14.0]: https://lorebase.eu/sven/phasesix/compare/0.13.0...0.14.0
 [0.13.0]: https://lorebase.eu/sven/phasesix/compare/0.12.2...0.13.0
 [0.12.2]: https://lorebase.eu/sven/phasesix/compare/0.12.1...0.12.2
 [0.12.1]: https://lorebase.eu/sven/phasesix/compare/0.12.0...0.12.1
