@@ -523,6 +523,113 @@ class CreateMasterTableTests(TestCase):
         self.assertEqual(self.client.get(self.url(self.empty)).status_code, 405)
 
 
+class ArchivedMasterGameTests(TestCase):
+    """A master plot whose game staff archived on the management screen, as V1 did for
+    campaigns (ArchivedGameTests): the curators desk and the chronicle mark its table as
+    archived without a way in, staff get the way to the screen that restores it, and
+    nothing opens, creates or previews the table until it is restored."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.screen_url = f"/table/manage/games/g/{cls.master_table.game.key}/"
+        cls.create_url = reverse(
+            "table:create_master_table", kwargs={"pk": cls.master.pk}
+        )
+        cls.desk_table_url = master_table_url(cls.master, cls.master_table)
+        cls.preview_url = reverse("table:preview", kwargs={"pk": cls.master_table.pk})
+        cls.library_url = reverse("plots:library_plot", kwargs={"pk": cls.master.pk})
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
+        )
+        cls.token = make_token(cls.master_table, "Wolf", foe=foe)
+        api.archive_game(cls.master_table.game)
+
+    def get(self, user, url, **kwargs):
+        self.client.logout()
+        if user:
+            self.client.force_login(user)
+        return self.client.get(url, **kwargs)
+
+    def test_the_desk_marks_the_master_table_archived_with_the_restore(self):
+        from apps.curators_desk.views import set_master_table_links
+
+        set_master_table_links(self.master)
+        self.assertTrue(self.master.table_archived)
+        self.assertEqual(self.master.table_manage_url, self.screen_url)
+        self.assertIsNone(self.master.table_url)
+        self.assertIsNone(self.master.create_table_url)
+        for url in (
+            master_plot_url(self.master),
+            reverse("curators_desk:master_plots"),
+        ):
+            with self.subTest(url=url):
+                response = self.get(self.staff, url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, self.screen_url)
+                self.assertNotContains(response, self.desk_table_url)
+                self.assertNotContains(response, self.create_url)
+
+        api.restore_game(self.master_table.game)
+        set_master_table_links(self.master)
+        self.assertFalse(self.master.table_archived)
+        self.assertIsNone(self.master.table_manage_url)
+        self.assertEqual(self.master.table_url, self.desk_table_url)
+
+    def test_nothing_opens_creates_or_previews_the_table_of_an_archived_master(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(self.create_url)
+        self.assertRedirects(
+            response, master_plot_url(self.master), fetch_redirect_response=False
+        )
+        self.assertEqual(self.get(self.staff, self.desk_table_url).status_code, 410)
+        Table.objects.filter(pk=self.master_table.pk).delete()
+        self.client.post(self.create_url)
+        self.assertFalse(bridge.tables_of(self.master).exists())
+        self.client.force_login(self.player)
+        self.assertEqual(self.client.post(self.create_url).status_code, 403)
+
+    def test_the_preview_leads_back_to_the_chronicle_while_archived(self):
+        back = f"{self.preview_url}?{urlencode({'back': self.library_url})}"
+        for user in (self.staff, self.player, None):
+            with self.subTest(user=user):
+                self.assertRedirects(
+                    self.get(user, back),
+                    self.library_url,
+                    fetch_redirect_response=False,
+                )
+                self.assertEqual(
+                    self.get(
+                        user, portrait_url(self.master_table, self.token)
+                    ).status_code,
+                    404,
+                )
+        api.restore_game(self.master_table.game)
+        self.assertEqual(self.get(self.player, back).status_code, 200)
+
+    def test_the_chronicle_offers_no_preview_and_the_restore_to_staff(self):
+        for user, manage_url in (
+            (self.staff, self.screen_url),
+            (self.player, None),
+            (None, None),
+        ):
+            with self.subTest(user=user):
+                response = self.get(user, self.library_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["tables"], [])
+                self.assertTrue(response.context["table_archived"])
+                self.assertEqual(response.context["table_manage_url"], manage_url)
+                self.assertNotContains(response, self.preview_url)
+
+        api.restore_game(self.master_table.game)
+        response = self.get(self.player, self.library_url)
+        self.assertEqual(response.context["tables"], [self.master_table])
+        self.assertFalse(response.context["table_archived"])
+        self.assertContains(response, self.preview_url)
+
+
 def portrait_url(table, token):
     return reverse(
         "table:preview_portrait", kwargs={"pk": table.pk, "object_id": token.pk}

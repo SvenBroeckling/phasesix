@@ -33,7 +33,7 @@
       {% else %}
         <span class="badge text-bg-success">{% trans "Published" %}</span>
       {% endif %}
-      {% if master.table_url %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+      {% if master.table_url or master.table_archived and master.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
       {% if master.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
     </div>
     <dl class="small mb-2">

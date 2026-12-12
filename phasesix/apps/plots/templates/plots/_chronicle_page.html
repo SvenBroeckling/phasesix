@@ -7,7 +7,7 @@
   virtual table of the plot, which opens as a read-only preview (table:preview) that leads back to this page.
   Beside the scope tiles a tile with the plot's content warnings, each with its description written out; without any it
   says that the author has stated none (not that none occur) and points to the group's lines and veils.
-  Needs ``plot``, ``chronicle``, ``gm_view``, ``tables``, ``content_warnings`` and ``wiki_links``.
+  Needs ``plot``, ``chronicle``, ``gm_view``, ``tables``, ``table_archived``, ``table_manage_url``, ``content_warnings`` and ``wiki_links``.
 {% endcomment %}
 <aside class="chronicle-gm-notice" aria-label="{% trans 'About this page' %}">
   <i class="fas fa-user-secret chronicle-gm-notice-icon" aria-hidden="true"></i>
@@ -37,6 +37,19 @@
           {% trans "Preview the table" %}{% if tables|length > 1 %}: {{ table.name }}{% endif %}
         </a>
       {% endfor %}
+      {% if table_archived %}
+        {# The plot's game is archived on its management screen: its table doesn't open, no preview either. #}
+        <span class="badge text-bg-secondary align-self-center">
+          <i class="fas fa-archive" aria-hidden="true"></i>
+          {% trans "Table archived" %}
+        </span>
+        {% if table_manage_url %}
+          <a class="btn btn-outline-secondary btn-sm" href="{{ table_manage_url }}">
+            <i class="fas fa-box-open" aria-hidden="true"></i>
+            {% trans "Restore in the game settings" %}
+          </a>
+        {% endif %}
+      {% endif %}
       {% if gm_view %}
         <button type="button" class="btn btn-outline-primary btn-sm d-none"
                 data-chronicle-spoilers-toggle
