@@ -19,7 +19,6 @@
 {% block header %}{% endblock %}
 
 {% block content %}
-  {# Linked once the table sandbox (table:sandbox) exists. #}
   {% url 'table:sandbox' as sandbox_url %}
   {% create_character_url as character_create_url %}
   {% create_campaign_url as campaign_create_url %}

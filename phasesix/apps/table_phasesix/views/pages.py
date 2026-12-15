@@ -1,5 +1,6 @@
 """PhaseSix's pages around the Taflor table page: a campaign's tables, opening and
-creating them, a master plot's table and its read-only preview.
+creating them, a master plot's table and its read-only preview, and the "Try the table"
+sandbox.
 
 Tables are created through ``api.create_table`` in the campaign's or plot's game
 (``bridge.game_for``); ``PhaseSixHost.table_created`` lays out what a new table starts with.
@@ -24,7 +25,7 @@ from taflor_server import api
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Plot
-from apps.table_phasesix import brand, bridge
+from apps.table_phasesix import brand, bridge, sandbox
 from apps.table_phasesix.host import (
     master_plot_url,
     master_table_url,
@@ -330,3 +331,40 @@ class TablePreviewPortraitView(View):
         record = bridge.record_of(ref) if ref is not None else None
         image_url = showcase_image_url(portrait_owner(record)) if record else None
         return JsonResponse({"image_url": image_url})
+
+
+# -- the "Try the table" sandbox --------------------------------------------------------------
+
+
+class SandboxView(TemplateView):
+    """Try the table without an account: Taflor's sea cave demo with PhaseSix characters
+    and foes as tokens (``sandbox.scene``), on the brand's skin.
+
+    The table lives in the browser (Taflor's ``SandboxSync``): the config has no endpoint,
+    socket or CSRF token, so nothing a visitor does reaches the server, and the view reads
+    nothing from the database. The visitor plays the game master, ``?as=player`` a player.
+    """
+
+    template_name = "table_phasesix/sandbox.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        request = self.request
+        as_player = request.GET.get("as") == "player"
+        config = api.offline_config(
+            request.user,
+            skin=brand.table_skin(request),
+            labels={"status.offline": pgettext("table", "Sandbox")},
+        )
+        config.update(sandbox.scene(as_player))
+        context["config"] = config
+        context["as_player"] = as_player
+        if request.user.is_authenticated:
+            context["cta_url"] = reverse("campaigns:create")
+            context["cta_label"] = _("Start a campaign")
+            context["cta_short"] = _("New campaign")
+        else:
+            context["cta_url"] = reverse("django_registration_register")
+            context["cta_label"] = _("Sign up to play for real")
+            context["cta_short"] = pgettext("short navigation button", "Sign up")
+        return context

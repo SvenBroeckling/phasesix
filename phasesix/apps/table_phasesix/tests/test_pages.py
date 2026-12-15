@@ -1,11 +1,13 @@
 """PhaseSix's pages around the table page (``views.pages``): a campaign's tables, opening and
-creating them, a master plot's table on the curators desk and its preview. Ported from the
+creating them, a master plot's table on the curators desk, its preview and the sandbox. Ported from the
 retired ``apps/table/tests/`` (test_open, test_master_table, test_preview)."""
 
 import threading
 import uuid
 from urllib.parse import urlencode
 
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from django.db import close_old_connections
 from django.test import RequestFactory, TestCase, TransactionTestCase
@@ -13,7 +15,7 @@ from django.urls import NoReverseMatch, reverse
 from taflor_server import api
 
 from apps.plots.models import Plot
-from apps.table_phasesix import bridge
+from apps.table_phasesix import bridge, sandbox
 from apps.table_phasesix.host import master_plot_url, master_table_url
 from apps.table_phasesix.tests.test_host import SKIN, page_config
 from apps.table_phasesix.tests.utils import (
@@ -812,10 +814,71 @@ class TablePreviewTests(TestCase):
 
 
 class SandboxTests(TestCase):
-    def test_the_sandbox_links_stay_hidden_until_it_is_ported(self):
-        """TODO(SW-pages): the sandbox waits for a port onto SandboxSync (0.6.1)."""
-        with self.assertRaises(NoReverseMatch):
-            reverse("table:sandbox")
-        response = self.client.get("/")
-        self.assertNotContains(response, "/table/try/")
-        self.assertEqual(self.client.get("/table/try/").status_code, 404)
+    url = "/table/try/"
+
+    def get(self, **params):
+        # In English: the test reads the note's text.
+        return self.client.get(self.url, params, headers={"accept-language": "en"})
+
+    def test_visitors_play_the_sea_cave_as_gm_or_player_and_nothing_reaches_the_server(
+        self,
+    ):
+        self.assertEqual(reverse("table:sandbox"), self.url)
+        # The start page links it.
+        self.assertContains(self.client.get("/"), self.url)
+
+        response = self.get()
+        self.assertEqual(response.status_code, 200)
+        config = response.context["config"]
+        self.assertEqual(
+            config["me"], {"user_id": sandbox.GM_ID, "is_gm": True, "role": "gm"}
+        )
+        # Taflor's offline config with the scene over it: no endpoint, socket or token.
+        self.assertEqual(
+            set(config),
+            set(api.offline_config()) | set(sandbox.scene(as_player=False)),
+        )
+        self.assertEqual(config["theme"], {"skin": SKIN})
+        objects = {obj["id"]: obj for obj in config["objects"]}
+        hidden = {key for key, obj in objects.items() if obj["hidden"]}
+        self.assertEqual(
+            hidden,
+            {
+                "sandbox-gminfo-tunnel",
+                "sandbox-gminfo-kesterby",
+                "sandbox-gminfo-false-light",
+                "sandbox-token-foe-101",
+            },
+        )
+        tokens = [obj for obj in objects.values() if obj["kind"] == api.KIND_TOKEN]
+        self.assertEqual(
+            [token["name"] for token in tokens],
+            [
+                "Miles Mason",
+                "Clarisse Loupe",
+                "Ralph Arendt",
+                "Coastal Smuggler",
+                "Maud Garrow",
+            ],
+        )
+        self.assertIn("Try this", objects["sandbox-note-try"]["html"])
+        # Every picture ships as a static file: the page reads nothing from the database.
+        for url in {obj["url"] for obj in objects.values() if obj["url"]}:
+            with self.subTest(url=url):
+                self.assertTrue(url.startswith(settings.STATIC_URL))
+                self.assertIsNotNone(finders.find(url[len(settings.STATIC_URL) :]))
+        with self.assertNumQueries(0):
+            sandbox.scene(as_player=False)
+
+        # Players get neither hidden objects nor GM info, like from the server.
+        config = self.get(**{"as": "player"}).context["config"]
+        self.assertEqual(config["me"]["user_id"], sandbox.PLAYER_ID)
+        self.assertFalse(config["me"]["is_gm"])
+        self.assertEqual(
+            {obj["id"] for obj in config["objects"]},
+            set(objects) - hidden,
+        )
+        self.assertIn(
+            "You are a player now",
+            next(o for o in config["objects"] if o["id"] == "sandbox-note-try")["html"],
+        )

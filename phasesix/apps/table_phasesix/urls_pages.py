@@ -1,9 +1,8 @@
 """The URLs of PhaseSix's pages around the table page (``views.pages``), in the ``table``
 namespace (``urls.py``) under their names from the retired ``apps.table``.
 
-TODO(SW-pages): the "Try the table" sandbox (``table:sandbox``, ``/table/try/``) waits for a
-port onto Taflor's ``SandboxSync`` (0.6.1). Without the URL name its links stay hidden: the
-templates only link it when ``{% url 'table:sandbox' as sandbox_url %}`` resolves.
+The templates link the "Try the table" sandbox (``table:sandbox``, ``/table/try/``) with
+``{% url 'table:sandbox' as sandbox_url %}``: without the URL its links stay hidden.
 """
 
 from django.urls import path
@@ -11,6 +10,7 @@ from django.urls import path
 from apps.table_phasesix.views import pages
 
 urlpatterns = [
+    path("try/", pages.SandboxView.as_view(), name="sandbox"),
     path(
         "campaign/<slug:campaign_slug>/",
         pages.TableListView.as_view(),

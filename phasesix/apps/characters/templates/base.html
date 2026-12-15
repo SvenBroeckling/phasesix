@@ -158,7 +158,6 @@
           <ul class="list-unstyled">
             {% create_character_url as create_url %}
             <li><a href="{{ create_url }}">{% trans 'Create a character' %}</a></li>
-            {# Linked once the table sandbox (table:sandbox) exists. #}
             {% url 'table:sandbox' as sandbox_url %}
             {% if sandbox_url %}
               <li><a href="{{ sandbox_url }}">{% trans 'Try the table' %}</a></li>
