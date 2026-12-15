@@ -1,4 +1,4 @@
-/* dystopia-pack: the looks on the map (tokenFrames.js, imageFrames.js, markers.js).
+/* dystopia-pack: the looks on the map (tokenFrames.js, imageFrames.js, markers.json).
  *
  * Every name is used in its CSS form, `dystopia-pack--<name>`. Classes and keyframes of this file
  * start with `dpa-`. Only transform and opacity animate. The core pauses the motion while the

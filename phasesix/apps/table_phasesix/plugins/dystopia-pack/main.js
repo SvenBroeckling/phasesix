@@ -7,6 +7,11 @@
  * It declares no Performance switch of its own: its animated entries name the switches of their
  * catalogues (`table-effect`, `image-frames`, `token-frames`), so a switch that is off stills them
  * too. Each module exports plain defs by short name, and this one adds labels, groups and orders.
+ *
+ * The marker styles are data (`markers.json`), which Taflor loads itself: its server reads each
+ * style's group there. The manifest's `loadAfter` names every plugin of Taflor that fills the same
+ * catalogues: many pickers list entries in load order, so the pack's come after Taflor's own, and
+ * the server takes the first style of a marker group as the default of a new marker.
  */
 import { CLOTH } from "./cloth.js";
 import { CURSORS } from "./cursors.js";
@@ -15,7 +20,6 @@ import { DICE_SKINS } from "./diceSkins.js";
 import { EFFECTS } from "./effects.js";
 import { FOG_STYLES } from "./fog/index.js";
 import { IMAGE_FRAMES } from "./imageFrames.js";
-import { AREAS, POSITIONS } from "./markers.js";
 import { FONTS, INKS, PAPERS } from "./papers.js";
 import { PATH_MARKERS, PATH_MOTIONS, PATH_STYLES } from "./paths.js";
 import { PINGS } from "./pings.js";
@@ -45,12 +49,6 @@ export default {
     for (const [name, build] of Object.entries(TOKEN_FRAMES)) {
       registry.tokenFrames.register(name, { label: `frame.${name}`, animated: true, perfKey: "token-frames", build });
     }
-    Object.entries(POSITIONS).forEach(([name, def], index) => {
-      registry.markerStyles.register(name, { group: "marker-position", label: `marker.style.${name}`, order: 200 + index * 10, ...def });
-    });
-    Object.entries(AREAS).forEach(([name, def], index) => {
-      registry.markerStyles.register(name, { group: "marker-effect", label: `marker.style.${name}`, order: 200 + index * 10, ...def });
-    });
 
     // Dice.
     for (const [name, def] of Object.entries(DICE_SKINS)) registry.diceSkins.register(name, { label: `dice.skin.${name}`, group: DICE_GROUP, ...def });

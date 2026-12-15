@@ -57,10 +57,13 @@ class HostPluginTests(SimpleTestCase):
             with self.subTest(skin=name):
                 self.assertIn(f"{brand.SKIN_PLUGIN}:{name}", bundled.ids("skins"))
         # The server reads this list for every marker. A bundled style whose group it
-        # doesn't know raises here, and then no marker at all can be placed.
+        # doesn't know raises here, and then no marker at all can be placed. The first
+        # style of a group is its default, which stays Taflor's.
         markers = protocol.marker_styles()
         self.assertIn("dystopia-pack:camera", markers["position"])
         self.assertIn("dystopia-pack:jammer", markers["effect"])
+        self.assertEqual(markers["position"][0], "markers:pin")
+        self.assertEqual(markers["effect"][0], "markers:fire")
 
     def test_collectstatic_copies_the_plugins_but_not_their_tests(self):
         listed = {
