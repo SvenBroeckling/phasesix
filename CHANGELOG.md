@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- PhaseSix runs on Taflor 1.6.0.
+- The table names a few things the way the rest of it does: the permission for 3D props is now
+  called "3D objects" ("3D-Objekte" in German), what players may measure is "Measurements", and
+  the English labels use British spelling ("Licence", "centres").
+
 ## [0.15.0] - 2026-12-12
 
 ### Table
