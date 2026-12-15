@@ -440,8 +440,9 @@ MEDIA_ROOT = os.path.join(
 
 # The virtual table (Taflor): PhaseSix's host for it.
 TABLE_HOST = "apps.table_phasesix.host.PhaseSixHost"
-# The host's own table plugins (the phasesix system plugin, its skins and panels), one
-# folder per plugin, bundled and served like Taflor's (Taflor docs/how-to/host-plugins.md).
+# The host's own table plugins (the phasesix system plugin, its skins and Taflor's
+# dystopia-pack, copied from its release, see RELEASING.md), one folder per plugin, bundled
+# and served like Taflor's (Taflor docs/how-to/host-plugins.md).
 TABLE_HOST_PLUGIN_DIRS = [os.path.join(BASE_DIR, "apps", "table_phasesix", "plugins")]
 # The table migrations of the retired apps.table, up to its pass-1 set (Taflor SPEC §14.3):
 # `manage.py taflor_adopt_tables` checks them on the switch and records Taflor's
@@ -490,19 +491,19 @@ TABLE_ADOPTED_MIGRATIONS = [
 # (logger taflor_server.csp) are quiet for a while; then "enforce".
 TABLE_CSP = "report-only"
 # What the table may install (Taflor's install policy, SPEC §10.10). Bundled plugins only,
-# Taflor's and PhaseSix's own (TABLE_HOST_PLUGIN_DIRS): nobody installs anything, GMs
-# included, and the plugin registry is never read. GMs still switch the bundled plugins on
-# and off per game on the management pages (/table/manage/), except PhaseSix's own system
-# plugin and skins: "required" keeps them on in every game (also where a game had switched
-# them off), "locked" lets nobody but this setting change them. Written out, although the
-# rest is Taflor's default for a host, so a change of that default doesn't change PhaseSix.
+# Taflor's and those of TABLE_HOST_PLUGIN_DIRS: nobody installs anything, GMs included, and
+# the plugin registry is never read. GMs still switch the bundled plugins on and off per
+# game on the management pages (/table/manage/), except those of TABLE_HOST_PLUGIN_DIRS:
+# "required" keeps them on in every game (also where a game had switched them off), "locked"
+# lets nobody but this setting change them. Written out, although the rest is Taflor's
+# default for a host, so a change of that default doesn't change PhaseSix.
 TABLE_PLUGINS = {
     "plugins": {
         "sources": ["bundled"],
         "gm_may_install": [],
         "preinstalled": [],
-        "required": ["phasesix", "skin-phasesix"],
-        "locked": ["phasesix", "skin-phasesix"],
+        "required": ["phasesix", "skin-phasesix", "dystopia-pack"],
+        "locked": ["phasesix", "skin-phasesix", "dystopia-pack"],
     },
 }
 # Taflor's data folder: installed plugins (plugins/, which the management pages read even

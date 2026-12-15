@@ -1,0 +1,154 @@
+{
+  "$schema": "https://taflor.org/schemas/manifest/v2.json",
+  "manifestVersion": 2,
+  "id": "dystopia-pack",
+  "version": "1.0.0",
+  "kind": "client",
+  "title": {
+    "en": "Dystopia pack",
+    "de": "Dystopie"
+  },
+  "description": {
+    "en": "Near-future looks for the table: neon, surveillance, burnt paper, hazard stripes and data streams for effects, fog, frames, markers, dice, paths, notes, pings, cursors, trails and cloth.",
+    "de": "Eine nahe Zukunft für den Tisch: Neon, Überwachung, verbranntes Papier, Warnstreifen und Datenströme für Effekte, Nebel, Rahmen, Markierungen, Würfel, Pfade, Notizen, Pings, Zeiger, Spuren und Tischtuch."
+  },
+  "license": "MPL-2.0 AND OFL-1.1",
+  "api": "^1.0",
+  "entry": "main.js",
+  "styles": [
+    "dystopia-a.css",
+    "dystopia-b.css"
+  ],
+  "labels": {
+    "en": "i18n/en.json",
+    "de": "i18n/de.json"
+  },
+  "contributes": {
+    "tableEffects": [
+      "neonrain",
+      "searchlights",
+      "burningpages",
+      "smog",
+      "datastream"
+    ],
+    "fogStyles": [
+      "citysmog",
+      "redacted",
+      "ashfall",
+      "blackout",
+      "firewall"
+    ],
+    "imageFrames": [
+      "neontube",
+      "wallscreen",
+      "charred",
+      "hazard",
+      "glitch"
+    ],
+    "tokenFrames": [
+      "neonsign",
+      "tracked",
+      "charred",
+      "barcode",
+      "implant"
+    ],
+    "markerStyles": [
+      "camera",
+      "drone",
+      "bounty",
+      "jammer",
+      "gascloud",
+      "burnzone"
+    ],
+    "diceSkins": [
+      "neonsign",
+      "ministry",
+      "charredbook",
+      "chromeware",
+      "capsule",
+      "terminal"
+    ],
+    "diceEffects": [
+      "emp",
+      "flashover",
+      "searchlight",
+      "glitchout",
+      "neonburst"
+    ],
+    "pingStyles": [
+      "lockon",
+      "drone",
+      "alarm",
+      "glitch",
+      "match"
+    ],
+    "cursorStyles": [
+      "smartgun",
+      "chromehand",
+      "stamp",
+      "match",
+      "jack"
+    ],
+    "trails": [
+      "neonstreak",
+      "ashprints",
+      "pixels",
+      "oilprints",
+      "tracked"
+    ],
+    "pathStyles": [
+      "neonline",
+      "cable",
+      "cordon",
+      "glowprints",
+      "maglev",
+      "burntrail"
+    ],
+    "pathMotions": [
+      "datapulse",
+      "glitch",
+      "smoulder",
+      "patrol",
+      "scan"
+    ],
+    "pathMarkers": [
+      "camera",
+      "target",
+      "flame",
+      "warning",
+      "uplink"
+    ],
+    "notePapers": [
+      "decree",
+      "dossier",
+      "terminal",
+      "charredpage",
+      "bountyscreen"
+    ],
+    "noteFonts": [
+      "terminal",
+      "stencil",
+      "typewriter",
+      "propaganda",
+      "glitch"
+    ],
+    "noteInks": [
+      "neonpink",
+      "neoncyan",
+      "phosphor",
+      "stampred",
+      "ash"
+    ],
+    "clothPatterns": [
+      "wetasphalt",
+      "floorplate",
+      "ministryconcrete",
+      "arcology",
+      "mainboard"
+    ],
+    "groups": [
+      "dice-dystopia",
+      "path-dystopia"
+    ]
+  }
+}

@@ -19,4 +19,5 @@ repos:
     hooks:
     -   id: django-upgrade
         args: [--target-version, "6.1"]
-exclude: ^phasesix/apps/characters/static/vendor
+# The second folder is a copy of a plugin's release and stays as it was released.
+exclude: ^phasesix/apps/(characters/static/vendor|table_phasesix/plugins/dystopia-pack/)

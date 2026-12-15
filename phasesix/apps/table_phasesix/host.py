@@ -47,9 +47,10 @@ so the screens offer no "New game" (no ``manage_create_game``), and export and i
 off (``game_transfer``, the core's ``"none"``).
 
 The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on in every
-game until its GM switches one off on the management pages, except ``phasesix`` and
-``skin-phasesix``, which ``TABLE_PLUGINS`` requires and locks. ``TABLE_PLUGINS`` allows no
-installs.
+game until its GM switches one off on the management pages, except ``phasesix``,
+``skin-phasesix`` and ``dystopia-pack``, which ``TABLE_PLUGINS`` requires and locks.
+``TABLE_PLUGINS`` allows no installs, so ``dystopia-pack`` ships with PhaseSix
+(``plugins/dystopia-pack/``).
 """
 
 import functools

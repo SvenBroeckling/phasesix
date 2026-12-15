@@ -1,0 +1,790 @@
+/*
+ * dystopia-pack: notes, pings, cursors, trails and path motions. The core writes an entry's id into
+ * its attributes and classes with `--` for the colon (`dystopia-pack--decree`). The pack's own
+ * classes and keyframes start with `dp-`. Motion runs on transform and opacity (the path motions
+ * also on a dash's offset), and nothing flashes more than three times a second.
+ *
+ * The fonts are under the SIL OFL 1.1; fonts/README.md names their sources.
+ */
+
+/* ---- Fonts ----------------------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "Dystopia Terminal";
+  src: url("fonts/vt323-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dystopia Stencil";
+  src: url("fonts/saira-stencil-one-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dystopia Typewriter";
+  src: url("fonts/courier-prime-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dystopia Poster";
+  src: url("fonts/rubik-mono-one-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dystopia Glitch";
+  src: url("fonts/rubik-glitch-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+.table-note[data-note-font="dystopia-pack--terminal"] {
+  --note-font-scale: 1.25;
+
+  font-family: "Dystopia Terminal", "Courier New", monospace;
+}
+
+.table-note[data-note-font="dystopia-pack--stencil"] {
+  font-family: "Dystopia Stencil", Impact, "Arial Black", sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.table-note[data-note-font="dystopia-pack--typewriter"] {
+  --note-font-scale: 0.95;
+
+  font-family: "Dystopia Typewriter", "Courier New", monospace;
+}
+
+.table-note[data-note-font="dystopia-pack--propaganda"] {
+  --note-font-scale: 0.8;
+
+  font-family: "Dystopia Poster", "Arial Black", Impact, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.table-note[data-note-font="dystopia-pack--glitch"] {
+  --note-font-scale: 1.05;
+
+  font-family: "Dystopia Glitch", "Arial Black", sans-serif;
+}
+
+/* ---- Inks of text labels, shared with the inspector's tiles ---------------------------------- */
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="dystopia-pack--neonpink"] {
+  --note-ink: #ff6fd0;
+  --note-halo-rgb: 44, 4, 40;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="dystopia-pack--neoncyan"] {
+  --note-ink: #5cf2ff;
+  --note-halo-rgb: 3, 26, 44;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="dystopia-pack--phosphor"] {
+  --note-ink: #62ff8e;
+  --note-halo-rgb: 2, 26, 12;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="dystopia-pack--stampred"] {
+  --note-ink: #b5141a;
+  --note-halo-rgb: 248, 240, 224;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="dystopia-pack--ash"] {
+  --note-ink: #b9b2aa;
+  --note-halo-rgb: 26, 20, 17;
+}
+
+/* ---- Note papers ----------------------------------------------------------------------------- */
+
+/* Decree: pulp paper under a red head with an emblem and a number, ruled off in black. */
+.table-note[data-note-style="dystopia-pack--decree"] {
+  --note-py: 46;
+  --note-px: 22;
+  --note-pb: 22;
+  --dp-head: min(34px, 20cqh);
+
+  color: #1c1a17;
+  background:
+    linear-gradient(#1c1a17, #1c1a17) 0 var(--dp-head) / 100% 3px no-repeat,
+    linear-gradient(#b3201c, #a31915) 0 0 / 100% var(--dp-head) no-repeat,
+    linear-gradient(#1c1a17, #1c1a17) 50% calc(100% - 10px) / calc(100% - 24px) 2px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8 0.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.28 0 0 0 0 0.22 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    #e8e3d4;
+  border-radius: 0;
+}
+
+/* The emblem: three towers in a ring. */
+.table-note[data-note-style="dystopia-pack--decree"]::before {
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  width: 24px;
+  height: 24px;
+  content: "";
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23f3eee0'%3E%3Cpath fill-rule='evenodd' d='M12 0a12 12 0 1 0 0 24a12 12 0 1 0 0-24zM12 2.2a9.8 9.8 0 1 1 0 19.6a9.8 9.8 0 1 1 0-19.6z'/%3E%3Cpath d='M10.4 4.8h3.2v13.4h-3.2zM5.6 9h3.2v9.2H5.6zM15.2 9h3.2v9.2h-3.2z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.table-note[data-note-style="dystopia-pack--decree"]::after {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  content: "14-B";
+  color: #f3eee0;
+  font: 18px/1 "Dystopia Stencil", Impact, sans-serif;
+  letter-spacing: 0.08em;
+}
+
+/* Redacted file: a typed sheet in a manila folder, its number on the tab, the last lines blacked out. */
+.table-note[data-note-style="dystopia-pack--dossier"] {
+  --note-py: 34;
+  --note-px: 26;
+  --note-pb: 58;
+
+  color: #23201b;
+  background:
+    linear-gradient(90deg, rgba(60, 40, 10, 0.16), transparent 12px) 10px 24px / calc(100% - 20px) calc(100% - 34px) no-repeat,
+    linear-gradient(#f7f3e8, #ece6d5) 10px 24px / calc(100% - 20px) calc(100% - 34px) no-repeat,
+    linear-gradient(180deg, transparent 18px, rgba(90, 60, 15, 0.4) 18px 19px, transparent 19px),
+    linear-gradient(170deg, #dcc08a, #c5a467);
+  border-radius: 3px 10px 3px 3px;
+}
+
+.table-note[data-note-style="dystopia-pack--dossier"]::before {
+  position: absolute;
+  top: 3px;
+  left: 18px;
+  content: "7-1182 / 3";
+  color: rgba(60, 38, 10, 0.85);
+  font: 13px/1.2 "Dystopia Typewriter", "Courier New", monospace;
+}
+
+.table-note[data-note-style="dystopia-pack--dossier"]::after {
+  position: absolute;
+  right: 26px;
+  bottom: 20px;
+  left: 26px;
+  height: 32px;
+  content: "";
+  background:
+    linear-gradient(#171512, #171512) 0 0 / 88% 8px no-repeat,
+    linear-gradient(#171512, #171512) 0 12px / 34% 8px no-repeat,
+    linear-gradient(#171512, #171512) 60% 12px / 42% 8px no-repeat,
+    linear-gradient(#171512, #171512) 0 24px / 61% 8px no-repeat;
+}
+
+/* Terminal: green phosphor behind curved glass in a dark case, its lamp at the lower edge. */
+.table-note[data-note-style="dystopia-pack--terminal"] {
+  --note-py: 16;
+  --note-px: 20;
+  --note-frame: 14;
+
+  box-sizing: border-box;
+  color: #74ffa0;
+  background:
+    repeating-linear-gradient(rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px),
+    linear-gradient(155deg, rgba(200, 255, 220, 0.12), transparent 34%),
+    radial-gradient(ellipse at 50% 45%, #0d3a20, #05170d 70%, #020a05);
+  border-style: solid;
+  border-color: #3c403c #2c2f2c #1f211f;
+  border-radius: 20px / 18px;
+  box-shadow:
+    0 0 0 1px #0c0d0c,
+    inset 0 0 0 3px #0a0c0a,
+    inset 0 0 26px rgba(0, 0, 0, 0.8),
+    0 2px 4px rgba(var(--table-black-rgb), 0.35),
+    0 10px 28px rgba(var(--table-black-rgb), 0.5);
+  text-shadow: 0 0 6px rgba(80, 255, 140, 0.5);
+}
+
+/* Charred page: what is left of a printed page, its edge black and still glowing in places. */
+.table-note[data-note-style="dystopia-pack--charredpage"] {
+  --note-py: 30;
+  --note-px: 32;
+
+  color: #2a1b10;
+  background:
+    radial-gradient(circle at 3% 22%, #ff9a3a 0 2px, rgba(255, 106, 20, 0.7) 5px, transparent 16px),
+    radial-gradient(circle at 97% 64%, #ffb04a 0 2px, rgba(255, 106, 20, 0.7) 6px, transparent 18px),
+    radial-gradient(circle at 38% 98%, #ff9a3a 0 3px, rgba(255, 106, 20, 0.65) 7px, transparent 22px),
+    radial-gradient(circle at 78% 2%, #ffb04a 0 2px, rgba(255, 106, 20, 0.6) 5px, transparent 17px),
+    radial-gradient(circle at 92% 92%, #ff8a2a 0 2px, rgba(255, 106, 20, 0.6) 5px, transparent 16px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.03 0.05' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.24 0 0 0 0 0.08 0 0 0 0.5 -0.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    #ecdcb8;
+  border-radius: 0;
+  clip-path: polygon(1% 3%, 5% 0.6%, 11% 2.6%, 17% 0, 24% 2%, 33% 0.4%, 41% 3%, 50% 0.8%, 58% 2.4%, 67% 0, 75% 3.2%, 83% 1%, 90% 2.8%, 97% 0.4%, 99.4% 5%, 98% 13%, 100% 21%, 98.4% 31%, 99.8% 40%, 97.6% 49%, 99.6% 58%, 97.8% 68%, 100% 77%, 98.2% 86%, 99.6% 94%, 96% 99.2%, 88% 97.4%, 80% 100%, 71% 98%, 62% 99.6%, 53% 97%, 43% 99.4%, 34% 97.6%, 25% 100%, 16% 98%, 8% 99.6%, 1.4% 97%, 0 89%, 2% 79%, 0.4% 69%, 2.2% 60%, 0 50%, 1.8% 41%, 0.2% 31%, 2.2% 22%, 0.4% 12%);
+  box-shadow:
+    inset 0 0 3px 5px #0d0805,
+    inset 0 0 9px 8px rgba(28, 14, 6, 0.95),
+    inset 0 0 20px 11px rgba(92, 46, 14, 0.75),
+    inset 0 0 44px 14px rgba(140, 88, 34, 0.4);
+}
+
+/* Bounty notice: a street display, magenta at its head, a row of amber lamps at its foot. */
+.table-note[data-note-style="dystopia-pack--bountyscreen"] {
+  --note-py: 36;
+  --note-px: 20;
+  --note-pb: 34;
+  --note-frame: 6;
+
+  box-sizing: border-box;
+  color: #ffd487;
+  background:
+    radial-gradient(circle, rgba(140, 170, 255, 0.13) 0.8px, transparent 1.2px) 0 0 / 4px 4px,
+    repeating-linear-gradient(90deg, #ffb52e 0 6px, transparent 6px 10px) 14px calc(100% - 12px) / calc(100% - 28px) 5px no-repeat,
+    repeating-linear-gradient(115deg, #ff2fa8 0 12px, #5b0f45 12px 22px) 0 0 / 100% min(18px, 14cqh) no-repeat,
+    linear-gradient(180deg, #151a38, #0a0d1e 70%);
+  border-style: solid;
+  border-color: #23283a;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #0a0c14,
+    inset 0 0 0 1.5px rgba(46, 224, 255, 0.85),
+    inset 0 0 22px rgba(46, 200, 255, 0.28),
+    0 0 14px rgba(255, 47, 168, 0.35),
+    0 10px 28px rgba(var(--table-black-rgb), 0.5);
+  text-shadow: 0 0 5px rgba(255, 170, 60, 0.4);
+}
+
+/* A small note has no room for what is printed around its text. */
+@container (max-height: 120px) {
+  .table-note:is([data-note-style="dystopia-pack--decree"], [data-note-style="dystopia-pack--dossier"])::before,
+  .table-note:is([data-note-style="dystopia-pack--decree"], [data-note-style="dystopia-pack--dossier"])::after {
+    display: none;
+  }
+
+  .table-note[data-note-style="dystopia-pack--dossier"] {
+    --note-pb: 20;
+  }
+}
+
+/* ---- Pings (pings.js) ------------------------------------------------------------------------ */
+
+/* Lock-on: the brackets close in and hold, the diamond turns into place, the readout comes last. */
+.dp-ping-lock {
+  animation: dp-ping-lock 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.dp-ping-seek {
+  animation: dp-ping-seek 2.4s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
+}
+
+.dp-ping-spot {
+  opacity: 0;
+  animation: dp-ping-appear 0.2s ease-out 0.85s forwards;
+}
+
+@keyframes dp-ping-lock {
+  0% { opacity: 0; transform: scale(2.3); }
+  12% { opacity: 1; }
+  30% { transform: scale(0.86); }
+  38%, 60% { transform: scale(1); }
+  68% { transform: scale(1.12); }
+  76%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dp-ping-seek {
+  0% { opacity: 0; transform: scale(1.5) rotate(-135deg); }
+  20% { opacity: 0.9; }
+  36%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes dp-ping-appear {
+  to { opacity: 1; }
+}
+
+/* Drone: it drops in, hovers over the spot with its light on it and is gone upwards. */
+.dp-ping-flight {
+  animation: dp-ping-flight 2.5s ease-in-out forwards;
+}
+
+.dp-ping-rotors {
+  transform-origin: 40px 18px;
+  animation: dp-ping-rotors 0.34s linear infinite alternate;
+}
+
+.dp-ping-cone {
+  opacity: 0;
+  animation: dp-ping-cone 2.5s ease-in-out forwards;
+}
+
+@keyframes dp-ping-flight {
+  0% { opacity: 0; transform: translate(34px, -58px) rotate(-14deg); }
+  12% { opacity: 1; }
+  28% { transform: translate(0, 4px) rotate(5deg); }
+  42% { transform: translate(-3px, -3px) rotate(-3deg); }
+  60% { transform: translate(3px, 3px) rotate(2deg); }
+  78% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-26px, -54px) rotate(-10deg); }
+}
+
+@keyframes dp-ping-rotors {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0.94); }
+}
+
+@keyframes dp-ping-cone {
+  0%, 22% { opacity: 0; transform: scaleX(0.2); }
+  36% { opacity: 1; transform: scaleX(1); }
+  54% { transform: scaleX(0.82); }
+  72% { opacity: 1; transform: scaleX(1); }
+  82%, 100% { opacity: 0; transform: scaleX(0.3); }
+}
+
+/* Alarm: the two beams of a rotating lamp sweep round a warning sign; each spot is lit 1.5 times a
+   second. */
+.dp-ping-beam {
+  position: absolute;
+  top: -62px;
+  left: -62px;
+  width: 124px;
+  height: 124px;
+  background: conic-gradient(from -26deg, transparent, var(--ping-color) 26deg, transparent 52deg 180deg, var(--ping-color) 206deg, transparent 232deg);
+  border-radius: 50%;
+  opacity: 0.75;
+  -webkit-mask: radial-gradient(closest-side, transparent 24%, #000 30%, transparent);
+  mask: radial-gradient(closest-side, transparent 24%, #000 30%, transparent);
+  animation: dp-ping-beam 1.34s linear infinite;
+}
+
+.dp-ping-halo {
+  position: absolute;
+  top: -30px;
+  left: -30px;
+  width: 60px;
+  height: 60px;
+  border: 3px solid var(--ping-color);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--ping-color);
+}
+
+.dp-ping-sign {
+  animation: dp-ping-sign 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.3);
+}
+
+@keyframes dp-ping-beam {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dp-ping-sign {
+  from { opacity: 0; transform: scale(0.3); }
+}
+
+/* Glitch: a map pin in slices, two of its colour channels astray. It jumps, then finds its place. */
+.dp-ping-pin {
+  animation: dp-ping-glitch 2.4s steps(1, end) forwards;
+}
+
+.dp-ping-ghost {
+  opacity: 0.75;
+  filter: none;
+  animation: dp-ping-ghost 2.4s steps(1, end) forwards;
+}
+
+.dp-ping-ghost--a {
+  --dp-side: -1;
+  fill: #00e5ff;
+  stroke: #00e5ff;
+}
+
+.dp-ping-ghost--b {
+  --dp-side: 1;
+  fill: #ff2bd0;
+  stroke: #ff2bd0;
+}
+
+.dp-ping-noise {
+  animation: dp-ping-noise 2.4s steps(1, end) forwards;
+}
+
+@keyframes dp-ping-glitch {
+  0% { transform: translate(-9px, 0) skewX(16deg); }
+  16% { transform: translate(6px, -2px) skewX(-9deg); }
+  32% { transform: translate(-2px, 0) skewX(0deg); }
+  62% { transform: translate(5px, 1px) skewX(10deg); }
+  76%, 100% { transform: translate(0, 0) skewX(0deg); }
+}
+
+@keyframes dp-ping-ghost {
+  0% { transform: translate(calc(var(--dp-side) * 14px), 0); }
+  16% { transform: translate(calc(var(--dp-side) * 7px), 2px); }
+  32% { transform: translate(calc(var(--dp-side) * 3px), 0); }
+  62% { transform: translate(calc(var(--dp-side) * 12px), -2px); }
+  76%, 100% { transform: translate(calc(var(--dp-side) * 3px), 0); }
+}
+
+@keyframes dp-ping-noise {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(9px, 6px); }
+  48% { transform: translate(-7px, -5px) scaleX(-1); }
+  76%, 100% { transform: translate(4px, 2px); }
+}
+
+/* Struck match: the head scrapes along a line, sparks fly, the flame stands up and settles. */
+.dp-ping-strike {
+  animation: dp-ping-strike 2.4s cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+.dp-ping-scratch {
+  transform-origin: 4px 80px;
+  animation: dp-ping-scratch 0.42s ease-in both;
+}
+
+.dp-ping-flare {
+  transform-origin: 40px 84px;
+  animation: dp-ping-flare 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.36s both;
+}
+
+.dp-ping-flame {
+  transform-origin: 0 4px;
+  animation: dp-ping-flame 0.46s ease-in-out infinite alternate;
+}
+
+.dp-ping-wood { stroke: #dfc08a; }
+.dp-ping-char { fill: #2a1c16; stroke: #2a1c16; }
+.dp-ping-core { fill: color-mix(in srgb, var(--ping-color) 25%, #fff6cf); }
+
+.dp-ping-spark {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  background: #ffe7a0;
+  border-radius: 50%;
+  box-shadow: 0 0 5px 1px var(--ping-color);
+  opacity: 0;
+  rotate: calc(-78deg + var(--i) * 24deg);
+  animation: dp-ping-spark 0.6s ease-out calc(0.3s + var(--i) * 0.02s);
+}
+
+@keyframes dp-ping-strike {
+  0% { opacity: 0; transform: translate(-36px, 2px); }
+  4% { opacity: 1; }
+  17% { transform: translate(0, 0); }
+  26% { transform: translate(5px, -5px); }
+  38%, 100% { opacity: 1; transform: translate(0, 0); }
+}
+
+@keyframes dp-ping-scratch {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes dp-ping-flare {
+  0% { opacity: 0; transform: scale(0.1); }
+  45% { opacity: 1; transform: scale(1.35); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dp-ping-flame {
+  from { transform: scale(1, 0.96) skewX(-3deg); }
+  to { transform: scale(0.93, 1.07) skewX(4deg); }
+}
+
+@keyframes dp-ping-spark {
+  0% { opacity: 1; transform: translateY(-4px); }
+  100% { opacity: 0; transform: translateY(-38px) scale(0.3); }
+}
+
+/* ---- Cursors (cursors.js) -------------------------------------------------------------------- */
+
+.table-cursor .dp-cursor-chrome {
+  fill: #d5dce6;
+  stroke: rgba(22, 28, 40, 0.85);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.table-cursor .dp-cursor-wood {
+  fill: color-mix(in srgb, var(--cursor-color) 22%, #7c4a2a);
+  stroke: rgba(var(--table-white-rgb), 0.9);
+  stroke-width: 1.6;
+  paint-order: stroke;
+}
+
+.table-cursor .dp-cursor-stick {
+  fill: none;
+  stroke: #dcb980;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.table-cursor .dp-cursor-burnt {
+  fill: none;
+  stroke: #2b1d17;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.table-cursor .dp-cursor-core {
+  fill: color-mix(in srgb, var(--cursor-color) 18%, #fff6cf);
+}
+
+.table-cursor .dp-cursor-link {
+  fill: color-mix(in srgb, var(--cursor-color) 45%, #ffffff);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dp-cursor-link 2.4s ease-in-out infinite;
+}
+
+.table-cursor .dp-cursor-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: dp-cursor-flame 1.1s ease-in-out infinite alternate;
+}
+
+.table-cursor .dp-cursor-seek {
+  transform-origin: 16px 16px;
+  animation: dp-cursor-seek 5s ease-in-out infinite;
+}
+
+/* The name keeps clear of the shapes that stand round or above the pointer. */
+.table-cursor--dystopia-pack--smartgun .table-cursor__name { top: 14px; left: 18px; }
+.table-cursor--dystopia-pack--stamp .table-cursor__name { top: 4px; left: 14px; }
+.table-cursor--dystopia-pack--match .table-cursor__name { top: 21px; left: 8px; }
+
+.table-root.is-effects-reduced .table-cursor :is(.dp-cursor-link, .dp-cursor-flame, .dp-cursor-seek) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-cursor :is(.dp-cursor-link, .dp-cursor-flame, .dp-cursor-seek) {
+    animation: none;
+  }
+}
+
+@keyframes dp-cursor-link {
+  0%, 100% { opacity: 0.5; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+
+@keyframes dp-cursor-flame {
+  from { transform: scale(1, 0.95) skewX(-3deg); }
+  to { transform: scale(0.94, 1.06) skewX(4deg); }
+}
+
+@keyframes dp-cursor-seek {
+  0%, 20% { transform: rotate(0deg); }
+  45%, 60% { transform: rotate(90deg); }
+  85%, 100% { transform: rotate(360deg); }
+}
+
+/* ---- Trails (trails.js): marks point along the movement, to the right ------------------------ */
+
+/* Neon streak: a white-hot tube in the mover's colour, joined from mark to mark, with a thinner
+   one beside it. */
+.table-token-trail--dystopia-pack--neonstreak::before {
+  top: -2px;
+  left: -6px;
+  width: 12px;
+  height: 4px;
+  background: linear-gradient(var(--trail-mark-color), #ffffff 45% 55%, var(--trail-mark-color));
+  border-radius: 2px;
+  box-shadow: 0 0 5px 1px var(--trail-mark-color), 0 0 13px 2px color-mix(in srgb, var(--trail-mark-color) 55%, transparent);
+}
+
+.table-token-trail--dystopia-pack--neonstreak::after {
+  top: 6px;
+  left: -5px;
+  width: 10px;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--trail-mark-color) 45%, #ffffff);
+  opacity: 0.75;
+}
+
+/* The two prints share their outline: a sole with a narrow waist and a heel apart from it, the
+   left foot's. The other side mirrors it, so the big toe is always on the inside. */
+.table-token-trail--dystopia-pack--ashprints::after,
+.table-token-trail--dystopia-pack--oilprints::before {
+  top: calc(var(--trail-side, 1) * 8px - 6px);
+  left: -13px;
+  width: 26px;
+  height: 12px;
+  clip-path: path("M9.4 3.4C11.4 3.6 12.8 1.2 16.6.6C21.6-.2 25.6 2.2 25.6 5.6C25.6 9.4 21.8 11.6 17.2 11C13.6 10.6 12 9.2 9.4 9.4ZM7.8 3C7.8 2.4 7.4 2.2 6.6 2.1C2.8 1.8.6 3.4.6 6.1C.6 8.8 2.8 10.4 6.6 10.1C7.4 10 7.8 9.8 7.8 9.2Z");
+  transform: scaleY(var(--trail-side, 1));
+}
+
+/* Footprints in ash: a pale patch of trodden ash, the print in it, and embers the step woke. */
+.table-token-trail--dystopia-pack--ashprints::before {
+  top: calc(var(--trail-side, 1) * 8px - 11px);
+  left: -19px;
+  width: 38px;
+  height: 22px;
+  background:
+    radial-gradient(circle at 10% 34%, #ffb25a 0 0.9px, transparent 1.7px),
+    radial-gradient(circle at 88% 80%, #ff8a3a 0 1px, transparent 1.9px),
+    radial-gradient(circle at 60% 6%, var(--trail-mark-color) 0 1.1px, transparent 2px),
+    radial-gradient(closest-side, rgba(222, 216, 208, 0.95), rgba(190, 183, 174, 0.75) 66%, transparent);
+  border-radius: 50%;
+}
+
+.table-token-trail--dystopia-pack--ashprints::after {
+  background: linear-gradient(90deg, #4a403a, #332b27);
+}
+
+/* Boot prints in oil: wet black with a tread and a thin film of colours, edged in light for dark
+   maps. */
+.table-token-trail--dystopia-pack--oilprints {
+  filter: drop-shadow(0 0 0.8px rgba(226, 236, 250, 0.9));
+}
+
+.table-token-trail--dystopia-pack--oilprints::before {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 2.6px, rgba(176, 186, 204, 0.5) 2.6px 3.5px),
+    linear-gradient(124deg, transparent 46%, rgba(64, 196, 214, 0.6) 54%, rgba(176, 84, 214, 0.6) 62%, rgba(232, 178, 64, 0.5) 69%, transparent 77%),
+    color-mix(in srgb, var(--trail-mark-color) 18%, #101016);
+}
+
+/* Pixels: square blocks that break off and drop away in steps. */
+.table-token-trail--dystopia-pack--pixels {
+  transform: scale(calc(1 / var(--trail-scale, 1))) translate(var(--trail-dx, 0px), var(--trail-dy, 0px));
+  filter: drop-shadow(0 0 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.7));
+}
+
+.table-token-trail--dystopia-pack--pixels::before,
+.table-token-trail--dystopia-pack--pixels::after {
+  width: 7px;
+  height: 7px;
+  background: var(--trail-mark-color);
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: steps(4, end);
+  animation-fill-mode: both;
+}
+
+.table-token-trail--dystopia-pack--pixels::before {
+  top: -4px;
+  left: -4px;
+  box-shadow: 7px -7px 0 -1.5px color-mix(in srgb, var(--trail-mark-color) 50%, #ffffff);
+  animation-name: dp-trail-drop;
+}
+
+.table-token-trail--dystopia-pack--pixels::after {
+  top: 5px;
+  left: calc(var(--trail-side, 1) * 8px - 2px);
+  width: 4px;
+  height: 4px;
+  opacity: 0.85;
+  animation-name: dp-trail-break;
+}
+
+@keyframes dp-trail-drop {
+  from { transform: translateY(0); }
+  to { transform: translateY(14px) scale(0.45); }
+}
+
+@keyframes dp-trail-break {
+  from { transform: translate(0, 0); }
+  to { transform: translate(calc(var(--trail-side, 1) * 12px), 4px); }
+}
+
+/* Survey dots: a fix with its corners, and the dashes that join it to the next. */
+.table-token-trail--dystopia-pack--tracked {
+  filter: drop-shadow(0 0 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.85));
+}
+
+.table-token-trail--dystopia-pack--tracked::before {
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  --dp-line: linear-gradient(var(--trail-mark-color), var(--trail-mark-color));
+  background:
+    radial-gradient(circle, #ffffff 0 1.4px, var(--trail-mark-color) 1.8px 3px, transparent 3.5px),
+    var(--dp-line) 0 0 / 5px 1.5px no-repeat, var(--dp-line) 0 0 / 1.5px 5px no-repeat,
+    var(--dp-line) 100% 0 / 5px 1.5px no-repeat, var(--dp-line) 100% 0 / 1.5px 5px no-repeat,
+    var(--dp-line) 0 100% / 5px 1.5px no-repeat, var(--dp-line) 0 100% / 1.5px 5px no-repeat,
+    var(--dp-line) 100% 100% / 5px 1.5px no-repeat, var(--dp-line) 100% 100% / 1.5px 5px no-repeat;
+}
+
+.table-token-trail--dystopia-pack--tracked::after {
+  top: -0.75px;
+  left: 10px;
+  width: 12px;
+  height: 1.5px;
+  background: repeating-linear-gradient(90deg, var(--trail-mark-color) 0 3px, transparent 3px 5px);
+}
+
+/* ---- Path motions (paths.js): the core sets the classes and pauses them with the page --------- */
+
+.table-path-anim--dp-datapulse,
+.table-path-anim--dp-patrol,
+.table-path-anim--dp-scan {
+  pointer-events: none;
+  animation-timing-function: linear;
+}
+
+.table-path-anim--dp-datapulse { animation-name: dp-path-datapulse; }
+.table-path-anim--dp-patrol { animation-name: dp-path-patrol; }
+.table-path-anim--dp-scan { animation-name: dp-path-scan; }
+
+@keyframes dp-path-datapulse {
+  0% { stroke-dashoffset: var(--dp-from, 0.1); }
+  78%, 100% { stroke-dashoffset: -1; }
+}
+
+@keyframes dp-path-patrol {
+  0%, 5% { stroke-dashoffset: var(--dp-from, 0); }
+  45%, 55% { stroke-dashoffset: var(--dp-to, -0.95); }
+  95%, 100% { stroke-dashoffset: var(--dp-from, 0); }
+}
+
+@keyframes dp-path-scan {
+  0% { stroke-dashoffset: var(--dp-from, 0.1); }
+  70%, 100% { stroke-dashoffset: -1; }
+}
+
+/* A stamp, or the whole line, out of place for a moment: two jumps in three or four seconds. */
+.table-path-anim--dp-glitch,
+.table-path-anim--dp-glitch-line {
+  animation-timing-function: steps(1, end);
+}
+
+.table-path-anim--dp-glitch { animation-name: dp-path-glitch; }
+.table-path-anim--dp-glitch-line { animation-name: dp-path-glitch-line; }
+
+@keyframes dp-path-glitch {
+  0%, 100% { opacity: 1; transform: none; }
+  58% { opacity: 0.7; transform: translateX(26%) skewX(-18deg); }
+  68% { opacity: 1; transform: none; }
+  80% { opacity: 0.55; transform: translateX(-20%) scaleY(0.6); }
+  90% { opacity: 1; transform: none; }
+}
+
+@keyframes dp-path-glitch-line {
+  0%, 100% { opacity: 1; transform: none; }
+  55% { opacity: 0.8; transform: translateX(var(--dp-jump, 5px)) skewX(-2deg); }
+  65% { transform: translateX(calc(var(--dp-jump, 5px) * -0.6)); }
+  75% { opacity: 1; transform: none; }
+}
+
+/* Embers breathing. */
+.table-path-anim--dp-smoulder { animation-name: dp-path-smoulder; }
+.table-path-anim--dp-smoulder-line { animation-name: dp-path-smoulder-line; }
+
+.dp-path-glow {
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+@keyframes dp-path-smoulder {
+  0%, 100% { opacity: 0.45; }
+  35% { opacity: 0.8; }
+  50% { opacity: 0.68; }
+  70% { opacity: 1; }
+}
+
+@keyframes dp-path-smoulder-line {
+  0%, 100% { opacity: 0.05; }
+  35% { opacity: 0.42; }
+  50% { opacity: 0.32; }
+  68% { opacity: 0.62; }
+}
+
+/* Without motion the lights that only run along a path are left out. */
+@media (prefers-reduced-motion: reduce) {
+  .dp-path-runner { display: none; }
+}

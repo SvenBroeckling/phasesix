@@ -1,4 +1,4 @@
-"""PhaseSix's own table plugins (``TABLE_HOST_PLUGIN_DIRS``): every folder is a plugin the
+"""The table plugins PhaseSix ships (``TABLE_HOST_PLUGIN_DIRS``): every folder is a plugin the
 server accepts, the ones every table needs are on, and collectstatic serves their files.
 
 Their client code has node tests of its own (``plugins/<id>/tests``, run with
@@ -11,14 +11,14 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core import checks
 from django.test import SimpleTestCase, override_settings
-from taflor_server import bundled
+from taflor_server import bundled, protocol
 
 from apps.table_phasesix import brand
 
-#: The plugins every PhaseSix table needs: its dice, its brand skins and the sea pack, whose ids
-#: the production tables use (plan-migration.md, D18). Until Taflor's game locks (M2) every
-#: bundled and host plugin is on for every table, so being loaded is being on.
-REQUIRED = ("phasesix", "skin-phasesix", "sea-pack")
+#: The plugins every PhaseSix table needs: its dice, its brand skins, the dystopia pack and the
+#: sea pack, whose ids the production tables use (plan-migration.md, D18). Until Taflor's game
+#: locks (M2) every bundled and host plugin is on for every table, so being loaded is being on.
+REQUIRED = ("phasesix", "skin-phasesix", "dystopia-pack", "sea-pack")
 
 
 def host_plugin_folders():
@@ -35,7 +35,8 @@ class HostPluginTests(SimpleTestCase):
     def test_every_plugin_folder_passes_the_servers_checks(self):
         folders = host_plugin_folders()
         self.assertEqual(
-            [folder.name for folder in folders], ["phasesix", "skin-phasesix"]
+            [folder.name for folder in folders],
+            ["dystopia-pack", "phasesix", "skin-phasesix"],
         )
         # The checks the server runs when it starts (manifest schema, files, ids, order),
         # with Taflor's bundled plugins, so a clash of ids shows too.
@@ -46,7 +47,7 @@ class HostPluginTests(SimpleTestCase):
                 self.assertIn(folder.name, ids)
                 self.assertIn(folder.name, bundled.plugin_ids())
 
-    def test_every_table_gets_the_dice_the_brand_skins_and_the_sea_pack(self):
+    def test_every_table_gets_the_dice_the_brand_skins_and_the_packs(self):
         for plugin in REQUIRED:
             with self.subTest(plugin=plugin):
                 self.assertIn(plugin, bundled.plugin_ids())
@@ -55,6 +56,11 @@ class HostPluginTests(SimpleTestCase):
         for name in brand.TABLE_BRANDS.values():
             with self.subTest(skin=name):
                 self.assertIn(f"{brand.SKIN_PLUGIN}:{name}", bundled.ids("skins"))
+        # The server reads this list for every marker. A bundled style whose group it
+        # doesn't know raises here, and then no marker at all can be placed.
+        markers = protocol.marker_styles()
+        self.assertIn("dystopia-pack:camera", markers["position"])
+        self.assertIn("dystopia-pack:jammer", markers["effect"])
 
     def test_collectstatic_copies_the_plugins_but_not_their_tests(self):
         listed = {

@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- Every table has the new dystopia pack: dice and dice effects, frames for tokens and images,
+  table effects, fog, markers, paths, note papers with their fonts, cloths, pings, cursors and
+  trails for neon cities, ministries and burnt books. It is always on and needs no installation.
+
 ## [0.17.0] - 2026-12-15
 
 ### Table
