@@ -1,6 +1,6 @@
 """The scene of the "Try the table" sandbox (``table:sandbox``, ``views.pages.SandboxView``).
 
-Taflor's demo table (taflor.org/demo/, ``website/demo/scene.js`` at Taflor 1.6.0) with PhaseSix
+Taflor's demo table (taflor.org/demo/, ``website/demo/scene.js`` at Taflor 1.7.0) with PhaseSix
 characters and foes as its tokens. On stormy nights someone hangs a lantern on the cliffs above
 the fishing village of Kesterby, and ships run onto the rocks below. The first view shows a note
 that says what to try and the battlemap of the wreckers' sea cave: three heroes on the jetty, a
@@ -22,9 +22,9 @@ The cells, sizes and layouts are ``scene.js``'s. Every object comes in the table
 import math
 
 from django.templatetags.static import static
-from django.utils.translation import get_language, pgettext
 from django.utils.translation import gettext as _
-from taflor_server.note_markup import note_html
+from django.utils.translation import pgettext
+from taflor_server import api
 
 #: The sandbox's token source provider: its tokens link no record of the site.
 PROVIDER = "sandbox"
@@ -81,18 +81,19 @@ PICTURE_ASIDE = 200
 LAST_PICTURE_ROW = 7.1
 #: The line under the battlemap that says where the artwork comes from.
 CREDIT_HEIGHT = 28
-#: The "Try this" note's width, and its height for the game master's and the player's list
-#: (the player's is shorter) by language: the texts' length in the skins' note font, with
-#: some room. ``scene.js`` has (360, 580) and (360, 530) for its English in another font.
-NOTE_WIDTH = 360
-NOTE_HEIGHTS = {"en": (610, 560), "de": (760, 660)}
+#: The "Try this" note's width and least height, as ``scene.js`` has it: the table makes the
+#: note taller until its whole text shows, in every language and font.
+NOTE_SIZE = (360, 440)
 
 #: Token border colours by kind, as ``providers.tokens.BORDER_COLORS``.
 BORDERS = {"character": "#3d8bfd", "foe": "#dc3545"}
 BORDER_WIDTH = 3
 
-#: The scene's own roll in the bar (``SandboxRoll``), rolled by the browser's dice system.
+#: The scene's own roll in the bar (``SandboxRoll``).
 ROLL_EXPRESSION = "4d6"
+#: The dice system every roll of the page rolls with (the bar's roll, initiative):
+#: the ``diceSystems`` entry of PhaseSix's table plugin (``plugins/phasesix/main.js``).
+DICE_SYSTEM = "phasesix:phasesix"
 
 # ---- The tokens -------------------------------------------------------------------------
 # Public characters and foes of phasesix.org: (id, name, image, health, initiative dice,
@@ -302,7 +303,7 @@ def note(object_id, name, text, box, z, **look):
         height,
         z,
         data={"text": text, **look},
-        html=note_html(text),
+        html=api.note_html(text),
     )
 
 
@@ -318,7 +319,7 @@ def gm_info(object_id, name, text, at, z, icon):
         z,
         hidden=True,
         data={"text": text, "icon": icon, "section": False},
-        html=note_html(text),
+        html=api.note_html(text),
     )
 
 
@@ -587,14 +588,6 @@ def way_objects():
     return objects
 
 
-def note_height(as_player):
-    """The "Try this" note's height in the active language (English for one without its
-    own)."""
-    language = (get_language() or "en").split("-")[0]
-    gm, player = NOTE_HEIGHTS.get(language, NOTE_HEIGHTS["en"])
-    return player if as_player else gm
-
-
 def views(note_size):
     """Where the camera starts: ``landscape``, ``portrait`` and ``small_landscape`` are the
     world boxes it fits first, ``*_objects`` move objects for that layout."""
@@ -664,11 +657,10 @@ def saved_views():
 def scene(as_player):
     """The sandbox's part of the page config for the GM or, with ``as_player``, a player:
     ``table``, ``me``, ``objects``, ``views``, ``saved_views``, ``sources``, ``players``,
-    ``looks`` and ``roll``."""
+    ``looks``, ``roll`` and ``dice_system``."""
     heroes = hero_sources()
     foe_list = foe_sources()
-    note_size = (NOTE_WIDTH, note_height(as_player))
-    note_left = MAP_LEFT - GAP - note_size[0]
+    note_left = MAP_LEFT - GAP - NOTE_SIZE[0]
     objects = battlemap_objects()
     objects.insert(
         1,
@@ -676,7 +668,7 @@ def scene(as_player):
             "sandbox-note-try",
             _("Try this"),
             player_text() if as_player else try_text(),
-            (note_left, MAP_TOP, *note_size),
+            (note_left, MAP_TOP, *NOTE_SIZE),
             1,
         ),
     )
@@ -721,9 +713,10 @@ def scene(as_player):
             else {"user_id": GM_ID, "is_gm": True, "role": "gm"}
         ),
         "objects": objects,
-        "views": views(note_size),
+        "views": views(NOTE_SIZE),
         "saved_views": saved_views(),
-        "sources": heroes + foe_list,
+        # A player's page never shows the hidden foe, so it doesn't get her source either.
+        "sources": heroes + (foe_list[:visible] if as_player else foe_list),
         "players": [{"user_id": PLAYER_ID, "name": f"{player_name} ({names})"}],
         "looks": {
             "gm": "classic",
@@ -731,4 +724,5 @@ def scene(as_player):
             "frames": {str(PLAYER_ID): "token-frames:crystal"},
         },
         "roll": {"header": _("Test roll"), "expression": ROLL_EXPRESSION},
+        "dice_system": DICE_SYSTEM,
     }

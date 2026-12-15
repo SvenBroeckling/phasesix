@@ -862,6 +862,8 @@ class SandboxTests(TestCase):
             ],
         )
         self.assertIn("Try this", objects["sandbox-note-try"]["html"])
+        # Every roll rolls PhaseSix dice: the plugin's entry (``test_plugins``).
+        self.assertEqual(config["dice_system"], "phasesix:phasesix")
         # Every picture ships as a static file: the page reads nothing from the database.
         for url in {obj["url"] for obj in objects.values() if obj["url"]}:
             with self.subTest(url=url):
@@ -877,6 +879,11 @@ class SandboxTests(TestCase):
         self.assertEqual(
             {obj["id"] for obj in config["objects"]},
             set(objects) - hidden,
+        )
+        # Nor the hidden foe's source.
+        self.assertEqual(
+            [source["name"] for source in config["sources"]],
+            [token["name"] for token in tokens[:-1]],
         )
         self.assertIn(
             "You are a player now",

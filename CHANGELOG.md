@@ -6,6 +6,13 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- PhaseSix runs on Taflor 1.7.0. A paper note grows until its whole text shows, and you can
+  resize it freely.
+- "Try the table" rolls PhaseSix dice, in the test roll in the bar and for initiative. The bar
+  above "Try the table" and above the preview of a master plot's table takes the colours of the
+  brand's table.
+
 ## [0.16.0] - 2026-12-15
 
 ### Table

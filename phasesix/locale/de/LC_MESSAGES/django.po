@@ -15552,7 +15552,7 @@ msgid ""
 msgstr ""
 "Maud, die Witwe des alten Hafenmeisters von Kesterby, hängt sie dort auf. "
 "Die Schiffe halten sie für das Hafenlicht und laufen auf die Felsen "
-"darunter. Letzte Woche traf es die *Grey Heron*, was von ihr übrig ist, "
+"darunter. Letzte Woche traf es die *Grey Heron*. Was von ihr übrig ist, "
 "liegt in der Höhle."
 
 #: apps/table_phasesix/sandbox.py:218
