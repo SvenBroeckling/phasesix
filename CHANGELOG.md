@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-15
+
 ### Table
 - PhaseSix runs on Taflor 1.7.0. A paper note grows until its whole text shows, and you can
   resize it freely.
@@ -344,7 +346,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.16.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.17.0...main
+[0.17.0]: https://lorebase.eu/sven/phasesix/compare/0.16.0...0.17.0
 [0.16.0]: https://lorebase.eu/sven/phasesix/compare/0.15.0...0.16.0
 [0.15.0]: https://lorebase.eu/sven/phasesix/compare/0.14.1...0.15.0
 [0.14.1]: https://lorebase.eu/sven/phasesix/compare/0.14.0...0.14.1
