@@ -11,6 +11,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The table names a few things the way the rest of it does: the permission for 3D props is now
   called "3D objects" ("3D-Objekte" in German), what players may measure is "Measurements", and
   the English labels use British spelling ("Licence", "centres").
+- "Try the table" is back (/table/try/, linked in the footer and on the start page): Taflor's
+  demo adventure in the wreckers' sea cave below Kesterby, with PhaseSix characters and foes as
+  tokens, in English and German. It runs in the browser without an account, as the game master
+  or, with "Player", as a player, and nothing is saved.
 
 ## [0.15.0] - 2026-12-12
 

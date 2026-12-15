@@ -15,7 +15,6 @@
 {% block header %}{% endblock %}
 
 {% block raw_content %}
-  {# The sandbox comes with VD1; until then its links stay hidden. #}
   {% url 'table:sandbox' as sandbox_url %}
   {% create_character_url as character_create_url %}
   {% create_campaign_url as campaign_create_url %}

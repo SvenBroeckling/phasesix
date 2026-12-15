@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 17:49+0000\n"
+"POT-Creation-Date: 2026-12-15 03:07+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1973,6 +1973,7 @@ msgstr "Kampagne beitreten"
 
 #: apps/campaigns/templates/campaigns/_actions.html:22
 #: apps/campaigns/templates/campaigns/_actions.html:26
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:36
 msgid "Roll dice"
 msgstr "Würfeln"
 
@@ -4989,6 +4990,7 @@ msgid "Login"
 msgstr "Anmelden"
 
 #: apps/characters/templates/_main_nav.html:262
+#: apps/table_phasesix/views/pages.py:369
 msgctxt "short navigation button"
 msgid "Sign up"
 msgstr "Registrieren"
@@ -5035,6 +5037,7 @@ msgstr "Erstelle einen Charakter"
 #: apps/portal/templates/portal/index/_newcomers.html:49
 #: apps/portal/templates/portal/index/_tour.html:87
 #: apps/portal/templates/portal/index/_welcome.html:22
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:7
 #: templates/django_registration/activation_complete.html:85
 #: templates/django_registration/activation_complete.html:92
 msgid "Try the table"
@@ -7418,6 +7421,7 @@ msgid "Minus"
 msgstr "Minus"
 
 #: apps/characters/templates/characters/sidebar/attribute.html:18
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:41
 msgid "Reset"
 msgstr "Zurücksetzen"
 
@@ -13062,6 +13066,7 @@ msgstr ""
 #: apps/portal/templates/portal/wrapup/_record_card.html:24
 #: apps/table_phasesix/defaults.py:175
 #: apps/table_phasesix/templates/table_phasesix/_table_create_card.html:9
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:31
 msgid "Game master"
 msgstr "Spielleitung"
 
@@ -15367,7 +15372,7 @@ msgstr "3D-Objekte"
 
 #: apps/table_phasesix/host.py:367
 #: apps/table_phasesix/templates/table_phasesix/preview.html:9
-#: apps/table_phasesix/views/pages.py:287
+#: apps/table_phasesix/views/pages.py:288
 msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
@@ -15436,6 +15441,197 @@ msgstr "Wiki-Bild"
 #: apps/table_phasesix/providers/world.py:132
 msgid "Wiki text"
 msgstr "Wiki-Text"
+
+#: apps/table_phasesix/sandbox.py:110
+msgid "Coastal Smuggler"
+msgstr "Küstenschmuggler"
+
+#: apps/table_phasesix/sandbox.py:135
+msgid ""
+"*On stormy nights someone hangs a lantern on the cliffs above Kesterby, and "
+"ships steer for it onto the rocks. The heroes have climbed down to the sea "
+"cave below to find out who.*"
+msgstr ""
+"*In stürmischen Nächten hängt jemand eine Laterne an die Klippen über "
+"Kesterby, und die Schiffe halten darauf zu, bis sie auf die Felsen laufen. "
+"Die Helden sind in die Meereshöhle darunter hinabgestiegen, um "
+"herauszufinden, wer es ist.*"
+
+#: apps/table_phasesix/sandbox.py:144
+msgid "**Try this**"
+msgstr "**Probiere das aus**"
+
+#: apps/table_phasesix/sandbox.py:148 apps/table_phasesix/sandbox.py:173
+msgid "- Drag a hero. The fog of war clears where the heroes go."
+msgstr ""
+"- Zieh einen Helden. Wo die Helden hingehen, lichtet sich der Kriegsnebel."
+
+#: apps/table_phasesix/sandbox.py:149 apps/table_phasesix/sandbox.py:178
+msgid "- Measure: press **M** or the ruler button, then drag."
+msgstr "- Messen: Drück **M** oder den Lineal-Knopf und zieh dann."
+
+#: apps/table_phasesix/sandbox.py:150 apps/table_phasesix/sandbox.py:179
+msgid "- **Roll dice** in the bar above."
+msgstr "- **Würfeln** in der Leiste oben."
+
+#: apps/table_phasesix/sandbox.py:151
+msgid "- Right-click a token (on a phone: hold it) to start a combat round."
+msgstr ""
+"- Ein Rechtsklick auf ein Token (am Handy: gedrückt halten) beginnt eine "
+"Kampfrunde."
+
+#: apps/table_phasesix/sandbox.py:153
+msgid ""
+"- **Add** in the bar below puts notes, paths, dice and more on the table."
+msgstr ""
+"- Mit **Hinzufügen** in der Leiste unten legst du Notizen, Pfade, Würfel und "
+"mehr auf den Tisch."
+
+#: apps/table_phasesix/sandbox.py:156
+msgid ""
+"- The round pins are GM info, and the dimmed foe is hidden. Switch to "
+"**Player** to see what your players see."
+msgstr ""
+"- Die runden Pins sind Spielleiter-Infos, der abgedunkelte Gegner ist "
+"verborgen. Wechsle zu **Spieler**, um zu sehen, was deine Spieler sehen."
+
+#: apps/table_phasesix/sandbox.py:159 apps/table_phasesix/sandbox.py:184
+msgid "- **Saved views** in the bar below jumps to the way down to the cave."
+msgstr ""
+"- Über **Gespeicherte Ansichten** in der Leiste unten kommst du zum Weg "
+"hinunter zur Höhle."
+
+#: apps/table_phasesix/sandbox.py:161 apps/table_phasesix/sandbox.py:186
+msgid "Everything stays in your browser."
+msgstr "Alles bleibt in deinem Browser."
+
+#: apps/table_phasesix/sandbox.py:169
+msgid "**You are a player now**"
+msgstr "**Jetzt bist du Spieler**"
+
+#: apps/table_phasesix/sandbox.py:175
+msgid ""
+"- What the game master hid is gone: a foe, the GM info, whatever lies in the "
+"fog."
+msgstr ""
+"- Was die Spielleitung verborgen hat, ist weg: ein Gegner, die Spielleiter-"
+"Infos und alles, was im Nebel liegt."
+
+#: apps/table_phasesix/sandbox.py:181
+msgid ""
+"- Hold the mouse button or your finger on a spot: everyone at the table sees "
+"the ping."
+msgstr ""
+"- Halte die Maustaste oder den Finger auf eine Stelle gedrückt: Alle am "
+"Tisch sehen den Ping."
+
+#: apps/table_phasesix/sandbox.py:195
+msgid ""
+"Maud Garrow waits in the tunnel with a loaded crossbow. When a hero picks up "
+"the lantern on the hatch cover, she shoots and runs up the tunnel to the "
+"clifftop."
+msgstr ""
+"Maud Garrow wartet mit gespannter Armbrust im Tunnel. Sobald ein Held die "
+"Laterne von der Lukenabdeckung nimmt, schießt sie und flieht durch den "
+"Tunnel hinauf auf die Klippe."
+
+#: apps/table_phasesix/sandbox.py:200
+msgid ""
+"**Only you see this pin.** Her token is hidden too: right-click it and "
+"choose **Show to players** when she steps out. Double-click a pin to edit it."
+msgstr ""
+"**Nur du siehst diesen Pin.** Auch ihr Token ist verborgen: Klick es mit "
+"rechts an und wähle **Spielern zeigen**, wenn sie hervortritt. Mit einem "
+"Doppelklick bearbeitest du einen Pin."
+
+#: apps/table_phasesix/sandbox.py:210
+msgid ""
+"Maud, the widow of Kesterby's old harbour master, hangs it there. Ships take "
+"it for the harbour light and steer onto the rocks below. Last week it was "
+"the *Grey Heron*, and what is left of her lies in the cave."
+msgstr ""
+"Maud, die Witwe des alten Hafenmeisters von Kesterby, hängt sie dort auf. "
+"Die Schiffe halten sie für das Hafenlicht und laufen auf die Felsen "
+"darunter. Letzte Woche traf es die *Grey Heron*, was von ihr übrig ist, "
+"liegt in der Höhle."
+
+#: apps/table_phasesix/sandbox.py:218
+msgid ""
+"Bram the cooper buys the wreckers' barrels and paints over the ships' marks. "
+"If the heroes bring Maud back, the village pays them 30 silver, and Bram "
+"leaves for Saltby before dawn."
+msgstr ""
+"Bram, der Böttcher, kauft den Strandräubern die Fässer ab und übermalt die "
+"Zeichen der Schiffe. Bringen die Helden Maud zurück, zahlt ihnen das Dorf 30 "
+"Silberstücke, und Bram bricht noch vor dem Morgengrauen nach Saltby auf."
+
+#: apps/table_phasesix/sandbox.py:226
+msgid ""
+"Map and pictures: AI-generated with FLUX.3 [klein], CC0 1.0 by Sven Bröckling"
+msgstr ""
+"Karte und Bilder: KI-generiert mit FLUX.3 [klein], CC0 1.0 von Sven Bröckling"
+
+#: apps/table_phasesix/sandbox.py:238
+msgid "What happens next"
+msgstr "Wie es weitergeht"
+
+#: apps/table_phasesix/sandbox.py:242
+msgid "The lantern on the cliff"
+msgstr "Die Laterne auf der Klippe"
+
+#: apps/table_phasesix/sandbox.py:244
+msgid "Who hangs the lantern"
+msgstr "Wer die Laterne aufhängt"
+
+#: apps/table_phasesix/sandbox.py:246
+msgid "The stair to the cave"
+msgstr "Die Treppe zur Höhle"
+
+#: apps/table_phasesix/sandbox.py:474
+msgid "The wreckers' cave"
+msgstr "Die Höhle der Strandräuber"
+
+#: apps/table_phasesix/sandbox.py:500
+msgid "Maud in the tunnel"
+msgstr "Maud im Tunnel"
+
+#: apps/table_phasesix/sandbox.py:508
+msgid "Bow shot"
+msgstr "Bogenschuss"
+
+#: apps/table_phasesix/sandbox.py:517
+msgid "Artwork"
+msgstr "Bildnachweis"
+
+#: apps/table_phasesix/sandbox.py:576 apps/table_phasesix/sandbox.py:646
+msgid "The way down"
+msgstr "Der Weg hinunter"
+
+#: apps/table_phasesix/sandbox.py:639
+msgctxt "table"
+msgid "Battlemap"
+msgstr "Kampfkarte"
+
+#: apps/table_phasesix/sandbox.py:667
+msgid "Try this"
+msgstr "Probiere das aus"
+
+#: apps/table_phasesix/sandbox.py:692
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:32
+msgctxt "table"
+msgid "Player"
+msgstr "Spieler"
+
+#: apps/table_phasesix/sandbox.py:696
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:27
+#: apps/table_phasesix/views/pages.py:357
+msgctxt "table"
+msgid "Sandbox"
+msgstr "Sandkasten"
+
+#: apps/table_phasesix/sandbox.py:723
+msgid "Test roll"
+msgstr "Probewurf"
 
 #: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:13
 #: apps/table_phasesix/templates/table_phasesix/_open_table_action.html:65
@@ -15523,6 +15719,30 @@ msgstr "Spoiler zeigen"
 msgid "Hide spoilers"
 msgstr "Spoiler verbergen"
 
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:9
+msgid ""
+"Move tokens, measure distances, run a combat round and roll 3D dice right in "
+"your browser, no account needed. Nothing is saved."
+msgstr ""
+"Bewege Tokens, miss Entfernungen, spiel eine Kampfrunde und würfle mit 3D-"
+"Würfeln direkt im Browser, ganz ohne Konto. Gespeichert wird nichts."
+
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:27
+msgid "nothing is saved"
+msgstr "nichts wird gespeichert"
+
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:30
+msgid "Play as"
+msgstr "Spielen als"
+
+#: apps/table_phasesix/templates/table_phasesix/sandbox.html:49
+msgid ""
+"The table needs JavaScript. It runs entirely in your browser and sends "
+"nothing anywhere."
+msgstr ""
+"Der Spieltisch braucht JavaScript. Er läuft ganz in deinem Browser und "
+"sendet nichts."
+
 #: apps/table_phasesix/templates/table_phasesix/table_list.html:4
 #: apps/table_phasesix/templates/table_phasesix/table_list.html:5
 #: phasesix/settings.py:661
@@ -15556,14 +15776,28 @@ msgstr ""
 msgid "Once your game master sets one up, you will find it here."
 msgstr "Sobald deine Spielleitung einen anlegt, findest du ihn hier."
 
-#: apps/table_phasesix/views/pages.py:51
+#: apps/table_phasesix/views/pages.py:52
 msgctxt "table"
 msgid "Name"
 msgstr "Name"
 
-#: apps/table_phasesix/views/pages.py:328
+#: apps/table_phasesix/views/pages.py:329
 msgid "Token not found."
 msgstr "Token nicht gefunden."
+
+#: apps/table_phasesix/views/pages.py:364
+#: templates/django_registration/activation_complete.html:56
+#: templates/django_registration/activation_complete.html:63
+msgid "Start a campaign"
+msgstr "Kampagne starten"
+
+#: apps/table_phasesix/views/pages.py:365
+msgid "New campaign"
+msgstr "Neue Kampagne"
+
+#: apps/table_phasesix/views/pages.py:368
+msgid "Sign up to play for real"
+msgstr "Registrieren und richtig spielen"
 
 #: apps/table_phasesix/views/panels.py:208
 msgid "Down"
@@ -17247,11 +17481,6 @@ msgstr ""
 msgid "Game masters"
 msgstr "Spielleitung"
 
-#: templates/django_registration/activation_complete.html:56
-#: templates/django_registration/activation_complete.html:63
-msgid "Start a campaign"
-msgstr "Kampagne starten"
-
 #: templates/django_registration/activation_complete.html:59
 msgid ""
 "Tell your own story: prepare plots, NPCs and foes, then invite your friends "
@@ -17946,10 +18175,6 @@ msgstr "Seitenaktionen"
 #~ msgstr "Spielleitung"
 
 #~ msgctxt "table"
-#~ msgid "Player"
-#~ msgstr "Spieler"
-
-#~ msgctxt "table"
 #~ msgid "Viewer"
 #~ msgstr "Zuschauer"
 
@@ -18325,10 +18550,6 @@ msgstr "Seitenaktionen"
 #~ msgctxt "table"
 #~ msgid "Dice log: {count} new rolls"
 #~ msgstr "Würfelprotokoll: {count} neue Würfe"
-
-#~ msgctxt "table"
-#~ msgid "Battlemap"
-#~ msgstr "Kampfkarte"
 
 #~ msgctxt "table"
 #~ msgid "Use as battlemap"
@@ -21030,10 +21251,6 @@ msgstr "Seitenaktionen"
 #~ msgstr "Ruhig"
 
 #~ msgctxt "table"
-#~ msgid "The style's own"
-#~ msgstr "Wie der Stil"
-
-#~ msgctxt "table"
 #~ msgid "Step by step"
 #~ msgstr "Schritt für Schritt"
 
@@ -22794,12 +23011,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Area of effect"
 #~ msgstr "Effektbereich"
 
-#~ msgid "Bow shot"
-#~ msgstr "Bogenschuss"
-
-#~ msgid "The lurker's reach"
-#~ msgstr "Reichweite des Lauerers"
-
 #~ msgid "Loose rubble"
 #~ msgstr "Loses Geröll"
 
@@ -22839,9 +23050,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Wanted"
 #~ msgstr "Gesucht"
 
-#~ msgid "Try this"
-#~ msgstr "Probiere das aus"
-
 #~ msgid "The gate"
 #~ msgstr "Das Tor"
 
@@ -22853,19 +23061,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Sandbox"
 #~ msgstr "Sandkasten"
-
-#~ msgid "Test roll"
-#~ msgstr "Probewurf"
-
-#~ msgctxt "table"
-#~ msgid "Sandbox"
-#~ msgstr "Sandkasten"
-
-#~ msgid "New campaign"
-#~ msgstr "Neue Kampagne"
-
-#~ msgid "Sign up to play for real"
-#~ msgstr "Registrieren und richtig spielen"
 
 #~ msgid "a saved view must be an object with id, name, x, y and scale"
 #~ msgstr ""
@@ -22954,19 +23149,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Powered by Poly Haven"
 #~ msgstr "Powered by Poly Haven"
-
-#~ msgid ""
-#~ "Move tokens, measure distances, run a combat round and roll 3D dice right "
-#~ "in your browser, no account needed. Nothing is saved."
-#~ msgstr ""
-#~ "Bewege Tokens, miss Entfernungen, spiel eine Kampfrunde und würfle mit 3D-"
-#~ "Würfeln direkt im Browser, ganz ohne Konto. Gespeichert wird nichts."
-
-#~ msgid "nothing is saved"
-#~ msgstr "nichts wird gespeichert"
-
-#~ msgid "Play as"
-#~ msgstr "Spielen als"
 
 #~ msgid "Unsupported image format."
 #~ msgstr "Nicht unterstütztes Bildformat."
@@ -23973,9 +24155,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Who can see the foes"
 #~ msgstr "Wer die Gegner sieht"
-
-#~ msgid "Who can see the locations"
-#~ msgstr "Wer die Orte sieht"
 
 #~ msgid "Who can see the handouts"
 #~ msgstr "Wer die Handouts sieht"
