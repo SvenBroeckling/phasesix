@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-16
+
 ### Table
 - Every table has the new dystopia pack: dice and dice effects, frames for tokens and images,
   table effects, fog, markers, paths, note papers with their fonts, cloths, pings, cursors and
@@ -351,7 +353,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.17.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.18.0...main
+[0.18.0]: https://lorebase.eu/sven/phasesix/compare/0.17.0...0.18.0
 [0.17.0]: https://lorebase.eu/sven/phasesix/compare/0.16.0...0.17.0
 [0.16.0]: https://lorebase.eu/sven/phasesix/compare/0.15.0...0.16.0
 [0.15.0]: https://lorebase.eu/sven/phasesix/compare/0.14.1...0.15.0
