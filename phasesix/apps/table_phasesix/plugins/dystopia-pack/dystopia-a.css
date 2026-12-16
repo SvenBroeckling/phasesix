@@ -1,0 +1,335 @@
+/* dystopia-pack: the looks on the map (tokenFrames.js, imageFrames.js, markers.json).
+ *
+ * Every name is used in its CSS form, `dystopia-pack--<name>`. Classes and keyframes of this file
+ * start with `dpa-`. Only transform and opacity animate. The core pauses the motion while the
+ * camera moves and stops it with reduced effects, so each resting look is a whole picture. No
+ * pulse here is faster than one in a second and a half. */
+
+/* ---- Token frames ------------------------------------------------------------------------ */
+
+.table-token[data-frame="dystopia-pack--neonsign"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 30%, #ff2ea0);
+  --tf-b: #14121f;
+  --tf-c: #fff2fb;
+  --tf-d: #5d5a74;
+  --tf-e: #28e2ff;
+  --tf-low: 0.55;
+  --tf-high: 1;
+  --tf-rest: 0.85;
+  --tf-duration: 4.5s;
+}
+
+.table-token[data-frame="dystopia-pack--tracked"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 18%, #ff3b3b);
+  --tf-b: rgba(14, 12, 14, 0.9);
+  --tf-c: #ffffff;
+  --tf-d: #7a7a80;
+  --tf-e: #ffd9d4;
+  --tf-low: 0.45;
+  --tf-high: 0.95;
+  --tf-spin-opacity: 0.9;
+  --tf-duration: 26s;
+}
+
+.table-token[data-shape="square"][data-frame="dystopia-pack--tracked"] { --tf-duration: 5s; }
+
+.table-token[data-frame="dystopia-pack--charred"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 10%, #dfcda3);
+  --tf-b: #17110d;
+  --tf-c: #ffe6a6;
+  --tf-d: #6e4320;
+  --tf-e: #ff6a16;
+  --tf-duration: 7s;
+}
+
+.table-token[data-frame="dystopia-pack--barcode"] {
+  --tf-a: #f3f2ec;
+  --tf-b: #121214;
+  --tf-c: #ffffff;
+  --tf-d: color-mix(in srgb, var(--token-color) 70%, #8b8b8b);
+  --tf-e: #ff2a2a;
+  --tf-spin-opacity: 0.85;
+  --tf-low: 0.3;
+  --tf-high: 0.85;
+  --tf-duration: 12s;
+}
+
+.table-token[data-shape="square"][data-frame="dystopia-pack--barcode"] { --tf-duration: 5s; }
+
+.table-token[data-frame="dystopia-pack--implant"] {
+  --tf-a: #9aa6b5;
+  --tf-b: #1b2029;
+  --tf-c: #eef4fa;
+  --tf-d: #55606d;
+  --tf-e: color-mix(in srgb, var(--token-color) 35%, #2ff2d4);
+  --tf-low: 0.5;
+  --tf-high: 1;
+  --tf-rest: 0.95;
+  --tf-duration: 3.6s;
+}
+
+/* ---- Image frames ------------------------------------------------------------------------ */
+
+/* Lines by default; :where keeps every rule below stronger. */
+:where(.table-image-frame[class*="if-dystopia-pack--"] path:not([fill])) { fill: none; }
+
+@keyframes dpa-swell {
+  from { opacity: 0.62; }
+  to { opacity: 1; }
+}
+
+/* Neon tubes. */
+.if-dystopia-pack--neontube .dpa-nt path { stroke-linecap: round; stroke-linejoin: round; }
+.if-dystopia-pack--neontube .dpa-nt-shadow { stroke: rgba(6, 5, 14, 0.5); }
+.if-dystopia-pack--neontube .dpa-nt-halo { opacity: 0.16; }
+.if-dystopia-pack--neontube .dpa-nt-tube.dpa-nt-a,
+.if-dystopia-pack--neontube .dpa-nt-halo.dpa-nt-a { stroke: #ff2ea0; }
+.if-dystopia-pack--neontube .dpa-nt-tube.dpa-nt-b,
+.if-dystopia-pack--neontube .dpa-nt-halo.dpa-nt-b { stroke: #28d8ff; }
+.if-dystopia-pack--neontube .dpa-nt-core.dpa-nt-a { stroke: #ffe3f3; }
+.if-dystopia-pack--neontube .dpa-nt-core.dpa-nt-b { stroke: #e4fbff; }
+.if-dystopia-pack--neontube path.dpa-nt-cap { fill: #15141d; stroke: #4a4860; stroke-width: 0.4px; }
+.if-dystopia-pack--neontube path.dpa-nt-clip { fill: #9aa1b4; stroke: #23232f; stroke-width: 0.5px; }
+.if-dystopia-pack--neontube path.dpa-nt-screw { fill: #2b2b38; }
+.if-dystopia-pack--neontube .dpa-nt-cable { stroke: #0d0c14; }
+.table-image-frame.if-dystopia-pack--neontube > .dpa-nt-glow { animation: dpa-swell 3.8s ease-in-out infinite alternate; }
+
+/* Surveillance screen. */
+.if-dystopia-pack--wallscreen .dpa-ws-case-light { stop-color: #9aa09c; }
+.if-dystopia-pack--wallscreen .dpa-ws-case { stop-color: #767c79; }
+.if-dystopia-pack--wallscreen .dpa-ws-case-dark { stop-color: #4c5150; }
+.if-dystopia-pack--wallscreen .dpa-ws-lens-light { stop-color: #5b6a7c; }
+.if-dystopia-pack--wallscreen .dpa-ws-lens { stop-color: #1a222d; }
+.if-dystopia-pack--wallscreen .dpa-ws-lens-dark { stop-color: #05070a; }
+.if-dystopia-pack--wallscreen .dpa-ws-edge { stroke: rgba(22, 25, 25, 0.85); }
+.if-dystopia-pack--wallscreen .dpa-ws-gasket { stroke: #191c1c; }
+.if-dystopia-pack--wallscreen .dpa-ws-bevel { stroke: rgba(226, 232, 226, 0.4); }
+.if-dystopia-pack--wallscreen path.dpa-ws-slot { fill: #1a1d1d; }
+.if-dystopia-pack--wallscreen path.dpa-ws-screw { fill: #b4bab5; stroke: #2a2e2d; stroke-width: 0.5px; }
+.if-dystopia-pack--wallscreen .dpa-ws-notch { stroke: #2a2e2d; }
+.if-dystopia-pack--wallscreen path.dpa-ws-plate { fill: #e7e3d4; stroke: #2a2e2d; stroke-width: 0.5px; }
+.if-dystopia-pack--wallscreen .dpa-ws-type,
+.if-dystopia-pack--hazard .dpa-hz-type {
+  fill: #1b1d1d;
+  font-family: ui-monospace, "DejaVu Sans Mono", "Courier New", monospace;
+  font-weight: 700;
+}
+.if-dystopia-pack--wallscreen path.dpa-ws-collar { fill: #2a2e2e; stroke: #c4cac5; stroke-width: 0.6px; }
+.if-dystopia-pack--wallscreen .dpa-ws-red { stop-color: #ff2a1e; stop-opacity: 0.9; }
+.if-dystopia-pack--wallscreen .dpa-ws-red--mid { stop-opacity: 0.36; }
+.if-dystopia-pack--wallscreen .dpa-ws-red--clear { stop-opacity: 0; }
+.if-dystopia-pack--wallscreen path.dpa-ws-pupil { fill: #ffd6cc; }
+.if-dystopia-pack--wallscreen .dpa-ws-shine { stroke: rgba(240, 248, 255, 0.7); stroke-linecap: round; }
+.table-image-frame.if-dystopia-pack--wallscreen > .dpa-ws-watch { animation: dpa-swell 3.2s ease-in-out infinite alternate; }
+
+/* Charred print. */
+.if-dystopia-pack--charred path.dpa-ch-shadow { fill: rgba(0, 0, 0, 0.34); }
+.if-dystopia-pack--charred path.dpa-ch-paper { fill: #e2d2aa; }
+.if-dystopia-pack--charred .dpa-ch-print { stroke: rgba(50, 38, 28, 0.6); }
+.if-dystopia-pack--charred .dpa-ch-scorch { stroke: rgba(70, 36, 14, 0.6); stroke-linejoin: round; }
+.if-dystopia-pack--charred .dpa-ch-scorch--wide { stroke: rgba(150, 92, 38, 0.36); }
+.if-dystopia-pack--charred .dpa-ch-char { stroke: #14100d; stroke-linejoin: round; }
+.if-dystopia-pack--charred .dpa-ch-rule { stroke: rgba(50, 38, 28, 0.75); }
+.if-dystopia-pack--charred path.dpa-ch-flake { fill: #1c1815; }
+.if-dystopia-pack--charred .dpa-ch-heat { stroke: rgba(255, 96, 16, 0.3); }
+.if-dystopia-pack--charred .dpa-ch-ember { stroke: #ff6a16; }
+.if-dystopia-pack--charred .dpa-ch-spark { stroke: #ffe09a; }
+.if-dystopia-pack--charred .dpa-ch-embers path { stroke-linecap: round; stroke-linejoin: round; }
+.table-image-frame.if-dystopia-pack--charred > .dpa-ch-embers { animation: dpa-swell 2.9s ease-in-out infinite alternate; }
+
+/* Hazard plate. */
+.if-dystopia-pack--hazard .dpa-hz-yellow { fill: #f2c318; }
+.if-dystopia-pack--hazard .dpa-hz-black { fill: #1a1a1c; }
+.if-dystopia-pack--hazard .dpa-hz-steel-light { stop-color: #a9b1b6; }
+.if-dystopia-pack--hazard .dpa-hz-steel-dark { stop-color: #596268; }
+.if-dystopia-pack--hazard path.dpa-hz-chip { fill: #7d868b; }
+.if-dystopia-pack--hazard .dpa-hz-scratch { stroke: rgba(226, 232, 234, 0.45); }
+.if-dystopia-pack--hazard .dpa-hz-edge { stroke: rgba(16, 18, 20, 0.75); }
+.if-dystopia-pack--hazard path.dpa-hz-bracket-shadow { fill: rgba(0, 0, 0, 0.45); }
+.if-dystopia-pack--hazard .dpa-hz-bracket { stroke: #23282b; }
+.if-dystopia-pack--hazard path.dpa-hz-plate { fill: #ece9de; stroke: #1a1a1c; stroke-width: 0.6px; }
+.if-dystopia-pack--hazard path.dpa-hz-bolt { fill: #c8ced1; stroke: #23282b; }
+.if-dystopia-pack--hazard path.dpa-hz-socket { fill: #30373b; }
+
+/* Glitch. The channels step aside by a few px, each on its own slow beat. */
+.if-dystopia-pack--glitch path.dpa-gl-back { fill: rgba(8, 8, 18, 0.6); }
+.if-dystopia-pack--glitch .dpa-gl-red path { fill: #ff2a62; }
+.if-dystopia-pack--glitch .dpa-gl-cyan path { fill: #1fe9ff; }
+.if-dystopia-pack--glitch .dpa-gl-white path { fill: #f4f6ff; }
+.if-dystopia-pack--glitch .dpa-gl-white path.dpa-gl-lines { fill: none; stroke: rgba(8, 8, 18, 0.4); }
+.if-dystopia-pack--glitch .dpa-gl-white path.dpa-gl-dots { fill: none; stroke: #54ffa8; stroke-linecap: round; }
+.if-dystopia-pack--glitch .dpa-gl-red,
+.if-dystopia-pack--glitch .dpa-gl-cyan { mix-blend-mode: screen; }
+.table-image-frame.if-dystopia-pack--glitch > .dpa-gl-red { animation: dpa-slip-a 5.2s steps(1, end) infinite; }
+.table-image-frame.if-dystopia-pack--glitch > .dpa-gl-cyan { animation: dpa-slip-b 6.8s steps(1, end) infinite; }
+
+@keyframes dpa-slip-a {
+  0%, 100% { transform: none; }
+  18% { transform: translate(calc(var(--if-t) * -0.14), 0); }
+  40% { transform: translate(calc(var(--if-t) * 0.06), calc(var(--if-t) * 0.06)); }
+  62% { transform: none; }
+  80% { transform: translate(calc(var(--if-t) * -0.06), calc(var(--if-t) * -0.05)); }
+}
+
+@keyframes dpa-slip-b {
+  0%, 100% { transform: none; }
+  24% { transform: translate(calc(var(--if-t) * 0.16), 0); }
+  47% { transform: none; }
+  70% { transform: translate(calc(var(--if-t) * 0.05), calc(var(--if-t) * -0.07)); }
+}
+
+/* ---- Area markers ------------------------------------------------------------------------ */
+
+/* Jammer: a device in the middle, rings of interference and bars of noise round it. */
+.table-effect--dystopia-pack--jammer .table-effect__field {
+  inset: 2%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--fx) 46%, transparent), color-mix(in srgb, var(--fx) 20%, transparent) 62%,
+    color-mix(in srgb, var(--fx) 30%, transparent) 92%, transparent);
+}
+
+.table-effect--dystopia-pack--jammer .table-effect__wave {
+  inset: 5%;
+  box-sizing: border-box;
+  border: 1.4cqmin solid color-mix(in srgb, var(--fx) 80%, #ffffff);
+  border-radius: 50%;
+  opacity: calc(0.62 - var(--i) * 0.14);
+  transform: scale(calc(0.42 + var(--i) * 0.2));
+  animation: dpa-wave 4.8s linear infinite;
+  animation-delay: calc(var(--i) * -1.6s);
+}
+
+@keyframes dpa-wave {
+  0% { opacity: 0; transform: scale(0.18); }
+  15% { opacity: 0.7; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.table-effect--dystopia-pack--jammer .table-effect__static {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fx) 40%, #ffffff);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.table-effect--dystopia-pack--jammer .table-effect__static--a { animation: dpa-shift 2.6s steps(3, end) infinite alternate; }
+.table-effect--dystopia-pack--jammer .table-effect__static--b { opacity: 0.4; stroke: var(--fx); animation: dpa-shift 3.4s steps(4, end) infinite alternate-reverse; }
+
+@keyframes dpa-shift {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(2px); }
+}
+
+.table-effect--dystopia-pack--jammer .table-effect__ring { transform-origin: 50px 50px; animation: table-fx-turn 24s linear infinite; }
+.table-effect--dystopia-pack--jammer .table-effect__ring--back { animation-duration: 17s; animation-direction: reverse; }
+.table-effect--dystopia-pack--jammer .table-effect__arc { fill: none; stroke: color-mix(in srgb, var(--fx) 75%, #ffffff); stroke-width: 1.8; }
+.table-effect--dystopia-pack--jammer .table-effect__arc--thin { stroke-width: 0.8; opacity: 0.8; }
+.table-effect--dystopia-pack--jammer .table-effect__case { fill: #23262e; stroke: #0b0c10; stroke-width: 1; }
+.table-effect--dystopia-pack--jammer .table-effect__aerial { fill: none; stroke: #8e96a6; stroke-width: 1.5; stroke-linecap: round; }
+.table-effect--dystopia-pack--jammer .table-effect__tip { fill: #d5dae4; }
+.table-effect--dystopia-pack--jammer .table-effect__slots { fill: none; stroke: #8e96a6; stroke-width: 1; }
+.table-effect--dystopia-pack--jammer .table-effect__lamp { fill: color-mix(in srgb, var(--fx) 60%, #ffffff); animation: dpa-swell 1.8s ease-in-out infinite alternate; }
+
+/* Gas cloud: heavy yellow-green gas that lies on the ground and rolls outwards from a canister. */
+.table-effect--dystopia-pack--gascloud .table-effect__pall {
+  inset: 3%;
+  border-radius: 46% 54% 52% 48% / 52% 47% 53% 48%;
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, rgba(186, 196, 60, 0.78) 85%, var(--fx)), color-mix(in srgb, rgba(150, 166, 48, 0.56) 85%, var(--fx)) 60%,
+    rgba(120, 140, 40, 0.24) 84%, transparent);
+  animation: table-fx-breathe 6s ease-in-out infinite alternate;
+}
+
+.table-effect--dystopia-pack--gascloud .table-effect__puff {
+  top: calc(50% + sin(var(--i) * 60deg + 20deg) * 25% - 23%);
+  left: calc(50% + cos(var(--i) * 60deg + 20deg) * 25% - 23%);
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,
+    rgba(228, 230, 128, 0.62), color-mix(in srgb, rgba(176, 188, 64, 0.36) 88%, var(--fx)) 58%, transparent);
+  animation: dpa-roll 7s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -2.3s);
+}
+
+@keyframes dpa-roll {
+  from { opacity: 0.6; transform: translate(-6%, 4%) scale(0.88); }
+  to { opacity: 1; transform: translate(6%, -4%) scale(1.14); }
+}
+
+.table-effect--dystopia-pack--gascloud .table-effect__wisp {
+  top: calc(34% + var(--i) * 20%);
+  left: 12%;
+  width: 76%;
+  height: 15%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(246, 246, 190, 0.4), transparent);
+  opacity: 0.8;
+  animation: table-fx-drift 8s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -5s);
+}
+
+.table-effect--dystopia-pack--gascloud .table-effect__can { fill: #4d5a2c; stroke: #1b2010; stroke-width: 1; }
+.table-effect--dystopia-pack--gascloud .table-effect__can-light { fill: rgba(236, 244, 190, 0.45); }
+.table-effect--dystopia-pack--gascloud .table-effect__band { fill: #f0c81e; }
+.table-effect--dystopia-pack--gascloud .table-effect__nozzle { fill: #8c948f; stroke: #1b2010; stroke-width: 0.8; }
+
+/* Burning ground: scorched earth with glowing cracks, low flames along its edge, ash above. */
+.table-effect--dystopia-pack--burnzone .table-effect__scorch {
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(12, 8, 6, 0.5) 70%, transparent);
+}
+
+.table-effect--dystopia-pack--burnzone .table-effect__drawing { z-index: 0; }
+.table-effect--dystopia-pack--burnzone .table-effect__ground { fill: rgba(36, 26, 21, 0.92); }
+.table-effect--dystopia-pack--burnzone .table-effect__ground--deep { fill: rgba(17, 12, 10, 0.92); }
+.table-effect--dystopia-pack--burnzone .table-effect__crack { fill: none; stroke: #ffc663; stroke-width: 0.8; stroke-linejoin: round; stroke-linecap: round; }
+.table-effect--dystopia-pack--burnzone .table-effect__crack--glow { stroke: rgba(255, 92, 18, 0.55); stroke-width: 3; animation: dpa-swell 2.7s ease-in-out infinite alternate; }
+.table-effect--dystopia-pack--burnzone .table-effect__rim { fill: none; stroke: color-mix(in srgb, #ff6a16 80%, var(--fx)); stroke-width: 0.8; stroke-dasharray: 19 2 6 11 2 3 27 8; stroke-linecap: round; opacity: 0.85; }
+
+.table-effect--dystopia-pack--burnzone .table-effect__heat {
+  inset: 14%;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, rgba(255, 122, 34, 0.42) 85%, var(--fx)), transparent);
+  animation: table-fx-breathe 3.4s ease-in-out infinite alternate;
+}
+
+.table-effect--dystopia-pack--burnzone .table-effect__flame {
+  top: calc(50% + sin(var(--i) * 51.43deg + 12deg) * 35% - 17%);
+  left: calc(50% + cos(var(--i) * 51.43deg + 12deg) * 36% - 6.5%);
+  z-index: 1;
+  width: 13%;
+  height: 21%;
+  border-radius: 50% 50% 46% 46% / 74% 74% 26% 26%;
+  background: radial-gradient(ellipse 46% 60% at 50% 76%,
+    rgba(255, 246, 206, 0.95) 0 14%, rgba(255, 188, 64, 0.9) 36%, rgba(240, 92, 22, 0.7) 60%, transparent 84%);
+  transform-origin: 50% 100%;
+  animation: dpa-lick 1.7s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.53s);
+}
+
+@keyframes dpa-lick {
+  from { opacity: 0.8; transform: scale(0.94, 0.8) skewX(-4deg); }
+  to { opacity: 1; transform: scale(1.05, 1.14) skewX(5deg); }
+}
+
+.table-effect--dystopia-pack--burnzone .table-effect__ash {
+  bottom: calc(26% + var(--i) * 9%);
+  left: calc(24% + sin(var(--i) * 137deg) * 8% + var(--i) * 11%);
+  z-index: 1;
+  width: 2.4cqmin;
+  height: 1.7cqmin;
+  border-radius: 40% 60% 50% 50%;
+  background: rgba(176, 170, 166, 0.85);
+  animation: dpa-ash 6s linear infinite;
+  animation-delay: calc(var(--i) * -1.3s);
+}
+
+@keyframes dpa-ash {
+  0% { opacity: 0; transform: translate(0, 12cqh) rotate(0deg); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(9cqw, -26cqh) rotate(260deg); }
+}

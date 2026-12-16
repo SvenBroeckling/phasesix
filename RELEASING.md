@@ -39,11 +39,11 @@ PhaseSix is a website, not a library, so the numbers describe what changes for u
 
 ## The table plugin bundle
 
-PhaseSix's code plugin for the table (`apps/table_phasesix/plugins/phasesix/`) runs from its
-`_bundle/` in production. When its sources change, the bundle is stale, the table loads the
-source modules (slower) and `test_the_code_plugins_run_their_bundles` fails. Rebuild it with the
-bundler of the Taflor version in `uv.lock`, from a Taflor checkout at that tag, and commit
-`_bundle/` with the change:
+The code plugins for the table (`phasesix` and `dystopia-pack` in `apps/table_phasesix/plugins/`)
+run from their `_bundle/` in production. When a plugin's sources change, its bundle is stale, the
+table loads the source modules (slower) and `test_the_code_plugins_run_their_bundles` fails.
+Rebuild the bundles with the bundler of the Taflor version in `uv.lock`, from a Taflor checkout at
+that tag, and commit `_bundle/` with the change:
 
 ```sh
 cd <taflor checkout at the pinned tag>
@@ -52,8 +52,28 @@ node scripts/bundle/bundle-plugins.mjs --plugins <phasesix>/phasesix/apps/table_
 node scripts/bundle/bundle-plugins.mjs --plugins <phasesix>/phasesix/apps/table_phasesix/plugins --check
 ```
 
-Skins (`skin-phasesix`) have no code and need no bundle. Rebuild the bundle as well when the
+Skins (`skin-phasesix`) have no code and need no bundle. Rebuild the bundles as well when the
 Taflor pin changes, because the bundler belongs to the Taflor version.
+
+## Updating dystopia-pack
+
+`apps/table_phasesix/plugins/dystopia-pack/` is an unchanged copy of the pack's release plus the
+`_bundle/` built here. The server installs nothing from Taflor's plugin registry, so a new version
+of the pack reaches the tables with a PhaseSix release:
+
+1. Download the zip of the new version into an empty folder outside the repository and compare its
+   sha256 with the one the registry names. List its contents before you unpack it.
+2. Read what changed in its JavaScript, since it runs on PhaseSix's own origin. Check that its
+   `table-plugin.json` fits the Taflor version in `uv.lock` (`api`).
+3. Replace the whole folder with the content of the zip's top folder. The folder keeps the name
+   `dystopia-pack`, because it has to match the plugin's id. Don't edit the files. pre-commit
+   leaves them alone.
+4. Build the bundles as described above.
+5. Run `manage.py test apps.table_phasesix` and commit the folder with an entry in
+   `CHANGELOG.md`. Name the version and the sha256 in the commit message.
+
+Tables store the ids of the looks they use (a frame or a paper, for example). Check the new version
+for removed ones before you update.
 
 ## Pinning a release on the server
 

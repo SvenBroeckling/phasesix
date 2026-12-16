@@ -380,8 +380,10 @@ class ManagePagesTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.screen(self.table)).status_code, 302)
 
-    def test_phasesix_and_its_skins_stay_on_in_every_game(self):
+    def test_the_shipped_plugins_stay_on_in_every_game(self):
         from taflor_server.models import Game
+
+        shipped = ("phasesix", "skin-phasesix", "dystopia-pack")
 
         def switch(action, plugin):
             return (
@@ -391,31 +393,35 @@ class ManagePagesTests(TestCase):
 
         self.client.force_login(self.gm)
         response = self.client.get(self.screen(self.table))
-        for plugin in ("phasesix", "skin-phasesix"):
+        for plugin in shipped:
             with self.subTest(plugin=plugin):
                 self.assertNotContains(response, switch("disable", plugin))
                 self.assertNotContains(response, switch("enable", plugin))
         self.assertContains(response, switch("disable", "standard"))
 
-        # A screen that doesn't offer it refuses it as well.
+        # A screen that doesn't offer it refuses it as well, to a superuser too.
         plugin_url = reverse("manage:game_plugin", args=[self.table.game.key])
-        response = self.client.post(
-            plugin_url, {"action": "disable", "plugin": "phasesix"}
-        )
-        self.assertEqual(response.status_code, 409)
+        for user in (self.admin, self.gm):
+            self.client.force_login(user)
+            for plugin in shipped:
+                with self.subTest(user=user.username, plugin=plugin):
+                    response = self.client.post(
+                        plugin_url, {"action": "disable", "plugin": plugin}
+                    )
+                    self.assertEqual(response.status_code, 409)
 
         # A game that switched them off before keeps them on.
         game = Game.objects.get(pk=self.table.game_id)
         game.settings = {
             **(game.settings or {}),
-            "plugins": {"off": ["phasesix", "skin-phasesix"], "pins": {}},
+            "plugins": {"off": list(shipped), "pins": {}},
         }
         game.save()
         config = page_config(
             self.client.get(reverse("table:detail", kwargs={"pk": self.table.pk}))
         )
         ids = {entry["id"] for entry in config["plugins"]}
-        self.assertLessEqual({"phasesix", "skin-phasesix"}, ids)
+        self.assertLessEqual(set(shipped), ids)
 
     def test_the_gms_table_page_links_the_games_screen(self):
         url = reverse("table:detail", kwargs={"pk": self.table.pk})

@@ -4,6 +4,8 @@ This repository contains the source code which runs the RPG Sites [Phase Six](ht
 
 The code is licensed under the [GNU GPLv3](https://www.gnu.org/licenses/gpl-3.0.en.html) as stated in the LICENSE.txt file. However, the text content of both phasesix.org and tirakans-reiche.de (game elements, rules etc.) is licensed under the [CC-BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
+The table plugin in `phasesix/apps/table_phasesix/plugins/dystopia-pack/` comes from the Taflor project. Its code and drawings are licensed under the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/), its fonts under the [SIL OFL 1.1](https://openfontlicense.org/). Both texts are in the plugin's `LICENSES/` folder.
+
 This source code comes with a minimal example set of demo data, which can be inserted into a database to get started.
 
 ### Getting Started - Docker Compose
