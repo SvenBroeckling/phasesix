@@ -971,13 +971,17 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     already links (a copy of a master plot links the homebrew of the campaign
     it was made from). A master plot offers its own plot lore instead of
     campaign homebrew. Other homebrew and other masters' lore stay out.
+
+    ``for_plot`` and ``for_campaign`` leave out the foes hidden in the world.
+    ``with_hidden`` keeps them, to look up a foe that is in use already (a
+    token on a table).
     """
 
-    def for_plot(self, plot):
+    def for_plot(self, plot, with_hidden=False):
         """The foes ``plot`` offers: canon foes of its world, epoch,
         extensions and further epochs (and the core) only
         (``Plot.foe_extensions``)."""
-        return self._of_plot(plot, in_scope=True)
+        return self._of_plot(plot, in_scope=True, with_hidden=with_hidden)
 
     def linkable_by_plot(self, plot):
         """The foes ``plot`` may link by id: canon foes of any world or
@@ -985,38 +989,43 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         warns about those outside a campaign's extensions."""
         return self._of_plot(plot, in_scope=False)
 
-    def for_campaign(self, campaign):
+    def for_campaign(self, campaign, with_hidden=False):
         """``for_plot`` of the campaign's plot, which need not exist yet."""
-        return self._of_campaign(campaign, in_scope=True)
+        return self._of_campaign(campaign, in_scope=True, with_hidden=with_hidden)
 
     def linkable_by_campaign(self, campaign):
         """``linkable_by_plot`` of the campaign's plot, which need not exist yet."""
         return self._of_campaign(campaign, in_scope=False)
 
-    def _of_plot(self, plot, in_scope):
+    def _of_plot(self, plot, in_scope, with_hidden=False):
         return self._scoped(
             plot.foe_extensions() if in_scope else None,
             plot.campaign,
             self.filter(plots=plot),
             master=plot if plot.is_master else None,
+            with_hidden=with_hidden,
         )
 
-    def _of_campaign(self, campaign, in_scope):
+    def _of_campaign(self, campaign, in_scope, with_hidden=False):
         return self._scoped(
             campaign.foe_extensions() if in_scope else None,
             campaign,
             self.filter(plots__campaign=campaign),
+            with_hidden=with_hidden,
         )
 
-    def _scoped(self, extensions, campaign, linked, master=None):
+    def _scoped(self, extensions, campaign, linked, master=None, with_hidden=False):
         """Canon foes of ``extensions`` (any canon foe for None), the homebrew
         of ``campaign``, the plot lore of ``master`` and the ``linked`` foes
         (those of the plot's pool)."""
         canon = Q(is_homebrew=False)
         if extensions is not None:
-            canon = Q(
-                pk__in=self.for_extensions(extensions).without_homebrew().values("pk")
+            in_scope = (
+                self.filter(extension_q(extensions))
+                if with_hidden
+                else self.for_extensions(extensions)
             )
+            canon = Q(pk__in=in_scope.without_homebrew().values("pk"))
         return self.filter(
             canon
             | own_homebrew_q(campaign=campaign, plot=master)

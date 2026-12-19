@@ -190,10 +190,11 @@ def vehicles(scope):
     )
 
 
-def campaign_foes(scope):
+def campaign_foes(scope, with_hidden=False):
     """Every foe a token of this campaign may link: its plot foes, the foes of its rule
     extensions (and the core) and its own homebrew foes. A master plot (``scope`` a
-    ``Plot``, or a ``bridge.Scope`` of one) offers its plot lore foes instead."""
+    ``Plot``, or a ``bridge.Scope`` of one) offers its plot lore foes instead. Foes hidden in the world
+    are missing, unless ``with_hidden``: their tokens on a table stay valid."""
     if isinstance(scope, bridge.Scope):
         if scope.campaign is not None:
             scope = scope.campaign
@@ -202,8 +203,8 @@ def campaign_foes(scope):
         else:
             return Foe.objects.none()
     if isinstance(scope, Plot):
-        return Foe.objects.for_plot(scope)
-    return Foe.objects.for_campaign(scope)
+        return Foe.objects.for_plot(scope, with_hidden=with_hidden)
+    return Foe.objects.for_campaign(scope, with_hidden=with_hidden)
 
 
 def plot_foes(scope):
@@ -761,7 +762,7 @@ class PhaseSixTokens:
             if vehicle is not None:
                 return KIND_VEHICLE, vehicle
         elif ref.kind == REF_FOE:
-            foe = campaign_foes(scope).filter(pk=pk).first()
+            foe = campaign_foes(scope, with_hidden=True).filter(pk=pk).first()
             if foe is not None:
                 in_plot = plot_foes(scope).filter(pk=pk).exists()
                 return (KIND_PLOT_FOE if in_plot else KIND_WORLD_FOE), foe

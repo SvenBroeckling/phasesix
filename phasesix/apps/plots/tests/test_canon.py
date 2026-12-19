@@ -681,6 +681,7 @@ class MasteringLoreTests(CanonTestCase):
         )
         shell = ProtectionType.objects.create(name_de="Panzer")
         self.foe.foeprotection_set.create(protection_type=shell, value=2)
+        self.foe.hidden_in_worlds.add(self.world)
         with patch(TRANSLATOR) as translator:
             master = self.plot.make_master(self.game_master, with_table=True)
 
@@ -694,6 +695,8 @@ class MasteringLoreTests(CanonTestCase):
             self.assertIsNone(copy.homebrew_campaign)
         ghost = lore[Foe].get(name_de="Moorgeist")
         self.assertEqual(ghost.copied_from, self.foe)
+        # A copy starts visible in every world, should it become canon.
+        self.assertFalse(ghost.hidden_in_worlds.exists())
         self.assertEqual(ghost.foeaction_set.get().name_de, "Heulen")
         feature = ghost.foefeature_set.get()
         self.assertEqual(feature.name_de, "Rudeltaktik")

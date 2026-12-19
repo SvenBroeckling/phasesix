@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -27,7 +28,7 @@ from apps.table_phasesix.tests.token_fixtures import (
     place,
     ref,
 )
-from apps.table_phasesix.tests.utils import TableObject
+from apps.table_phasesix.tests.utils import TableObject, image_bytes
 
 
 class TokenSourceTestCase(TestCase):
@@ -312,6 +313,31 @@ class RecordTests(TokenSourceTestCase):
         with self.subTest("a pet at the master table"):
             with self.assertRaises(LookupError):
                 self.provider.resolve(self.master_table, ref(self.pet))
+
+    def test_the_tokens_of_a_foe_hidden_later_stay_valid(self):
+        self.ghoul.image = SimpleUploadedFile("ghoul.png", image_bytes())
+        self.ghoul.save()
+        place(self.table, self.ghoul)
+        world = self.campaign.world_extension
+        for foe in (self.ghoul, self.wyvern):
+            foe.hidden_in_worlds.add(world)
+
+        for label, table in (
+            ("campaign", self.table),
+            ("master plot", self.master_table),
+        ):
+            with self.subTest(label):
+                # Not offered any more, but its tokens resolve, copy and fight.
+                self.assertNotIn("Ghul", self.names(self.entries(table), "world_foe"))
+                record = self.provider.resolve(table, ref(self.ghoul))
+                self.assertIsNotNone(record.image_url)
+                self.assertIsNotNone(self.provider.initiative(table, ref(self.ghoul)))
+                self.assertEqual(
+                    api.source_of(place(table, self.ghoul)), ref(self.ghoul)
+                )
+                # A foe of another world stays unknown.
+                with self.assertRaises(LookupError):
+                    self.provider.resolve(table, ref(self.wyvern))
 
     def test_image_is_the_whole_picture_or_none(self):
         self.assertIsNone(
