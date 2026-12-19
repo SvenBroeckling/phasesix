@@ -6,10 +6,13 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-19
+
 ### Rules
 - Staff can hide a foe in single worlds, in the foe's admin page. The foe lists, the pickers of
   characters, plots and tables, the search and the rulebook of those worlds leave it out,
-  and everywhere else it stays. Plots and characters that already have the foe keep it.
+  and everywhere else it stays. Plots and characters that already have the foe keep it, and
+  so do its tokens on tables.
 
 ## [0.18.0] - 2026-12-16
 
@@ -358,7 +361,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.18.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.19.0...main
+[0.19.0]: https://lorebase.eu/sven/phasesix/compare/0.18.0...0.19.0
 [0.18.0]: https://lorebase.eu/sven/phasesix/compare/0.17.0...0.18.0
 [0.17.0]: https://lorebase.eu/sven/phasesix/compare/0.16.0...0.17.0
 [0.16.0]: https://lorebase.eu/sven/phasesix/compare/0.15.0...0.16.0
