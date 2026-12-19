@@ -33,6 +33,10 @@ class AppendixTests(TestCase):
             foe = Foe.objects.create(name_de=name, type=beasts, **fields)
             foe.extensions.add(world)
             Quirk.objects.create(name_de=name, category=category, **fields)
+        # A canon foe hidden in this world is missing as well.
+        officer = Foe.objects.create(name_de="Officer", type=beasts)
+        officer.extensions.add(world)
+        officer.hidden_in_worlds.add(world)
 
         book = SimpleNamespace(world=SimpleNamespace(extension=world))
         for appendix in (FoesAppendix, QuirksAppendix):

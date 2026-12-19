@@ -3,7 +3,7 @@ generic ``phasesix.merge`` with the foe's rules.
 
 * References: every foreign key to ``Foe`` (scene and plot pool links, the characters' foes and pets, table
   tokens, the ``copied_from`` of copies, and any added later), except the old foe's own rows (actions,
-  features, protections and its extension, resistance and weakness links), which go with it.
+  features, protections and its extension, hidden world, resistance and weakness links), which go with it.
 * Clashes: both foes in one scene keep the new foe's link with both counts added up (at most
   ``PlotElementFoe.MAX_COUNT``); a plot pool keeps one row. Characters' foes and pets have no clash: each keeps
   its own state.

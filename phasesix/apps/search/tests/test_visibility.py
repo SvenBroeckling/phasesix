@@ -197,6 +197,27 @@ class SearchVisibilityTests(TestCase):
             found("drach", AnonymousUser(), kinds=["foe"]), {("foe", "Drachling")}
         )
 
+    def test_a_foe_hidden_in_a_world_is_not_found_on_that_brand(self):
+        nexus = World.objects.create(
+            name_en="Nexus",
+            slug="nexus",
+            extension=Extension.objects.get(identifier="nexus"),
+        )
+        worm = Foe.objects.create(name_de="Lindwurm", type=FoeType.objects.get())
+        worm.extensions.add(Extension.objects.get(identifier="core"))
+        worm.hidden_in_worlds.add(self.tirakan_ext)
+        rebuild()
+
+        for world, expected in (
+            (None, {("foe", "Lindwurm")}),
+            (nexus, {("foe", "Lindwurm")}),
+            (self.tirakan, set()),
+        ):
+            with self.subTest(world=world):
+                self.assertEqual(
+                    found("lindwurm", AnonymousUser(), world=world), expected
+                )
+
 
 class PeopleAndRulebookVisibilityTests(TestCase):
     """Characters, campaigns, master plots, forum threads, profiles and the

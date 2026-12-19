@@ -64,7 +64,6 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
     TemplateModifier,
-    extension_q,
     filter_for_extensions,
 )
 from apps.vehicles.models import (
@@ -452,13 +451,16 @@ class CharacterObject:
         object once per matching extension, and the DISTINCT that drops the
         repeats compares every selected column; with the cards' wide
         select_related that cost Postgres more than a second to plan for the
-        foes. Models without extensions pass through.
+        foes. Models without extensions pass through. Objects hidden in the
+        owner's or brand's one world are left out (``without_hidden``).
         """
         try:
             self.child_model._meta.get_field("extensions")
         except FieldDoesNotExist:
             return qs
-        in_scope = self.child_model.objects.filter(extension_q(self.get_extension_qs()))
+        in_scope = filter_for_extensions(
+            self.child_model.objects.all(), self.get_extension_qs()
+        )
         return qs.filter(pk__in=in_scope.values("pk"))
 
     def canon_scope(self, categories):

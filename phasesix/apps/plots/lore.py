@@ -107,9 +107,13 @@ def _new_row(obj, ids):
 
 
 def _save_row(obj, copy, ids):
-    """Save ``copy`` and give it the many-to-many links of ``obj``."""
+    """Save ``copy`` and give it the many-to-many links of ``obj``, but not the
+    worlds it is hidden in: staff set those for canon content, and a copy that
+    becomes canon later starts visible everywhere."""
     copy.save()
     for field in type(obj)._meta.many_to_many:
+        if field.name == "hidden_in_worlds":
+            continue
         if not field.remote_field.through._meta.auto_created:
             continue  # Through rows are child rows (CHILD_ROWS).
         targets = getattr(obj, field.name).values_list("pk", flat=True)
@@ -155,8 +159,8 @@ def copy_homebrew(objects, *, campaign=None, plot=None, created_by=None, existin
     """Copy ``objects`` as homebrew of ``campaign`` or as lore of ``plot``.
 
     Returns ``{original: copy}``. Each copy keeps its texts in every
-    language, its images and files (by path) and its many-to-many links,
-    and records its original in ``copied_from``; its child rows
+    language, its images and files (by path) and its many-to-many links
+    (but the worlds it is hidden in), and records its original in ``copied_from``; its child rows
     (``CHILD_ROWS``) are copied with it, homebrew ones (a foe's actions) for
     the new owner as well. Links between the copied objects point at the
     copies. ``plot`` must be a master (``make_lore``). ``created_by`` (if

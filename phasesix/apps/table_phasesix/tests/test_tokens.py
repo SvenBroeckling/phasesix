@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -27,7 +28,7 @@ from apps.table_phasesix.tests.token_fixtures import (
     place,
     ref,
 )
-from apps.table_phasesix.tests.utils import TableObject
+from apps.table_phasesix.tests.utils import TableObject, image_bytes
 
 
 class TokenSourceTestCase(TestCase):
@@ -102,6 +103,17 @@ class PickerTests(TokenSourceTestCase):
             ),
         )
         self.assertTrue(all(badge.problem() is None for badge in serpent.badges))
+
+    def test_a_foe_hidden_in_the_world_is_offered_only_where_it_is_in_play(self):
+        for foe in (self.ghoul, self.augura):
+            foe.hidden_in_worlds.add(self.campaign.world_extension)
+
+        entries = self.entries()
+
+        self.assertEqual(self.names(entries, "world_foe"), ["Krake", "Seeschlange"])
+        # On the plot, and Rex, a Ghoul the player's character has.
+        self.assertEqual(self.names(entries, "plot_foe"), ["Augura"])
+        self.assertEqual(self.names(entries, "pet"), ["Rex"])
 
     def test_a_master_table_offers_pregens_npcs_and_no_pets(self):
         kinds = [k.id for k in self.provider.kinds(self.master_table)]
@@ -301,6 +313,31 @@ class RecordTests(TokenSourceTestCase):
         with self.subTest("a pet at the master table"):
             with self.assertRaises(LookupError):
                 self.provider.resolve(self.master_table, ref(self.pet))
+
+    def test_the_tokens_of_a_foe_hidden_later_stay_valid(self):
+        self.ghoul.image = SimpleUploadedFile("ghoul.png", image_bytes())
+        self.ghoul.save()
+        place(self.table, self.ghoul)
+        world = self.campaign.world_extension
+        for foe in (self.ghoul, self.wyvern):
+            foe.hidden_in_worlds.add(world)
+
+        for label, table in (
+            ("campaign", self.table),
+            ("master plot", self.master_table),
+        ):
+            with self.subTest(label):
+                # Not offered any more, but its tokens resolve, copy and fight.
+                self.assertNotIn("Ghul", self.names(self.entries(table), "world_foe"))
+                record = self.provider.resolve(table, ref(self.ghoul))
+                self.assertIsNotNone(record.image_url)
+                self.assertIsNotNone(self.provider.initiative(table, ref(self.ghoul)))
+                self.assertEqual(
+                    api.source_of(place(table, self.ghoul)), ref(self.ghoul)
+                )
+                # A foe of another world stays unknown.
+                with self.assertRaises(LookupError):
+                    self.provider.resolve(table, ref(self.wyvern))
 
     def test_image_is_the_whole_picture_or_none(self):
         self.assertIsNone(

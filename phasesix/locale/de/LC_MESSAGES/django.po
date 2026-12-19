@@ -14862,6 +14862,20 @@ msgstr "Widerstände"
 msgid "weaknesses"
 msgstr "Schwächen"
 
+#: apps/rules/models.py:1084
+msgid "hidden in worlds"
+msgstr "ausgeblendet in Welten"
+
+#: apps/rules/models.py:1086
+msgid ""
+"The foe lists, pickers and the rulebook of these worlds leave the foe out, "
+"even if their epoch or extensions include it. Plots and characters that "
+"already have it keep it."
+msgstr ""
+"In diesen Welten fehlt der Gegner in den Listen, in der Auswahl und im "
+"Regelbuch, auch wenn ihre Epoche oder ihre Erweiterungen ihn enthalten. "
+"Plots und Charaktere, die ihn schon haben, behalten ihn."
+
 #: apps/rules/models.py:1094
 msgid "role"
 msgstr "Rolle"

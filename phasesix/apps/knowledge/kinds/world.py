@@ -34,7 +34,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.plots.chronicle import world_chronicles
-from apps.rules.models import Extension, Foe
+from apps.rules.models import Extension, Foe, without_hidden
 from apps.worlds.models import WikiPage, WikiPageImage, World
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
@@ -558,6 +558,8 @@ def world_foes(world):
     (``FOES_OF_CAMPAIGNS``, ``Campaign.foe_extensions``: world, epoch,
     extensions and the plot's further epochs) and the core. Without a campaign
     (``FOES_OF_ALL``) every active extension's, as the generic brand does.
+    Foes hidden in the one world these extensions hold are left out
+    (``without_hidden``).
     """
     from apps.campaigns.models import Campaign
 
@@ -571,7 +573,8 @@ def world_foes(world):
         extensions = Extension.objects.filter(Q(is_mandatory=True) | Q(pk__in=ids))
     else:
         scope, extensions = FOES_OF_ALL, Extension.objects.active()
-    return scope, Foe.objects.filter(extensions__in=extensions).without_homebrew()
+    foes = Foe.objects.filter(extensions__in=extensions).without_homebrew()
+    return scope, without_hidden(foes, extensions)
 
 
 class WorldFoes(WorldDoc):

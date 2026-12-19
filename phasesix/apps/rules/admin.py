@@ -494,7 +494,12 @@ class FoeAdmin(ModelAdmin):
         "short_description_en",
     )
     prepopulated_fields = {"slug": ("name_de",)}
-    filter_horizontal = ("extensions", "resistances", "weaknesses")
+    filter_horizontal = (
+        "extensions",
+        "hidden_in_worlds",
+        "resistances",
+        "weaknesses",
+    )
 
     fieldsets = [
         (
@@ -508,6 +513,7 @@ class FoeAdmin(ModelAdmin):
                     "type",
                     "wiki_page",
                     "extensions",
+                    "hidden_in_worlds",
                     ("resistances", "weaknesses"),
                 )
             },
