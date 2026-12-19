@@ -4957,6 +4957,13 @@ class CharacterRandomFillHomebrewTests(TestCase):
                 "Foe": {"Canon", "Campaign", "Hidden"},
             },
         )
+        # A canon foe hidden in the character's world is no option.
+        self.canon[1].hidden_in_worlds.add(
+            Extension.objects.get(identifier="fill-world")
+        )
+        self.assertEqual(
+            self.options(self.character, self.member)["Foe"], {"Own", "Campaign"}
+        )
 
     def test_foreign_homebrew_is_not_added_by_id(self):
         from apps.characters.openai import CharacterRandomFillService
@@ -6471,6 +6478,26 @@ class CharacterObjectSearchTests(TestCase):
         # The category's name, and nothing for a miss.
         self.assertEqual(foes.counts("tiere")[beasts], 3)
         self.assertEqual(foes.counts("nirgends"), {"homebrew": 0, beasts: 0, people: 0})
+
+    def test_a_foe_hidden_in_the_characters_world_is_not_offered(self):
+        epoch = self.campaign.epoch_extension
+        neighbour = Extension.objects.create(
+            name_de="Nachbarwelt", identifier="search-neighbour", type="w"
+        )
+        ghost = self.foe("Geist", self.beasts)
+        ghost.extensions.set([epoch])
+        ghost.hidden_in_worlds.add(self.extension)
+        beasts = str(self.beasts.pk)
+
+        for world, offered in ((self.extension, False), (neighbour, True)):
+            with self.subTest(world=world):
+                self.character.extensions.set([world, epoch])
+                foes = self.foes()
+                self.assertEqual(foes.counts("geist").get(beasts, 0), int(offered))
+                self.assertEqual(
+                    ghost in foes.objects_of_categories([self.beasts]), offered
+                )
+                self.assertEqual(ghost in foes.catalog(), offered)
 
     def test_translated_fields_match_as_the_reader_sees_them(self):
         foes = self.foes()

@@ -2973,6 +2973,40 @@ class PlotFoeScopeTests(OwnPlotTestCase):
                 self.assertEqual(self.assign(element, foe).status_code, 404)
         self.assertEqual(self.assign(element, self.own_homebrew).status_code, 200)
 
+    def test_a_foe_hidden_in_the_world_is_offered_only_where_it_is_linked(self):
+        from apps.rules.models import Foe
+
+        bandit, sand_worm = self.canon[1], self.aliens[0]
+        bandit.hidden_in_worlds.add(self.world)
+        abroad = self.Campaign.objects.create(
+            name="Dunes",
+            created_by=self.game_master,
+            world_extension=sand_worm.extensions.get(),
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+
+        # Another world with the same epoch still offers it.
+        self.assertNotIn(bandit, self.picker(self.element))
+        self.assertNotIn(bandit, Foe.objects.for_plot(self.master))
+        self.assertNotIn(bandit, Foe.objects.for_campaign(self.campaign))
+        self.assertIn(bandit, Foe.objects.for_campaign(abroad))
+        self.assertIn(bandit, Foe.objects.for_plot(abroad.get_or_create_plot()))
+
+        # By id it may still be linked, and then it keeps its place.
+        self.assertEqual(self.assign(self.element, bandit).status_code, 200)
+        self.assertIn(bandit, self.element.foes.all())
+        # The other parts of the plot offer it now, as any foe of the pool.
+        ambush = PlotElement.objects.create(plot=self.plot, name="Ambush")
+        self.assertIn(bandit, self.picker(ambush))
+        self.assertIn(bandit, Foe.objects.for_campaign(self.campaign))
+        # Its epoch is the campaign's, so only foes of other rules are reported.
+        self.assign(self.element, sand_worm)
+        self.assertEqual(
+            set(self.campaign.out_of_scope_content()["foes"]),
+            {sand_worm, self.linked_homebrew},
+        )
+
     def test_further_epochs_bring_their_foes_to_the_plot_and_its_campaigns(self):
         from apps.rules.models import Extension, Foe
 

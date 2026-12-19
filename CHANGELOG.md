@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- Staff can hide a foe in single worlds, in the foe's admin page. The foe lists, the pickers of
+  characters, plots and tables, the search and the rulebook of those worlds leave it out,
+  and everywhere else it stays. Plots and characters that already have the foe keep it.
+
 ## [0.18.0] - 2026-12-16
 
 ### Table

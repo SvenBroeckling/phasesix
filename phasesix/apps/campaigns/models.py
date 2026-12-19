@@ -431,13 +431,16 @@ class Campaign(ModelWithImage):
         they carry, and so do foes of the plot's further epochs
         (``foe_extensions``); templates only count the ``rule_extensions``.
         """
+        from apps.rules.models import extension_q
+
         Foe = apps.get_model("rules", "Foe")
         Template = apps.get_model("rules", "Template")
         plot_foes = Foe.objects.filter(plots__campaign=self).distinct()
         templates = self.forbidden_templates.all()
         return {
             "foes": plot_foes.exclude(
-                pk__in=Foe.objects.for_extensions(self.foe_extensions())
+                # Not ``for_extensions``: a foe hidden in the world still matches.
+                pk__in=Foe.objects.filter(extension_q(self.foe_extensions()))
             ).exclude(own_homebrew_q(campaign=self)),
             "templates": templates.exclude(
                 pk__in=Template.objects.for_extensions(self.rule_extensions())

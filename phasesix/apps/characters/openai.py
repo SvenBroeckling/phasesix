@@ -9,7 +9,6 @@ import openai
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Q
 from django.utils.translation import gettext
 from PIL import Image
 
@@ -21,7 +20,7 @@ from apps.homebrew.models import homebrew_for_character
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
-from apps.rules.models import Extension, Foe, Template
+from apps.rules.models import Foe, Template, extension_q, without_hidden
 from apps.worlds.models import Language, WorldLeadImage
 from phasesix.ai import get_client, parse_json_object, response_text
 
@@ -192,10 +191,9 @@ class CharacterRandomFillService:
             except Exception:
                 return model.objects.all()
         try:
-            return model.objects.filter(
-                Q(extensions__id__in=self.character.extensions.all())
-                | Q(extensions__id__in=Extension.objects.filter(is_mandatory=True))
-            ).distinct()
+            extensions = self.character.extensions
+            in_scope = model.objects.filter(extension_q(extensions)).distinct()
+            return without_hidden(in_scope, extensions)
         except Exception:
             return model.objects.all()
 

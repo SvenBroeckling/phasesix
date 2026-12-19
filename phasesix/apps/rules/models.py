@@ -2,10 +2,10 @@ import itertools
 
 from django.conf import settings
 from django.contrib import admin
-from django.core.exceptions import FieldError
+from django.core.exceptions import FieldDoesNotExist, FieldError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
-from django.db.models import Prefetch, Q, QuerySet, Sum
+from django.db.models import Count, Min, Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -277,29 +277,66 @@ def extension_q(extensions, prefix=""):
     )
 
 
-def filter_for_extensions(queryset, extensions):
-    """Apply ``extension_q`` to any queryset; models without extensions pass through."""
+def without_hidden(queryset, extensions):
+    """``queryset`` without the objects hidden in the world ``extensions`` stand for.
+
+    A model opts in with a many-to-many field ``hidden_in_worlds`` to
+    ``Extension`` (``Foe`` has one); any other model passes through. Objects are
+    hidden only while ``extensions`` hold exactly one world extension: several
+    worlds together, such as the generic brand's lists and the generic rulebook,
+    show everything, and so do extensions without a world. The limit of that
+    rule: on a site with a single active world, or a single world with a
+    rulebook, the generic lists or the generic rulebook hold one world too, and
+    hide its hidden objects.
+
+    Lazy, as subqueries: no query of its own and no repeated rows.
+    """
     try:
-        return queryset.filter(extension_q(extensions))
+        queryset.model._meta.get_field("hidden_in_worlds")
+    except FieldDoesNotExist:
+        return queryset
+    # One group of all the world extensions: its only member, or no row.
+    only_world = (
+        Extension.objects.filter(
+            pk__in=extensions.all().values("pk"), type=Extension.TYPE_WORLD
+        )
+        .order_by()
+        .values("type")
+        .annotate(total=Count("pk"), only_id=Min("pk"))
+        .filter(total=1)
+        .values("only_id")
+    )
+    hidden = queryset.model.objects.filter(hidden_in_worlds__in=only_world)
+    return queryset.exclude(pk__in=hidden.values("pk"))
+
+
+def filter_for_extensions(queryset, extensions):
+    """The objects of any queryset in ``extensions`` (``extension_q``), without
+    those hidden in their world (``without_hidden``); models without extensions
+    pass through."""
+    try:
+        queryset = queryset.filter(extension_q(extensions))
     except FieldError:
         return queryset
+    return without_hidden(queryset, extensions)
 
 
 class ExtensionSelectQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
         if isinstance(extension_rm, Extension):
             extension_rm = Extension.objects.filter(pk=extension_rm.pk)
-        return self.filter(extension_q(extension_rm))
+        return without_hidden(self.filter(extension_q(extension_rm)), extension_rm)
 
     def for_world(self, world):
         core = Extension.objects.filter(is_mandatory=True)
-        return self.filter(
+        in_world = self.filter(
             extensions__in=itertools.chain(
                 [world.extension, world.extension.fixed_epoch],
                 core,
                 world.extension.fixed_extensions.all(),
             )
         )
+        return without_hidden(in_world, Extension.objects.filter(pk=world.extension.pk))
 
 
 class ExtensionQuerySet(models.QuerySet):
@@ -1039,6 +1076,19 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     )
 
     extensions = models.ManyToManyField("rules.Extension")
+    # Read by ``without_hidden``, by this name on any model that has it.
+    hidden_in_worlds = models.ManyToManyField(
+        "rules.Extension",
+        blank=True,
+        limit_choices_to={"type": "w"},
+        related_name="hidden_foe_set",
+        verbose_name=_("hidden in worlds"),
+        help_text=_(
+            "The foe lists, pickers and the rulebook of these worlds leave the foe "
+            "out, even if their epoch or extensions include it. Plots and "
+            "characters that already have it keep it."
+        ),
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         models.CASCADE,

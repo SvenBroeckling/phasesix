@@ -32,6 +32,7 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
     TemplateModifier,
+    filter_for_extensions,
     modifiers_for_qs,
 )
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
@@ -123,6 +124,45 @@ class ExtensionScopingTests(TestCase):
         self.assertEqual(
             list(Extension.objects.selectable(Extension.TYPE_EPOCH)), [self.epoch]
         )
+
+    def test_foes_hidden_in_a_world_are_missing_where_it_is_the_only_world(self):
+        neighbour = World.objects.create(
+            name_de="Neighbour",
+            brand_name_de="Neighbour",
+            slug="neighbour",
+            extension=Extension.objects.create(
+                name_de="Neighbour",
+                identifier="neighbour",
+                type="w",
+                fixed_epoch=self.epoch,
+            ),
+        )
+        beasts = FoeType.objects.create(name_de="Beasts")
+        for name in ("Hidden", "Shown"):
+            foe = Foe.objects.create(name_de=name, type=beasts)
+            foe.extensions.add(self.epoch)
+            if name == "Hidden":
+                foe.hidden_in_worlds.add(self.world_extension)
+        everything = ["Hidden", "Shown"]
+        of_world = Extension.objects.for_world(self.world)
+        of_neighbour = Extension.objects.for_world(neighbour)
+
+        for label, queryset, names in (
+            ("for_world", Foe.objects.for_world(self.world), ["Shown"]),
+            ("for_world, neighbour", Foe.objects.for_world(neighbour), everything),
+            ("extensions", Foe.objects.for_extensions(of_world), ["Shown"]),
+            ("neighbour", Foe.objects.for_extensions(of_neighbour), everything),
+            ("no world", Foe.objects.for_extensions(self.epoch), everything),
+            (
+                "every world",
+                Foe.objects.for_extensions(Extension.objects.for_world(None)),
+                everything,
+            ),
+            ("type", beasts.child_item_qs(extension_qs=of_world), ["Shown"]),
+            ("filter", filter_for_extensions(Foe.objects.all(), of_world), ["Shown"]),
+        ):
+            with self.subTest(label), self.assertNumQueries(1):
+                self.assertEqual(self.names(queryset), names)
 
 
 class NpcOnlyQuerySetTests(TestCase):
@@ -949,6 +989,31 @@ class RulesDetailViewTests(TestCase):
         # though this one lists that foe of two worlds.
         brand = self.foe_list("tirakan.test")
         self.assertNotIn("world", dict(self.offered_filters(brand)))
+
+    def test_a_hidden_foe_is_missing_on_the_brand_of_that_world_only(self):
+        epoch = Extension.objects.create(
+            name_de="Epoche", identifier="shared-epoch", type="e"
+        )
+        for world in (self.tirakan, self.nexus):
+            world.fixed_epoch = epoch
+            world.save()
+        officer = Foe.objects.create(name_de="Polizist", type=self.foe.type)
+        officer.extensions.add(epoch)
+        officer.hidden_in_worlds.add(self.tirakan)
+
+        for host, shown in (
+            ("tirakan.test", False),
+            ("nexus.test", True),
+            ("testserver", True),
+        ):
+            with self.subTest(host=host):
+                self.assertEqual(
+                    self.get(officer, host=host).status_code, 200 if shown else 404
+                )
+                foes = self.foe_list(host)
+                pane = str(officer.type_id)
+                self.assertEqual(foes.counts("polizist")[pane], int(shown))
+                self.assertEqual(officer in foes.pane_page(pane).objects, shown)
 
     def test_npc_only_template_is_listed_and_marked(self):
         Template.objects.filter(pk=self.template.pk).update(npc_only=True)

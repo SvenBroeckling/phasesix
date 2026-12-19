@@ -306,6 +306,26 @@ class DumpApiViewWorldScopingTests(TestCase):
             with self.subTest(world=world):
                 self.assertEqual(self.foe_names(self.dump(world)), expected)
 
+    def test_a_hidden_foe_is_missing_in_the_dump_of_that_world_only(self):
+        epoch = Extension.objects.create(
+            name_en="Modern", identifier="modern", type="e"
+        )
+        for world in (self.tirakan, self.nexus):
+            world.fixed_epoch = epoch
+            world.save()
+        officer = Foe.objects.create(name_en="Officer", type=self.robots)
+        officer.extensions.add(epoch)
+        officer.hidden_in_worlds.add(self.tirakan)
+
+        for world, robots in (
+            ("tirakan", None),
+            ("nexus", ["Drone", "Officer"]),
+            ("phasesix", ["Drone", "Officer"]),
+            (None, ["Drone", "Officer"]),
+        ):
+            with self.subTest(world=world):
+                self.assertEqual(self.foe_names(self.dump(world)).get("Robots"), robots)
+
     def test_the_generic_book_leaves_out_what_only_bookless_worlds_have(self):
         """RB9: in the phasesix dump an object only of worlds without a rulebook
         drops out, in every dumped kind; one that also has a book world or a

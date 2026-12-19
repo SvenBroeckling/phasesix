@@ -103,6 +103,17 @@ class PickerTests(TokenSourceTestCase):
         )
         self.assertTrue(all(badge.problem() is None for badge in serpent.badges))
 
+    def test_a_foe_hidden_in_the_world_is_offered_only_where_it_is_in_play(self):
+        for foe in (self.ghoul, self.augura):
+            foe.hidden_in_worlds.add(self.campaign.world_extension)
+
+        entries = self.entries()
+
+        self.assertEqual(self.names(entries, "world_foe"), ["Krake", "Seeschlange"])
+        # On the plot, and Rex, a Ghoul the player's character has.
+        self.assertEqual(self.names(entries, "plot_foe"), ["Augura"])
+        self.assertEqual(self.names(entries, "pet"), ["Rex"])
+
     def test_a_master_table_offers_pregens_npcs_and_no_pets(self):
         kinds = [k.id for k in self.provider.kinds(self.master_table)]
         self.assertNotIn("pet", kinds)

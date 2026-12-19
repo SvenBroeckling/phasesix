@@ -160,6 +160,34 @@ class WorldReadTest(WorldTestCase):
         self.assertNotIn("eigen", text)
         self.assertNotIn("fremd", text)
 
+    def test_a_foe_hidden_in_a_world_is_missing_in_its_list_only(self):
+        epoch = Extension.objects.create(name_de="Z", identifier="z", type="e")
+        self.world.extension.fixed_epoch = epoch
+        self.world.extension.save()
+        World.objects.create(
+            is_core=True,
+            name_de="Nachbar",
+            brand_name_de="Nachbar",
+            slug="nachbar",
+            created_by=self.owner,
+            extension=Extension.objects.create(
+                name_de="Nachbar", identifier="nachbar", type="w", fixed_epoch=epoch
+            ),
+        )
+        officer = Foe.objects.create(
+            name_de="Polizist",
+            slug="polizist",
+            type=FoeType.objects.create(name_de="Leute"),
+        )
+        officer.extensions.add(epoch)
+        officer.hidden_in_worlds.add(self.world.extension)
+
+        link = "/foes/polizist.md"
+        self.assertNotIn(link, self.call("read", path="/worlds/welt/foes/index.md"))
+        self.assertIn(link, self.call("read", path="/worlds/nachbar/foes/index.md"))
+        self.assertIn(link, self.call("read", path="/extensions/z/foes/index.md"))
+        self.assertIn("Polizist", self.call("read", path=link))
+
     def test_a_community_world_lists_the_foes_of_its_campaigns_rules(self):
         from apps.knowledge.tests.utils import create_campaign
 
@@ -191,6 +219,11 @@ class WorldReadTest(WorldTestCase):
         self.assertIn("/foes/dandy.md", text)
         self.assertNotIn("robot", text)
         self.assertIn("the world's campaigns are set in", text)
+        # The campaigns' one world hides a foe here too.
+        foes["dandy"].hidden_in_worlds.add(campaign.world_extension)
+        text = self.call("read", path="/worlds/salz/foes/index.md")
+        self.assertIn("/foes/kraken.md", text)
+        self.assertNotIn("dandy", text)
 
         # Without a campaign: every active extension's, as the generic brand.
         campaign.world = None
