@@ -213,5 +213,11 @@ class CharacterTemplate(models.Model):
     def __str__(self):
         return self.template.name
 
+    @property
+    def is_variant(self):
+        """Whether this is the character's variant, which it can't lose
+        (``Character.check_template_removable``)."""
+        return self.template.variant_of_id == self.character.lineage_id
+
     def may_edit(self, user):
         return self.character.may_edit(user)

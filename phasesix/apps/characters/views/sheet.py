@@ -527,7 +527,7 @@ class XhrRemoveTemplateView(TemplateView):
     """The confirmation before a template leaves the character (its sidebar's
     Remove): what goes with it, and the button that removes it through
     ``xhr_character_objects``. Only for those who may edit the character, as
-    the removal itself."""
+    the removal itself, and not for the variant, which stays."""
 
     template_name = "characters/modals/remove_template.html"
 
@@ -539,6 +539,7 @@ class XhrRemoveTemplateView(TemplateView):
             character.charactertemplate_set.select_related("template"),
             id=kwargs["character_template_pk"],
         )
+        character.check_template_removable(character_template.template)
         return self.render_to_response(
             self.get_context_data(
                 character=character,

@@ -3,11 +3,13 @@
 import math
 import os
 import random
+import re
 import uuid
 from collections import defaultdict
 from contextlib import contextmanager
 from decimal import ROUND_FLOOR, Decimal
 
+from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -1089,11 +1091,13 @@ class Character(
     @property
     def lineage_and_variant(self):
         """The lineage with the variant, for the sheet: "Android, House spirit".
-        A variant whose name repeats the lineage's stands alone."""
+        A variant whose name has the lineage's as a whole word or words stands
+        alone: "Mensch (Ursprünge)". An apostrophe is part of a word."""
         lineage, variant = str(self.lineage), self.variant
         if variant is None:
             return lineage
-        if lineage.casefold() in variant.name.casefold():
+        word = rf"(?<![\w'’]){re.escape(lineage)}(?![\w'’])"
+        if re.search(word, variant.name, re.IGNORECASE):
             return variant.name
         return f"{lineage}, {variant.name}"
 
@@ -1174,13 +1178,34 @@ class Character(
             with self.counters_following_max():
                 self.charactertemplate_set.create(template=template)
 
+    def check_template_removable(self, template):
+        """Refuse to take the character's variant, for everyone and for every
+        copy: it is what the character is. Only the character admin, which
+        does not ask here, and ``set_variant`` replace it."""
+        if template.variant_of_id == self.lineage_id:
+            raise PermissionDenied(
+                _("%(template)s is the character's variant and stays with it.")
+                % {"template": template}
+            )
+
     def remove_template(self, template):
-        """Take every copy of ``template``; health and arcana are clamped to their max."""
+        """Take every copy of ``template``; health and arcana are clamped to
+        their max. Not the variant (``check_template_removable``)."""
+        self.check_template_removable(template)
         with self.counters_following_max():
             self.charactertemplate_set.filter(template=template).delete()
 
     def remove_template_row(self, row_pk):
-        """Take one ``CharacterTemplate`` row (the sheet's remove)."""
+        """Take one ``CharacterTemplate`` row (the sheet's remove). Not the
+        variant (``check_template_removable``)."""
+        row = (
+            self.charactertemplate_set.select_related("template")
+            .filter(pk=row_pk)
+            .first()
+        )
+        if row is None:
+            return
+        self.check_template_removable(row.template)
         with self.counters_following_max():
             self.charactertemplate_set.filter(pk=row_pk).delete()
 

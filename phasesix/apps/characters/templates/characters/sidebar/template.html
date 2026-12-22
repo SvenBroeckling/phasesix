@@ -26,7 +26,8 @@
     </blockquote>
   {% endif %}
 
-  {% if may_edit %}
+  {# The variant stays with the character (Character.check_template_removable). #}
+  {% if may_edit and not object.is_variant %}
     <div class="sidebar-actions is-footer">
       {# Removing a template is the exception: the modal asks first and removes it. #}
       <button type="button"

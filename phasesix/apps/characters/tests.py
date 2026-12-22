@@ -2564,15 +2564,24 @@ class NpcOnlyTemplateTests(TestCase):
             character.set_variant(self.npc_only)
 
         # The sheet names the lineage and the variant, a repeated name once.
-        for name, label in (
-            ("Guard", "Human, Guard"),
-            ("Human", "Human"),
-            ("Human (Origins)", "Human (Origins)"),
+        for lineage, name, label in (
+            ("Mensch", "Wache", "Mensch, Wache"),
+            ("Mensch", "mensch", "mensch"),
+            ("Mensch", "Mensch (Ursprünge)", "Mensch (Ursprünge)"),
+            ("Ork", "Workhorse", "Ork, Workhorse"),
+            ("Ork", "Orkling", "Ork, Orkling"),
+            ("Gas'Danir", "Gas'Danir", "Gas'Danir"),
+            ("Gas'Danir", "Wilder Gas'Danir", "Wilder Gas'Danir"),
+            ("Gas", "Gas'Danir", "Gas, Gas'Danir"),
+            ("Danir", "Gas’Danir", "Danir, Gas’Danir"),
         ):
-            Template.objects.filter(pk=other.pk).update(name_de=name, name_en=name)
-            character = Character.objects.get(pk=self.pc.pk)
-            character.set_variant(Template.objects.get(pk=other.pk))
-            self.assertEqual(character.lineage_and_variant, label)
+            with self.subTest(lineage=lineage, name=name):
+                Lineage.objects.filter(pk=self.pc.lineage_id).update(name_de=lineage)
+                Template.objects.filter(pk=other.pk).update(name_de=name)
+                character = Character.objects.get(pk=self.pc.pk)
+                character.set_variant(Template.objects.get(pk=other.pk))
+                with translation.override("de"):
+                    self.assertEqual(character.lineage_and_variant, label)
 
 
 class TemplateHealthTests(TestCase):
@@ -4177,6 +4186,10 @@ class TemplateRemovalTests(TestCase):
         for obj in (cls.lineage_template, variant):
             obj.variant_of = cls.character.lineage
             obj.save()
+        # A variant of another lineage is a template like any other.
+        foreign = template("Elfenblut", 0, lineage_category)
+        foreign.variant_of = Lineage.objects.create(name_de="Elf")
+        foreign.save()
         curse = template("Fluch", -2)
         master = template("Meister der Runen", 1)
         cls.rows = {
@@ -4186,7 +4199,9 @@ class TemplateRemovalTests(TestCase):
                 ("sailor", sailor),
                 ("sailor again", sailor),
                 ("lineage", cls.lineage_template),
+                ("lineage again", cls.lineage_template),
                 ("variant", variant),
+                ("foreign variant", foreign),
                 ("curse", curse),
                 ("master", master),
             )
@@ -4240,14 +4255,12 @@ class TemplateRemovalTests(TestCase):
                 "lost": [(self.origin, ["Feuerball"])],
             },
             "sailor": {"reputation_after": 6, "copies": 2},
-            "lineage": {"is_lineage_template": True, "can_add_again": False},
-            "variant": {"is_lineage_template": True, "can_add_again": False},
+            "foreign variant": {"can_add_again": False},
             "curse": {"reputation_after": 3},
         }
         defaults = {
             "reputation_before": 5,
             "reputation_after": 5,
-            "is_lineage_template": False,
             "can_add_again": True,
             "copies": 1,
             "stops_being_priest": False,
@@ -4263,7 +4276,6 @@ class TemplateRemovalTests(TestCase):
                     {
                         "reputation_before": removal.reputation_before,
                         "reputation_after": removal.reputation_after,
-                        "is_lineage_template": removal.is_lineage_template,
                         "can_add_again": removal.can_add_again,
                         "copies": removal.copies,
                         "stops_being_priest": removal.stops_being_priest,
@@ -4319,6 +4331,48 @@ class TemplateRemovalTests(TestCase):
             self.assertEqual(
                 (result.stops_being_priest, result.lost_spell_origins), (False, [])
             )
+
+    def test_nobody_removes_the_variant(self):
+        from django.core.exceptions import PermissionDenied
+
+        remove_url = reverse(
+            "characters:xhr_constructed_remove_template",
+            kwargs={"pk": self.character.pk},
+        )
+        sidebar = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.rows["variant"].pk, "sidebar_template": "template"},
+        )
+        rows = self.character.charactertemplate_set
+        count = rows.count()
+        self.client.force_login(self.owner)
+        for superuser in (False, True):
+            User.objects.filter(pk=self.owner.pk).update(is_superuser=superuser)
+            self.assertNotContains(self.client.get(sidebar), "data-modal-url")
+            for name in ("lineage", "lineage again", "variant"):
+                row = self.rows[name]
+                with self.subTest(superuser=superuser, name=name):
+                    for response in (
+                        self.client.get(self.modal_url(row)),
+                        self.client.delete(self.delete_url(row)),
+                        self.client.post(remove_url, {"template_id": row.template_id}),
+                    ):
+                        self.assertEqual(response.status_code, 403)
+        self.assertEqual(rows.count(), count)
+
+        # Also as the only one, which every older character has.
+        only = make_character(self.owner)
+        only.lineage = self.character.lineage
+        only.save()
+        only.charactertemplate_set.create(template=self.lineage_template)
+        with self.assertRaises(PermissionDenied):
+            only.remove_template(self.lineage_template)
+        self.assertEqual(only.variant, self.lineage_template)
+
+        # The one of another lineage goes.
+        row = self.rows["foreign variant"]
+        self.assertEqual(self.client.delete(self.delete_url(row)).status_code, 200)
+        self.assertFalse(rows.filter(pk=row.pk).exists())
 
     def test_modal_is_for_editors_of_the_character_only(self):
         row = self.rows["initiation"]
@@ -4744,6 +4798,7 @@ class PlotNpcSheetAccessTests(TestCase):
             ):
                 values = character_sheet_values(pc, "en", user)
                 self.assertEqual(values["campaign"], expected or "")
+                self.assertEqual(values["lineage"], pc.lineage_and_variant)
         Campaign.objects.filter(pk=self.campaign.pk).update(
             visibility=Campaign.Visibility.PUBLIC
         )
