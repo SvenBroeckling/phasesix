@@ -467,13 +467,15 @@ class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
             | Q(pk__in=self.request.GET.getlist("extensions"))
             | Q(pk__in=campaign.extensions.values("pk") if campaign else [])
         )
-        variants = self.offered_variants(lineage, extensions)
+        variants = self.offered_variants(lineage, extensions).for_cards()
+        world_id = self.kwargs["world_pk"]
         return {
             "title": lineage.name,
             "description": lineage.description,
             "lineage": lineage,
             "variants": variants,
-            "variant_images": any(variant.image for variant in variants),
+            "variant_images": any(variant.image_for(world_id) for variant in variants),
+            "image_world_id": world_id,
         }
 
     def attitude_info(self, value):
@@ -527,6 +529,7 @@ class CreateCharacterVariantView(CharacterCreationAccessMixin, DetailView):
         return super().get_context_data(
             variants=self.object.variants_on_offer(self.request.user).for_cards(),
             chosen=self.object.variant,
+            image_world_id=self.object.image_world_id,
             **kwargs,
         )
 

@@ -1409,6 +1409,14 @@ class Character(
             return None
 
     @cached_property
+    def image_world_id(self):
+        """The id of its world extension, whose template images it shows
+        (``Template.image_for``), cached for the instance; 0 without a world,
+        which stands for the templates' own images."""
+        world = self.world
+        return world.pk if world else 0
+
+    @cached_property
     def extension_enabled(self):
         """Identifiers of the character's extensions, cached for the instance."""
         return {e.identifier: True for e in self.extensions.all()}

@@ -8,6 +8,7 @@ go with it.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Prefetch
 
 from apps.homebrew.models import exclude_foreign_homebrew
 from apps.knowledge.docs import image_url
@@ -22,6 +23,7 @@ from apps.knowledge.kinds.rules_objects import (
     object_searcher,
     visible_objects,
 )
+from apps.knowledge.kinds.template_objects import readable_world_images
 from apps.rules.models import Lineage, Template
 
 #: The integer fields: what each does on the character, and its range.
@@ -275,17 +277,35 @@ class LineageDoc(ObjectDoc):
         """The variants the reader may read, and for whoever may change the
         lineage what a change reaches."""
         variants = list(
-            visible_objects(Template, self.user).filter(variant_of=obj).order_by("pk")
+            visible_objects(Template, self.user)
+            .filter(variant_of=obj)
+            .prefetch_related(
+                Prefetch(
+                    "world_images",
+                    queryset=readable_world_images(self.user),
+                    to_attr="readable_world_images",
+                )
+            )
+            .order_by("pk")
         )
         names = ", ".join(
-            f"[{v.name}]({object_link(v)})"
-            + (f" ([image]({image_url(v.image)}))" if v.image else "")
-            for v in variants
+            f"[{variant.name}]({object_link(variant)})"
+            + image_links(variant, variant.readable_world_images)
+            for variant in variants
         )
         return [f"* variants: {names}"] if variants else [], {
             "variants": [object_link(variant) for variant in variants],
             "note": NOTE if may_write(obj, self.user) else None,
         }
+
+
+def image_links(variant, world_images):
+    """Links to the images of ``variant`` in brackets, its own first and then
+    ``world_images`` by the identifiers of their worlds; empty without any."""
+    images = [("image", variant)] if variant.image else []
+    images += [(f"image in {row.world.identifier}", row) for row in world_images]
+    links = ", ".join(f"[{text}]({image_url(row.image)})" for text, row in images)
+    return f" ({links})" if links else ""
 
 
 search_lineages = object_searcher(LINEAGE)

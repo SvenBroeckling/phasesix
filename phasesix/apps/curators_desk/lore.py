@@ -257,7 +257,7 @@ CARD_RELATED = {
         ("type__reference_attribute", "variant", "origin", "shape"),
         (),
     ),
-    "rules.template": (("category",), ("templatemodifier_set",)),
+    "rules.template": (("category",), ("templatemodifier_set", "world_images")),
     "horror.quirk": (("category",), ("quirkmodifier_set",)),
     "worlds.language": (("group",), ()),
     "rules.foe": (

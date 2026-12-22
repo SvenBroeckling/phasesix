@@ -4,10 +4,10 @@
   {% if template.is_mastery %}border-danger{% endif %}
   {% if is_magic %}border-warning{% endif %}
   {% if allows_priest %}border-success{% endif %}">
-  <div class="catalog-card-visual{% if template.image %} catalog-card-visual-figure{% endif %}">
-    {% if template.image %}
+  <div class="catalog-card-visual{% if figure %} catalog-card-visual-figure{% endif %}">
+    {% if figure %}
       {# The whole figure on a transparent background: no crop, and a format with alpha. #}
-      {% thumbnail template.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
+      {% thumbnail figure.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
         <img src="{{ thumb.url }}" alt="{{ template }}" width="{{ thumb.width }}" height="{{ thumb.height }}" decoding="async">
       {% endthumbnail %}
     {% else %}

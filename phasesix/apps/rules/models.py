@@ -23,7 +23,12 @@ from apps.homebrew.models import (
 )
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
-from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
+from phasesix.models import (
+    MaterialDetailMixin,
+    ModelWithImage,
+    PhaseSixModel,
+    image_upload_path,
+)
 from phasesix.utils import name_sort_key, static_thumbnail, translated_value
 
 CHARACTER_ASPECT_CHOICES = (
@@ -765,12 +770,12 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
             return templates.for_extensions(extension_qs).distinct()
         return templates.distinct()
 
-    def as_dict(self, extension_qs=None):
+    def as_dict(self, extension_qs=None, world_id=None):
         return {
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict()
+                obj.as_dict(world_id=world_id)
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
                 ).select_related("variant_of")
@@ -805,9 +810,9 @@ class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySe
     def for_cards(self):
         """Fetch what a template card shows along with the templates.
 
-        Its category, creator, modifiers (with what they modify) and
-        extensions, so a list of cards costs the same few queries however
-        many templates it shows.
+        Its category, creator, modifiers (with what they modify),
+        extensions and images per world, so a list of cards costs the same few
+        queries however many templates it shows.
         """
         return self.select_related("category", "created_by__profile").prefetch_related(
             Prefetch(
@@ -815,10 +820,24 @@ class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySe
                 queryset=TemplateModifier.objects.select_related(*MODIFIER_RELATIONS),
             ),
             "extensions",
+            "world_images",
         )
 
 
+class FigureMixin:
+    """An image that is a whole figure on a transparent background."""
+
+    def get_image_url(self, geometry="180", crop=None):
+        """The whole figure within ``geometry``, transparent; never cropped."""
+        if not self.image:
+            return None
+        return get_thumbnail(
+            self.image, geometry, format="WEBP", quality=90, upscale=False
+        ).url
+
+
 class Template(
+    FigureMixin,
     MaterialDetailMixin,
     HomebrewModel,
     ModelWithImage,
@@ -830,7 +849,8 @@ class Template(
 
     Its image is a whole figure on a transparent background, above all for the
     variants of a lineage. Every page shows it uncropped, in thumbnails of a
-    format with alpha (``get_image_url``).
+    format with alpha (``get_image_url``). A world may have an image of its own
+    (``TemplateWorldImage``); ``image_for`` picks the one to show.
     """
 
     objects = TemplateQuerySet.as_manager()
@@ -948,13 +968,38 @@ class Template(
             return True
         return False
 
-    def get_image_url(self, geometry="180", crop=None):
-        """The whole figure within ``geometry``, transparent; never cropped."""
-        if not self.image:
-            return None
-        return get_thumbnail(
-            self.image, geometry, format="WEBP", quality=90, upscale=False
-        ).url
+    def image_for(self, world_id):
+        """What holds the image to show in a world: its ``TemplateWorldImage``,
+        else the template itself, None without an image.
+
+        Image, copyright and link all come from the returned object.
+        ``world_id`` is the id of the world's extension, None for no world.
+        Reads ``world_images`` as a whole, so a prefetch (``for_cards``) saves
+        the query.
+        """
+        if world_id:
+            for world_image in self.world_images.all():
+                if world_image.world_id == world_id:
+                    return world_image
+        return self if self.image else None
+
+    def possible_worlds(self):
+        """The active world extensions the template can appear in: they include
+        one of its extensions, and it is not hidden there. Characters of a world
+        without a fixed epoch choose their epoch and extensions, so any fits."""
+        worlds = (
+            Extension.objects.active()
+            .filter(type=Extension.TYPE_WORLD)
+            .exclude(pk__in=self.hidden_in_worlds.values("pk"))
+        )
+        extensions = list(self.extensions.all())
+        if any(extension.is_mandatory for extension in extensions):
+            return worlds
+        ids = [extension.pk for extension in extensions]
+        fits = Q(pk__in=ids) | Q(fixed_epoch__in=ids) | Q(fixed_extensions__in=ids)
+        if not all(extension.is_world for extension in extensions):
+            fits |= Q(fixed_epoch=None)
+        return worlds.filter(fits).distinct()
 
     def _prefetched_modifiers(self):
         """The modifiers ``for_cards`` fetched, or None without a prefetch."""
@@ -986,7 +1031,9 @@ class Template(
             | Q(aspect__in=MAGIC_ASPECTS)
         ).exists()
 
-    def as_dict(self):
+    def as_dict(self, world_id=None):
+        """``world_id``: the world extension whose image it gets (``image_for``)."""
+        figure = self.image_for(world_id)
         lineage = self.variant_of
         if lineage is not None and lineage.is_homebrew:
             lineage = None
@@ -1002,15 +1049,51 @@ class Template(
             "cost": self.cost,
             "is_mastery": self.is_mastery,
             "npc_only": self.npc_only,
-            "image": self.image.url if self.image else None,
-            "image_copyright": self.image_copyright or None,
-            "image_copyright_url": self.image_copyright_url or None,
+            "image": figure.image.url if figure else None,
+            "image_copyright": (figure and figure.image_copyright) or None,
+            "image_copyright_url": (figure and figure.image_copyright_url) or None,
             "modifiers": modifiers_for_qs(self.templatemodifier_set.all()),
             # The base values of the canon lineage this template is a variant
             # of, and which lineage that is; None for every other template.
             "lineage": lineage.as_dict() if lineage else None,
             "variant_of": {"id": lineage.pk, "name": lineage.name} if lineage else None,
         }
+
+
+class TemplateWorldImage(FigureMixin, ModelWithImage, PhaseSixModel):
+    """The image of a template in one world, shown there instead of the
+    template's own (``Template.image_for``)."""
+
+    image_upload_to = "template_images"
+
+    template = models.ForeignKey(
+        Template,
+        models.CASCADE,
+        related_name="world_images",
+        verbose_name=_("template"),
+    )
+    world = models.ForeignKey(
+        Extension,
+        models.CASCADE,
+        limit_choices_to={"type": Extension.TYPE_WORLD},
+        related_name="template_images",
+        verbose_name=_("world"),
+    )
+    # Required, unlike in ModelWithImage: a row without an image has no use.
+    image = models.ImageField(_("image"), upload_to=image_upload_path, max_length=256)
+
+    class Meta:
+        ordering = ("world__ordering", "world")
+        verbose_name = _("image for a world")
+        verbose_name_plural = _("images for worlds")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("template", "world"), name="unique_template_world_image"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.template} ({self.world})"
 
 
 class TemplateModifier(ModifierBase):

@@ -170,13 +170,39 @@ def protection_spent(rows):
     return sum(row.used for row in rows or ())
 
 
+def site_world_id(context):
+    """The id of the world extension of the site (``request.world``), or None."""
+    world = getattr(context.get("request"), "world", None)
+    return getattr(world, "extension_id", None)
+
+
+@register.simple_tag(takes_context=True)
+def template_figure(context, template, world_id=None):
+    """What holds the image of ``template`` (``Template.image_for``) in the world
+    extension ``world_id``, by default the site's; None without an image."""
+    return template.image_for(site_world_id(context) if world_id is None else world_id)
+
+
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)
 def template_widget(
-    context, template, character=None, add_button=False, link_to_detail=False
+    context,
+    template,
+    character=None,
+    add_button=False,
+    link_to_detail=False,
+    image_world_id=None,
 ):
+    """``image_world_id``: the world extension whose image the card shows
+    (``Template.image_for``), by default that of ``character``, without one
+    that of the site."""
+    if image_world_id is None:
+        image_world_id = (
+            character.image_world_id if character else site_world_id(context)
+        )
     context.update(
         {
             "template": template,
+            "figure": template.image_for(image_world_id),
             "character": character,
             "add_button": add_button,
             "link_to_detail": link_to_detail,

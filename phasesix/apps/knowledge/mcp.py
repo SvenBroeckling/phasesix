@@ -96,10 +96,11 @@ LANG_PROPERTY = {
 }
 PATH_PROPERTY = {"type": "string", "description": "A document path, e.g. /index.md."}
 IMAGE_OPTIONS = ("slot", "caption", "copyright", "copyright_url")
-# The model field lengths (WikiPageImage.caption, image_copyright, ...).
+# The model field lengths (WikiPageImage.caption, image_copyright, ...); a slot
+# may hold an extension's identifier (main:<world>).
 IMAGE_OPTION_LENGTHS = {
     "filename": 100,
-    "slot": 20,
+    "slot": 40,
     "caption": 120,
     "copyright": 40,
     "copyright_url": 150,

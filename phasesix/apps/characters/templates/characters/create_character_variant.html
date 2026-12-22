@@ -30,8 +30,9 @@
         {% for variant in variants %}
           <li class="variant-choice{% if variant == chosen %} selected{% endif %}">
             <div class="variant-choice-figure">
-              {% if variant.image %}
-                {% thumbnail variant.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
+              {% template_figure variant image_world_id as figure %}
+              {% if figure %}
+                {% thumbnail figure.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
                   <img src="{{ thumb.url }}" alt="{{ variant }}" width="{{ thumb.width }}" height="{{ thumb.height }}" decoding="async">
                 {% endthumbnail %}
               {% else %}

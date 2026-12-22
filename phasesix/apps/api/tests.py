@@ -798,6 +798,67 @@ class DumpApiViewRulesExportTests(TestCase):
             self.dump("templates")
         self.assertFalse([q for q in queries if 'FROM "rules_lineage"' in q["sql"]])
 
+    def test_a_template_has_the_image_of_the_books_world(self):
+        """Image, copyright and link come from one source: that of the world, else
+        the template's own. The generic book is the world ``phasesix``."""
+        worlds = {}
+        for identifier in ("phasesix", "tirakan", "nexus"):
+            worlds[identifier] = Extension.objects.create(
+                name_en=identifier, identifier=identifier, type="w"
+            )
+            World.objects.create(
+                name_en=identifier,
+                brand_name_en=identifier,
+                slug=identifier,
+                extension=worlds[identifier],
+            )
+        talents = TemplateCategory.objects.create(name_en="Talents")
+
+        def add(name):
+            human = self.template(
+                name, talents, image="main.png", image_copyright="Painter"
+            )
+            human.world_images.create(
+                world=worlds["tirakan"],
+                image="tirakan.png",
+                image_copyright_url="https://example.org",
+            )
+            human.world_images.create(
+                world=worlds["phasesix"], image="phasesix.png", image_copyright="Six"
+            )
+
+        def dump(**params):
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(
+                    reverse("api:dump_api", kwargs={"model": "templates"}),
+                    params,
+                    headers={"authorization": "secret", "accept-language": "en"},
+                )
+            objects = {o["name"]: o for c in response.json() for o in c["objects"]}
+            return objects, len(queries)
+
+        add("Human")
+        self.template("Plain", talents)
+        cases = {
+            "phasesix": ("phasesix.png", "Six", None),
+            "tirakan": ("tirakan.png", None, "https://example.org"),
+            "nexus": ("main.png", "Painter", None),
+        }
+        keys = ("image", "image_copyright", "image_copyright_url")
+        counts = {}
+        for world, (image, *rest) in cases.items():
+            with self.subTest(world=world):
+                params = {} if world == "phasesix" else {"world": world}
+                objects, counts[world] = dump(**params)
+                self.assertEqual(
+                    [objects["Human"][key] for key in keys],
+                    [f"{settings.MEDIA_URL}{image}", *rest],
+                )
+                self.assertEqual([objects["Plain"][key] for key in keys], [None] * 3)
+        for number in range(4):
+            add(f"Human {number}")
+        self.assertEqual(dump(world="tirakan")[1], counts["tirakan"])
+
     def test_knowledge_modifiers_name_the_knowledges_skill(self):
         talents = TemplateCategory.objects.create(name_en="Talents")
         hacker = self.template("Hacker", talents)

@@ -2344,6 +2344,139 @@ class CharacterCreationDataTests(TestCase):
         )
         self.assertTrue(response.context["variant_images"])
 
+    def test_creation_shows_the_image_of_the_characters_world(self):
+        """In both steps, not that of the site's world or of a third one."""
+        self.second.extensions.add(self.world)
+        other = Extension.objects.create(name_de="Else", identifier="else", type="w")
+        for number, (template, world) in enumerate(
+            ((self.variant, self.world), (self.variant, other), (self.second, other))
+        ):
+            buffer = BytesIO()
+            Image.new("RGBA", (4, 6), (number, 0, 0, 0)).save(buffer, "PNG")
+            template.world_images.create(
+                world=world, image=ContentFile(buffer.getvalue(), f"{number}.png")
+            )
+        shown = self.variant.world_images.get(world=self.world)
+        hidden = [
+            *self.variant.world_images.filter(world=other),
+            *self.second.world_images.all(),
+        ]
+        info_url = reverse(
+            "characters:create_character_info",
+            kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+        )
+        info = self.client.get(f"{info_url}?field=lineage&value={self.lineage.pk}")
+        self.assertTrue(info.context["variant_images"])
+        character, _response = self.create()
+        step = self.client.get(self.step("variant", character))
+        for response, geometry in ((info, "160x240"), (step, "480x720")):
+            with self.subTest(geometry=geometry):
+                self.assertContains(response, shown.get_image_url(geometry))
+                for row in hidden:
+                    self.assertNotContains(response, row.get_image_url(geometry))
+
+    def figure(self):
+        buffer = BytesIO()
+        Image.new("RGBA", (4, 6)).save(buffer, "PNG")
+        return ContentFile(buffer.getvalue(), "figure.png")
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_a_characters_pages_show_the_images_of_its_world(self):
+        """The template step and the sheet on the generic site: the image of the
+        character's world, not the site's, else the template's own."""
+        generic = Extension.objects.create(name_de="Six", identifier="six", type="w")
+        World.objects.create(
+            name_de="Six",
+            brand_name_de="Six",
+            slug="six",
+            extension=generic,
+            dns_domain_name="six.test",
+            brand_logo="brand_logos/six.png",
+        )
+        category = TemplateCategory.objects.create(name_de="Occupation")
+
+        templates = []
+        for name, worlds in (("Both", (self.world, generic)), ("Main", (generic,))):
+            template = Template.objects.create(
+                name_de=name, category=category, cost=0, image=self.figure()
+            )
+            template.extensions.add(self.world)
+            for world in worlds:
+                template.world_images.create(world=world, image=self.figure())
+            templates.append(template)
+        both, main = templates
+        own = both.world_images.get(world=self.world)
+        site = [t.world_images.get(world=generic) for t in templates]
+        character, _response = self.create()
+        character.set_variant(self.variant)
+        for template in templates:
+            character.charactertemplate_set.create(template=template)
+        pages = {
+            "step": (self.step("constructed", character), {"pane": category.pk}),
+            "sheet": (
+                reverse(
+                    "characters:xhr_detail_fragment",
+                    kwargs={"pk": character.pk, "fragment_template": "advancement"},
+                ),
+                {},
+            ),
+        }
+
+        def check(shown, hidden):
+            for page, (url, params) in pages.items():
+                response = self.client.get(url, params, headers={"host": "six.test"})
+                for holder in shown:
+                    with self.subTest(page=page, shown=str(holder)):
+                        self.assertContains(response, holder.get_image_url("480x720"))
+                for holder in hidden:
+                    with self.subTest(page=page, hidden=str(holder)):
+                        self.assertNotContains(
+                            response, holder.get_image_url("480x720")
+                        )
+
+        check([own, main], [both, *site])
+        # Without a world the templates' own images, not the site's.
+        character.extensions.remove(self.world)
+        for template in templates:
+            template.extensions.add(self.epoch)
+        check([both, main], [own, *site])
+
+    def test_the_sheets_templates_cost_no_query_each(self):
+        character, _response = self.create()
+        character.set_variant(self.variant)
+        url = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": character.pk, "fragment_template": "advancement"},
+        )
+
+        def add(number):
+            template = Template.objects.create(
+                name_de=f"Job {number}",
+                category=self.variant.category,
+                created_by=self.user,
+            )
+            template.extensions.add(self.world)
+            template.templatemodifier_set.create(
+                aspect="base_max_health", aspect_modifier=1
+            )
+            template.world_images.create(world=self.world, image=self.figure())
+            character.charactertemplate_set.create(template=template)
+
+        def queries():
+            with CaptureQueriesContext(connection) as context:
+                response = self.client.get(url)
+            self.assertContains(response, "Job 0")
+            # sorl keeps its thumbnails in the database.
+            return [q["sql"] for q in context if "thumbnail" not in q["sql"]]
+
+        add(0)
+        queries()
+        one = queries()
+        for number in range(1, 5):
+            add(number)
+        several = queries()
+        self.assertEqual(len(several), len(one), "\n".join(several))
+
     def campaign_plot_element(self, game_master):
         from apps.campaigns.models import Campaign
         from apps.plots.models import Plot, PlotElement

@@ -397,6 +397,9 @@ class CopyHomebrewTests(PlotLoreTestCase):
                 image_copyright="Painter",
             )
         natter = Template.objects.get(name_de="Natter")
+        natter.world_images.create(
+            world=self.world, image="template_images/w.png", image_copyright="Weaver"
+        )
         mapping = copy_homebrew([natter, lineage], plot=self.master)
         self.assertEqual(
             {
@@ -409,6 +412,12 @@ class CopyHomebrewTests(PlotLoreTestCase):
             },
         )
         self.assertEqual(lineage.variants.count(), 3)
+        row = mapping[natter].world_images.get()
+        self.assertEqual(
+            (row.world, row.image.name, row.image_copyright),
+            (self.world, "template_images/w.png", "Weaver"),
+        )
+        self.assertEqual(natter.world_images.count(), 1)
 
         self.assertTrue(used_elsewhere(natter, [], []))
         self.assertFalse(used_elsewhere(natter, [], [], [lineage]))

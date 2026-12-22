@@ -129,7 +129,17 @@ class DumpApiView(ApiKeyView):
         if kwargs["model"] == "vehicle_machinery":
             categories = model.dump_categories(extensions)
         else:
-            categories = [t.as_dict(extension_qs=extensions) for t in qs]
+            options = {}
+            if kwargs["model"] == "templates":
+                # The templates show their images of the book's world.
+                options["world_id"] = (
+                    Extension.objects.filter(
+                        identifier=world_identifier, type=Extension.TYPE_WORLD
+                    )
+                    .values_list("pk", flat=True)
+                    .first()
+                )
+            categories = [t.as_dict(extension_qs=extensions, **options) for t in qs]
         categories = [_strip_wiki_tags_recursive(c) for c in categories]
         return JsonResponse([c for c in categories if c["objects"]], safe=False)
 

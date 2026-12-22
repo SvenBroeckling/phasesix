@@ -6,6 +6,19 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- A template can have an image of its own for each world. Characters of that world show it on
+  every site, and so do the world's own site and its rulebook. Every other world shows the template's own image.
+
+### MCP
+- Template documents have an image slot for each world the template can appear in, such as
+  `main:tirakan`. `world_images` lists the images there are, and a lineage document links those of
+  its variants with their worlds.
+
+### API
+- The rulebook export gives `image`, `image_copyright` and `image_copyright_url` of a template for
+  the book's world, else those of the template itself.
+
 ## [0.23.0] - 2026-12-22
 
 ### Rules

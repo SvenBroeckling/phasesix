@@ -2,13 +2,15 @@
 homebrew lists (``/campaigns/<slug>/templates/``,
 ``/characters/<slug>/homebrew-templates/``, ``/plots/<id>/templates/``), on
 the shared ``rules_objects`` spec: their rules, cost, category and modifiers.
+Next to its image in the slot ``main`` a template has one per world
+(``main:<identifier>``, ``TemplateWorldImage``).
 A lineage's variant names its lineage (``variant_of``), which the lineage's
 document sets (``lineage_objects.py``).
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
 
-from apps.knowledge.docs import lineage_rules
+from apps.knowledge.docs import image_url, lineage_rules
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
@@ -22,12 +24,14 @@ from apps.knowledge.kinds.rules_objects import (
     object_searcher,
     visible_objects,
 )
+from apps.knowledge.kinds.world import readable_extensions
 from apps.rules.models import (
     Extension,
     Lineage,
     Template,
     TemplateCategory,
     TemplateModifier,
+    TemplateWorldImage,
 )
 
 HIDDEN_HINT = (
@@ -45,8 +49,23 @@ IMAGE_NOTE = (
     "portrait 2:3, best 1024 x 1536 pixels and at least 832 x 1248, the figure "
     "centred with a little margin, at most 10 MB. The site never crops it. The "
     "image of a lineage's variant is shown when a character is created, next to "
-    "the lineage and where the variant is chosen."
+    "the lineage and where the variant is chosen. A slot main:<world>, such as "
+    "main:tirakan, holds the image for one world, in the style of that world and "
+    "in the same format: it replaces main for that world's characters, on its "
+    "site and in its rulebook. Every world without an image of its own shows "
+    "main. image_slots lists the worlds the template can appear in, world_images "
+    "the images there are."
 )
+
+WORLD_SLOT = "main:"
+
+
+def readable_world_images(user):
+    """The images per world of all templates, with their worlds, but only of
+    worlds ``user`` may see (``readable_extensions``)."""
+    return TemplateWorldImage.objects.filter(
+        world__in=readable_extensions(user)
+    ).select_related("world")
 
 
 class TemplateSpec(ObjectSpec):
@@ -139,6 +158,20 @@ TEMPLATE = TemplateSpec(
 class TemplateDoc(ObjectDoc):
     spec = TEMPLATE
 
+    def image_slots(self, obj):
+        worlds = (
+            obj.possible_worlds()
+            .filter(pk__in=readable_extensions(self.user).values("pk"))
+            .values_list("identifier", flat=True)
+        )
+        return [*super().image_slots(obj), *(WORLD_SLOT + name for name in worlds)]
+
+    def image_holder(self, obj, slot):
+        if not slot.startswith(WORLD_SLOT):
+            return super().image_holder(obj, slot)
+        world = Extension.objects.get(identifier=slot.removeprefix(WORLD_SLOT))
+        return obj.world_images.get_or_create(world=world)[0]
+
     def readable_lineage(self, obj):
         """The lineage it is a variant of, None if the reader may not read it."""
         lineage = obj.variant_of
@@ -155,9 +188,14 @@ class TemplateDoc(ObjectDoc):
 
     def extra(self, obj):
         """The lineage the template is a variant of, if the reader may read it,
-        and for whoever may change them the worlds it is hidden in and what its
-        image should be."""
-        lines, values = [], {}
+        its images per world, and for whoever may change them the worlds it is
+        hidden in and what its image should be."""
+        world_images = {
+            row.world.identifier: image_url(row.image)
+            for row in readable_world_images(self.user).filter(template=obj)
+        }
+        lines = [f"* image in {world}: {url}" for world, url in world_images.items()]
+        values = {"world_images": world_images or None}
         if may_write(obj, self.user):
             values["note"] = IMAGE_NOTE
         if (lineage := self.readable_lineage(obj)) is not None:
