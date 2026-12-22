@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-22
+
 ### Rules
 - A lineage can have rules of its own that hold for all its variants. They stand once next to the
   lineage in character creation, below the variants to choose from, on the character sheet before
@@ -421,7 +423,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.22.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.23.0...main
+[0.23.0]: https://lorebase.eu/sven/phasesix/compare/0.22.0...0.23.0
 [0.22.0]: https://lorebase.eu/sven/phasesix/compare/0.21.0...0.22.0
 [0.21.0]: https://lorebase.eu/sven/phasesix/compare/0.20.0...0.21.0
 [0.20.0]: https://lorebase.eu/sven/phasesix/compare/0.19.0...0.20.0
