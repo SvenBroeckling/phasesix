@@ -25,6 +25,7 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
     TemplateModifier,
+    TemplateWorldImage,
 )
 from phasesix.admin_filters import ShortShortDescriptionListFilter
 
@@ -91,6 +92,26 @@ class TemplateModifierInline(TabularInline):
     model = TemplateModifier
 
 
+class TemplateWorldImageFormSet(forms.BaseInlineFormSet):
+    def _construct_form(self, i, **kwargs):
+        """Saving as new keeps the images: the browser does not send them again."""
+        # Read first: the formset clears the ids of a copy.
+        original_id = self.data.get(f"{self.prefix}-{i}-id") if self.is_bound else None
+        form = super()._construct_form(i, **kwargs)
+        if self.save_as_new and original_id:
+            original = TemplateWorldImage.objects.filter(pk=original_id).first()
+            if original is not None:
+                form.initial["image"] = original.image
+        return form
+
+
+class TemplateWorldImageInline(TabularInline):
+    model = TemplateWorldImage
+    formset = TemplateWorldImageFormSet
+    fields = ("world", "image", "image_copyright", "image_copyright_url")
+    extra = 0
+
+
 @admin.register(TemplateCategory)
 class TemplateCategoryAdmin(ModelAdmin):
     list_display = (
@@ -121,7 +142,7 @@ class TemplateCategoryAdmin(ModelAdmin):
 
 @admin.register(Template)
 class TemplateAdmin(ModelAdmin):
-    inlines = [TemplateModifierInline]
+    inlines = [TemplateModifierInline, TemplateWorldImageInline]
     search_fields = ("name_de", "name_en", "rules_de", "rules_en")
     filter_horizontal = ("extensions", "hidden_in_worlds")
     list_display = (

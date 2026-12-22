@@ -275,17 +275,30 @@ class LineageDoc(ObjectDoc):
         """The variants the reader may read, and for whoever may change the
         lineage what a change reaches."""
         variants = list(
-            visible_objects(Template, self.user).filter(variant_of=obj).order_by("pk")
+            visible_objects(Template, self.user)
+            .filter(variant_of=obj)
+            .prefetch_related("world_images__world")
+            .order_by("pk")
         )
         names = ", ".join(
-            f"[{v.name}]({object_link(v)})"
-            + (f" ([image]({image_url(v.image)}))" if v.image else "")
-            for v in variants
+            f"[{variant.name}]({object_link(variant)}){image_links(variant)}"
+            for variant in variants
         )
         return [f"* variants: {names}"] if variants else [], {
             "variants": [object_link(variant) for variant in variants],
             "note": NOTE if may_write(obj, self.user) else None,
         }
+
+
+def image_links(variant):
+    """Links to the images of ``variant`` in brackets, its own first and then
+    those of worlds by their identifiers; empty without any."""
+    images = [("image", variant)] if variant.image else []
+    images += [
+        (f"image in {row.world.identifier}", row) for row in variant.world_images.all()
+    ]
+    links = ", ".join(f"[{text}]({image_url(row.image)})" for text, row in images)
+    return f" ({links})" if links else ""
 
 
 search_lineages = object_searcher(LINEAGE)

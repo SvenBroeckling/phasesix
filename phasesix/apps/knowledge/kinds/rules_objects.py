@@ -795,7 +795,7 @@ class ObjectDoc(Doc):
             if not obj.is_homebrew
             else None,
             image=image_url(obj.image) if spec.has_image else None,
-            image_slots=spec.image_slots if editable and spec.has_image else None,
+            image_slots=self.image_slots(obj) if editable and spec.has_image else None,
             lang=self.ctx.lang,
             untranslated=untranslated(obj, spec.translated) if editable else None,
             **(
@@ -843,13 +843,22 @@ class ObjectDoc(Doc):
         if not spec.has_image:
             raise PermissionDenied(f"A {spec.singular} has no image.")
         obj = editable_object(spec, self.user, self.id)
-        if slot not in spec.image_slots:
+        slots = self.image_slots(obj)
+        if slot not in slots:
             raise ValidationError(
-                f"Unknown image slot '{slot}'; image_slots: "
-                f"{', '.join(spec.image_slots)}."
+                f"Unknown image slot '{slot}'; image_slots: {', '.join(slots)}."
             )
-        save_image(obj, image, copyright=copyright, copyright_url=copyright_url)
-        return image_url(obj.image)
+        holder = self.image_holder(obj, slot)
+        save_image(holder, image, copyright=copyright, copyright_url=copyright_url)
+        return image_url(holder.image)
+
+    def image_slots(self, obj):
+        """The image slots of ``obj``, for whoever may change it."""
+        return self.spec.image_slots
+
+    def image_holder(self, obj, slot):
+        """The saved object whose image ``slot`` of ``obj`` is."""
+        return obj
 
 
 def object_patterns(spec, doc_class):

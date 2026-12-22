@@ -1,6 +1,9 @@
 """The lineage documents (``kinds/lineage_objects.py``)."""
 
+import base64
 import io
+import re
+from urllib.parse import urlsplit
 
 from PIL import Image
 
@@ -8,9 +11,9 @@ from apps.characters.models import Character
 from apps.knowledge.kinds.lineage_objects import LINEAGE
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_rules_objects import RulesObjectTestCase
-from apps.knowledge.tests.utils import create_user
+from apps.knowledge.tests.utils import create_user, image_bytes
 from apps.rules.admin import LineageAdmin
-from apps.rules.models import Lineage, Template
+from apps.rules.models import Extension, Lineage, Template
 
 
 class LineageDocumentsTest(RulesObjectTestCase):
@@ -236,7 +239,6 @@ class LineageDocumentsTest(RulesObjectTestCase):
                 self.assertIn(ghost.image.url, self.read(self.path_)["text"])
 
         doc = self.read(paths[0], token=self.admin_token)
-        self.assertEqual(doc["image_slots"], ["main"])
         self.assertEqual(doc["variant_of"], self.path_)
         self.assertNotIn("variant_of", doc["fields"])
         self.assertNotIn(
@@ -278,6 +280,95 @@ class LineageDocumentsTest(RulesObjectTestCase):
                 token=self.gm_token,
             ),
         )
+
+    def test_a_template_has_an_image_slot_per_world(self):
+        epoch, other_epoch = (
+            Extension.objects.create(name_de=name, identifier=name, type="e")
+            for name in ("steam", "stone")
+        )
+        world, other, hidden = (
+            Extension.objects.create(
+                name_de=name, identifier=name, type="w", fixed_epoch=fixed_epoch
+            )
+            # The longest identifier an extension can have.
+            for name, fixed_epoch in (
+                ("w" * 20, epoch),
+                ("elsewhere", other_epoch),
+                ("hidden", epoch),
+            )
+        )
+        template = self.template
+        template.extensions.set([epoch])
+        template.hidden_in_worlds.add(hidden)
+        path, slot = f"/templates/{template.pk}.md", f"main:{world.identifier}"
+        self.lineage.variants.add(template)
+
+        doc = self.read(path, token=self.admin_token)
+        self.assertEqual(doc["image_slots"][0], "main")
+        self.assertIn(slot, doc["image_slots"])
+        self.assertIn("main:<world>", doc["note"])
+        self.assertNotIn("world_images", doc)
+        self.assertNotIn("image_slots", self.read(path, token=self.outsider_token))
+        for refused in ("elsewhere", "hidden", "steam", "nowhere"):
+            with self.subTest(refused=refused):
+                self.assertNotIn(f"main:{refused}", doc["image_slots"])
+                for tool, options in (
+                    ("image_upload_url", {}),
+                    (
+                        "upload_image",
+                        {"data": base64.b64encode(image_bytes()).decode()},
+                    ),
+                ):
+                    answer = self.call(
+                        tool,
+                        token=self.admin_token,
+                        expect_error=True,
+                        path=path,
+                        slot=f"main:{refused}",
+                        **options,
+                    )
+                    self.assertIn(slot, answer)
+        self.assertEqual(
+            self.upload(path, token=self.outsider_token, slot=slot).status_code, 403
+        )
+        self.assertFalse(template.world_images.exists())
+
+        self.upload(path, token=self.admin_token, copyright="Main")
+        for color, painter in (("red", "One"), ("blue", "Two")):
+            buffer = io.BytesIO()
+            Image.new("RGBA", (4, 6), color).save(buffer, format="PNG")
+            answer = self.call(
+                "image_upload_url",
+                token=self.admin_token,
+                path=path,
+                slot=slot,
+                copyright=painter,
+            )
+            url = urlsplit(re.search(r"https?://\S+", answer)[0]).path
+            response = self.client.put(url, buffer.getvalue(), content_type="image/png")
+            self.assertEqual(response.status_code, 200)
+            row = template.world_images.get()
+            self.assertEqual((row.world, row.image_copyright), (world, painter))
+            with row.image.open() as file:
+                self.assertEqual(file.read(), buffer.getvalue())
+        template.refresh_from_db()
+        self.assertEqual(template.image_copyright, "Main")
+
+        doc = self.read(path)
+        self.assertEqual(list(doc["world_images"]), [world.identifier])
+        self.assertIn(row.image.url, doc["world_images"][world.identifier])
+        text = self.read(self.path_)["text"]
+        self.assertIn(template.image.url, text)
+        self.assertRegex(
+            text, rf"\[image in {world.identifier}\]\(\S*{re.escape(row.image.url)}\)"
+        )
+
+        # Homebrew follows the rights of its other fields.
+        self.brewed_template.extensions.set([epoch])
+        path = f"/templates/{self.brewed_template.pk}.md"
+        response = self.upload(path, token=self.gm_token, slot=slot)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.brewed_template.world_images.get().world, world)
 
     def test_only_superusers_hide_a_canon_template_in_worlds(self):
         world = self.campaign.world_extension

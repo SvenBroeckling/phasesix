@@ -12,8 +12,9 @@
       {% for variant in variants %}
         <li>
           <span class="character-creation-info-figure" aria-hidden="true">
-            {% if variant.image %}
-              {% thumbnail variant.image "160x240" format="WEBP" quality=90 upscale=False as thumb %}
+            {% template_figure variant image_world_id as figure %}
+            {% if figure %}
+              {% thumbnail figure.image "160x240" format="WEBP" quality=90 upscale=False as thumb %}
                 <img src="{{ thumb.url }}" alt="">
               {% endthumbnail %}
             {% else %}
@@ -31,7 +32,7 @@
   {% endif %}
 {% else %}
   {% for variant in variants %}
-    <div class="character-creation-info-template">{% template_widget variant %}</div>
+    <div class="character-creation-info-template">{% template_widget variant image_world_id=image_world_id %}</div>
   {% endfor %}
 {% endif %}
 {% include "rules/_lineage_rules.html" %}

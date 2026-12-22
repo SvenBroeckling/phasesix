@@ -2344,6 +2344,37 @@ class CharacterCreationDataTests(TestCase):
         )
         self.assertTrue(response.context["variant_images"])
 
+    def test_creation_shows_the_image_of_the_characters_world(self):
+        """In both steps, not that of the site's world or of a third one."""
+        self.second.extensions.add(self.world)
+        other = Extension.objects.create(name_de="Else", identifier="else", type="w")
+        for number, (template, world) in enumerate(
+            ((self.variant, self.world), (self.variant, other), (self.second, other))
+        ):
+            buffer = BytesIO()
+            Image.new("RGBA", (4, 6), (number, 0, 0, 0)).save(buffer, "PNG")
+            template.world_images.create(
+                world=world, image=ContentFile(buffer.getvalue(), f"{number}.png")
+            )
+        shown = self.variant.world_images.get(world=self.world)
+        hidden = [
+            *self.variant.world_images.filter(world=other),
+            *self.second.world_images.all(),
+        ]
+        info_url = reverse(
+            "characters:create_character_info",
+            kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+        )
+        info = self.client.get(f"{info_url}?field=lineage&value={self.lineage.pk}")
+        self.assertTrue(info.context["variant_images"])
+        character, _response = self.create()
+        step = self.client.get(self.step("variant", character))
+        for response, geometry in ((info, "160x240"), (step, "480x720")):
+            with self.subTest(geometry=geometry):
+                self.assertContains(response, shown.get_image_url(geometry))
+                for row in hidden:
+                    self.assertNotContains(response, row.get_image_url(geometry))
+
     def campaign_plot_element(self, game_master):
         from apps.campaigns.models import Campaign
         from apps.plots.models import Plot, PlotElement

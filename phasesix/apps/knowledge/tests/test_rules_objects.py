@@ -433,8 +433,9 @@ class RulesObjectWriteTest(RulesObjectTestCase):
             with self.subTest(segment=segment):
                 path = self.path(segment)
                 doc = self.read(path)
+                # Templates have more, one per world (test_lineage_objects).
                 self.assertEqual(
-                    doc.get("image_slots"), ["main"] if has_image else None
+                    doc.get("image_slots", [])[:1], ["main"] if has_image else []
                 )
                 self.assertIsNone(doc.get("image"))
                 response = self.upload(path)

@@ -563,7 +563,12 @@ def prefetch_fragment_rows(character, fragment):
     """Load what ``fragment`` lists of ``character`` up front, so its rows do
     not query one by one: the spells with what their cards show, and their
     modifications with the modifiers their values are computed from
-    (``CharacterSpell.applied_rows`` uses this prefetch)."""
+    (``CharacterSpell.applied_rows`` uses this prefetch), and the images per
+    world of the templates on the advancement tab."""
+    if fragment == "advancement":
+        prefetch_related_objects(
+            [character], "charactertemplate_set__template__world_images"
+        )
     if fragment in SPELL_FRAGMENTS:
         prefetch_related_objects(
             [character],

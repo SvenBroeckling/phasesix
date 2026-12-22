@@ -1,7 +1,7 @@
 from io import BytesIO, StringIO
 
 from django.conf import settings
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -360,6 +360,28 @@ class TemplateImageTests(TestCase):
                     # Beside the figure, inside its transparent margin.
                     self.assertLess(image.getpixel((591, 315))[0], 60)
         self.assertIsNone(Template(name_de="None").get_image_url())
+
+    def test_saving_as_new_in_the_admin_keeps_the_images_per_world(self):
+        world = Extension.objects.create(name_de="W", identifier="w-test", type="w")
+        template = self.template()
+        template.extensions.add(world)
+        template.world_images.create(
+            world=world, image="template_images/w.png", image_copyright="Painter"
+        )
+        self.client.force_login(User.objects.create_superuser("admin"))
+        url = reverse("admin:rules_template_change", args=[template.pk])
+        data = admin_change_form_data(self.client.get(url))
+
+        response = self.client.post(url, data | {"_saveasnew": "1"})
+
+        self.assertEqual(response.status_code, 302)
+        copy = Template.objects.exclude(pk=template.pk).get(name_de=template.name_de)
+        for owner in (template, copy):
+            row = owner.world_images.get()
+            self.assertEqual(
+                (row.world, row.image.name, row.image_copyright),
+                (world, "template_images/w.png", "Painter"),
+            )
 
 
 class ReplaceWikiImageTagsTests(TestCase):
@@ -1057,6 +1079,48 @@ class RulesDetailViewTests(TestCase):
     def get(self, obj, host="tirakan.test"):
         return self.client.get(obj.get_absolute_url(), headers={"host": host})
 
+    def test_a_template_shows_the_image_of_the_sites_world(self):
+        """On its page and card: the world's own, else the template's, and never
+        that of another world."""
+        self.template.extensions.add(Extension.objects.get(identifier="core"))
+        self.template.world_images.create(
+            world=self.tirakan, image=png_file("tirakan.png")
+        )
+        cases = (
+            # The template's own image, what Tirakan and Nexus show.
+            (None, "tirakan", None),
+            ("main.png", "tirakan", "main"),
+        )
+        list_url = reverse("rules:template_list")
+        for main, tirakan, nexus in cases:
+            if main:
+                self.template.image.save(main, png_file(main))
+            holders = {
+                "tirakan": self.template.world_images.get(),
+                "main": self.template,
+            }
+            for host, shown in (("tirakan.test", tirakan), ("nexus.test", nexus)):
+                pages = {
+                    "page": self.get(self.template, host=host),
+                    "card": self.client.get(list_url, headers={"host": host}),
+                }
+                for place, response in pages.items():
+                    for name, holder in holders.items():
+                        url = holder.get_image_url("480x720")
+                        with self.subTest(main=main, host=host, place=place, name=name):
+                            if url is None:
+                                continue
+                            check = (
+                                self.assertContains
+                                if name == shown
+                                else self.assertNotContains
+                            )
+                            check(response, url)
+
+        self.tirakan.delete()
+        self.assertFalse(self.template.world_images.exists())
+        self.assertEqual(self.get(self.template, host="nexus.test").status_code, 200)
+
     def test_an_action_without_an_effect_renders_cleanly(self):
         FoeAction.objects.create(foe=self.foe, name_de="Schlag", skill=5)
 
@@ -1299,12 +1363,17 @@ class TemplateListQueryTests(TestCase):
             template=aspect, aspect="base_max_arcana", aspect_modifier=1
         )
 
+        world = Extension.objects.create(name_de="W", identifier="w-test", type="w")
+        plain.world_images.create(world=world, image="w.png")
+
         for template in Template.objects.for_cards():
             fresh = Template.objects.get(pk=template.pk)
             with self.assertNumQueries(0):
+                figure = template.image_for(world.pk)
                 is_magic = template.is_magic_template
                 allows_priest = template.has_allows_priest_action
                 modifiers = modifiers_for_qs(template.templatemodifier_set.all())
+            self.assertEqual(figure, fresh.image_for(world.pk), template)
             self.assertEqual(is_magic, fresh.is_magic_template, template)
             self.assertEqual(allows_priest, fresh.has_allows_priest_action, template)
             self.assertEqual(

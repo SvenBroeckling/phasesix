@@ -71,7 +71,10 @@ _RELATED = {
         ("type__reference_attribute", "variant", "origin", "shape"),
         (),
     ),
-    "homebrew_rules_template_set": (("category",), ("templatemodifier_set",)),
+    "homebrew_rules_template_set": (
+        ("category",),
+        ("templatemodifier_set", "world_images"),
+    ),
     "homebrew_horror_quirk_set": (("category",), ("quirkmodifier_set",)),
     "homebrew_worlds_language_set": (("group",), ()),
     "homebrew_rules_foe_set": (
