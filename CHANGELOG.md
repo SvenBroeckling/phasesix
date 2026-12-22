@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-22
+
 ### MCP
 - The documents of weapons, templates, lineages and other core content, and those of plots, no
   longer name a private world to people who may not see it.
@@ -442,7 +444,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.24.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.24.1...main
+[0.24.1]: https://lorebase.eu/sven/phasesix/compare/0.24.0...0.24.1
 [0.24.0]: https://lorebase.eu/sven/phasesix/compare/0.23.0...0.24.0
 [0.23.0]: https://lorebase.eu/sven/phasesix/compare/0.22.0...0.23.0
 [0.22.0]: https://lorebase.eu/sven/phasesix/compare/0.21.0...0.22.0
