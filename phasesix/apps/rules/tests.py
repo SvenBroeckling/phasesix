@@ -1382,6 +1382,10 @@ class TemplateListQueryTests(TestCase):
 
         self.assertFalse(plain.is_magic_template)
         self.assertTrue(aspect.is_magic_template)
+        for language, name in (("en", "Max arcana"), ("de", "Max Arkana")):
+            with translation.override(language):
+                modifiers = modifiers_for_qs(aspect.templatemodifier_set.all())
+            self.assertEqual(modifiers, {"aspects": {name: "+1"}})
 
 
 class ConvertPassiveFoeActionsTests(TestCase):

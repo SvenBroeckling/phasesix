@@ -453,7 +453,7 @@ class TemplateStatisticsViewTests(TestCase):
         self.assertIsNone(response.context["active_extension"])
         rows = self.rows(response)
         self.assertEqual(len(rows), len(CHARACTER_ASPECT_CHOICES))
-        self.assertEqual(rows["max health"]["sum"], 3)
+        self.assertEqual(rows["Max health"]["sum"], 3)
 
         # The query count does not grow with the templates.
         with CaptureQueriesContext(connection) as before:
@@ -1277,7 +1277,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         copy = self.master.clone(campaign=adopter, owner=self.player)
         url = reverse("curators_desk:delete_master_plot", kwargs={"pk": self.master.pk})
 
-        modal = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        modal = self.client.get(url, headers={"accept-language": "en"})
         response = self.client.post(url)
 
         self.assertContains(modal, "The campaign that adopted it keeps its copy.")
@@ -1335,7 +1335,9 @@ class TranslationStatusViewTests(TestCase):
         self.addCleanup(translation.deactivate)
 
     def get(self, **params):
-        response = self.client.get(reverse(self.URL), params, HTTP_ACCEPT_LANGUAGE="en")
+        response = self.client.get(
+            reverse(self.URL), params, headers={"accept-language": "en"}
+        )
         self.assertEqual(response.status_code, 200)
         return response
 
@@ -1491,7 +1493,7 @@ class MasterPlotHeaderTests(TestCase):
         return reverse(f"curators_desk:{name}", kwargs={"pk": self.master.pk})
 
     def get(self, name="master_plot"):
-        return self.client.get(self.url(name), HTTP_ACCEPT_LANGUAGE="en")
+        return self.client.get(self.url(name), headers={"accept-language": "en"})
 
     def details_data(self, **changes):
         data = {
@@ -1949,7 +1951,7 @@ class ExtensionGridTests(TestCase):
         return self.client.post(
             self.url,
             {"object": (obj or self.lineage).id, "extension": extension.id},
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
 
     def test_staff_open_every_grid_type(self):
@@ -1998,7 +2000,7 @@ class ExtensionGridTests(TestCase):
         self.client.post(
             reverse("curators_desk:extension_grid", kwargs={"type": "spelltemplate"}),
             {"object": template.id, "extension": self.extension.id},
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(list(template.extensions.all()), [self.extension])
 
@@ -2136,7 +2138,7 @@ class CreateMasterPlotTests(TestCase):
 
     def test_tab_offers_the_new_master_button(self):
         response = self.client.get(
-            reverse("curators_desk:master_plots"), HTTP_ACCEPT_LANGUAGE="en"
+            reverse("curators_desk:master_plots"), headers={"accept-language": "en"}
         )
 
         self.assertContains(response, f'data-modal-url="{self.url}"')
@@ -2144,14 +2146,16 @@ class CreateMasterPlotTests(TestCase):
         self.assertContains(response, "Create one with “New master plot”")
 
     def test_modal_shows_the_form(self):
-        response = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="en")
+        response = self.client.get(self.url, headers={"accept-language": "en"})
 
         self.assertContains(response, f'hx-post="{self.url}"')
         for field in ("name", "world_extension", "epoch_extension", "extensions"):
             self.assertContains(response, f'name="{field}"')
 
     def test_create_makes_an_empty_private_master_and_opens_its_editor(self):
-        response = self.client.post(self.url, self.data(), HTTP_HX_REQUEST="true")
+        response = self.client.post(
+            self.url, self.data(), headers={"hx-request": "true"}
+        )
 
         master = self.Plot.objects.get()
         editor = reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
@@ -2205,8 +2209,7 @@ class CreateMasterPlotTests(TestCase):
                 response = self.client.post(
                     self.url,
                     self.data(**{field: ""}),
-                    HTTP_HX_REQUEST="true",
-                    HTTP_ACCEPT_LANGUAGE="en",
+                    headers={"hx-request": "true", "accept-language": "en"},
                 )
 
                 self.assertEqual(response.status_code, 200)
@@ -2230,7 +2233,7 @@ class CreateMasterPlotTests(TestCase):
             reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
         )
         tab = self.client.get(
-            reverse("curators_desk:master_plots"), HTTP_ACCEPT_LANGUAGE="en"
+            reverse("curators_desk:master_plots"), headers={"accept-language": "en"}
         )
 
         self.assertEqual(editor.status_code, 200)
@@ -2377,7 +2380,7 @@ class MasterPlotLoreTests(TestCase):
     def test_editor_shows_the_masters_lore_and_create_buttons(self):
         editor = self.client.get(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
         # The lore tab loads its section when it is opened.
         self.assertContains(editor, "Plot lore")
@@ -2388,7 +2391,7 @@ class MasterPlotLoreTests(TestCase):
 
         response = self.client.get(
             reverse("curators_desk:master_plot_lore", kwargs={"pk": self.master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
         self.assertContains(response, "Müllergeist")
@@ -2547,7 +2550,7 @@ class MasterPlotLoreTests(TestCase):
                     initial=2,
                 ),
             ),
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -2583,7 +2586,7 @@ class MasterPlotLoreTests(TestCase):
                     initial=2,
                 ),
             ),
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -2641,7 +2644,7 @@ class MasterPlotLoreTests(TestCase):
         response = self.client.post(
             self.url("create_master_plot_lore", object_type="foe"),
             self.foe_data(name_de="", type=""),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -2675,7 +2678,7 @@ class MasterPlotLoreTests(TestCase):
                     "actions-0-DELETE": "on",
                 },
             ),
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         # Saved: the lore tab comes back out of band and the modal closes.
         self.assertEqual(response.status_code, 200)
@@ -2692,8 +2695,8 @@ class MasterPlotLoreTests(TestCase):
             "delete_master_plot_lore", object_type="foe", lore_pk=self.lore_foe.pk
         )
 
-        modal = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
-        response = self.client.post(url, HTTP_HX_REQUEST="true")
+        modal = self.client.get(url, headers={"accept-language": "en"})
+        response = self.client.post(url, headers={"hx-request": "true"})
 
         self.assertContains(modal, "Campaigns that adopted the master keep")
         self.assertEqual(response.status_code, 200)
@@ -2723,8 +2726,7 @@ class MasterPlotLoreTests(TestCase):
         with patch(TRANSLATOR, side_effect=echo_english) as translator:
             response = self.client.post(
                 self.canon_url(self.lore_foe),
-                HTTP_ACCEPT_LANGUAGE="en",
-                HTTP_HX_REQUEST="true",
+                headers={"accept-language": "en", "hx-request": "true"},
             )
 
         self.assertEqual(response.status_code, 200)
@@ -2760,8 +2762,7 @@ class MasterPlotLoreTests(TestCase):
         with patch(TRANSLATOR) as translator:
             response = self.client.post(
                 self.canon_url(self.lore_item, "item"),
-                HTTP_ACCEPT_LANGUAGE="en",
-                HTTP_HX_REQUEST="true",
+                headers={"accept-language": "en", "hx-request": "true"},
             )
 
         translator.assert_not_called()
@@ -2835,7 +2836,7 @@ class MasterPlotLoreTests(TestCase):
     def test_master_element_foe_picker_offers_lore_and_world_foes(self):
         response = self.client.get(
             reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
         picker = response.context["picker"]
@@ -3052,14 +3053,16 @@ class MasterPlotCanonPanelTests(CanonTestCase):
     def test_the_editor_shows_the_panel_with_the_canon(self):
         editor = self.client.get(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
         # The tab counts the canon; its cards load when it opens.
         self.assertContains(editor, 'data-hash="canon"')
         self.assertContains(editor, self.canon_panel_url())
         self.assertNotIn("canon_groups", editor.context)
 
-        response = self.client.get(self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en")
+        response = self.client.get(
+            self.canon_panel_url(), headers={"accept-language": "en"}
+        )
 
         self.assertContains(response, "data-master-canon-panel")
         groups = response.context["canon_groups"]
@@ -3101,12 +3104,14 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         )
         Character.objects.filter(pk=npc.pk).update(lineage=lineage)
         with CaptureQueriesContext(connection) as one:
-            first = self.client.get(self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en")
+            first = self.client.get(
+                self.canon_panel_url(), headers={"accept-language": "en"}
+            )
         self.add_canon(3)
 
         with CaptureQueriesContext(connection) as four:
             response = self.client.get(
-                self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en"
+                self.canon_panel_url(), headers={"accept-language": "en"}
             )
 
         count = sum(len(group["objects"]) for group in first.context["canon_groups"])
@@ -3126,8 +3131,7 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         response = self.client.post(
             self.convert_url(),
             {"object": [f"rules.foe:{self.foe.pk}", f"rules.foe:{self.unused_foe.pk}"]},
-            HTTP_ACCEPT_LANGUAGE="en",
-            HTTP_HX_REQUEST="true",
+            headers={"accept-language": "en", "hx-request": "true"},
         )
 
         self.assertEqual(response.status_code, 200)
