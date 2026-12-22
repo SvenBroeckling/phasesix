@@ -7,9 +7,28 @@
 {% endif %}
 {% if variants|length > 1 %}
   <p>{% translate "This lineage has several variants. You choose one of them in the next step:" %}</p>
-  <ul>
-    {% for variant in variants %}<li>{{ variant }}</li>{% endfor %}
-  </ul>
+  {% if variant_images %}
+    <ul class="character-creation-info-variants list-unstyled">
+      {% for variant in variants %}
+        <li>
+          <span class="character-creation-info-figure" aria-hidden="true">
+            {% if variant.image %}
+              {% thumbnail variant.image "160x240" format="WEBP" quality=90 upscale=False as thumb %}
+                <img src="{{ thumb.url }}" alt="">
+              {% endthumbnail %}
+            {% else %}
+              <i class="gi gi-delapouite-book-cover"></i>
+            {% endif %}
+          </span>
+          {{ variant }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <ul>
+      {% for variant in variants %}<li>{{ variant }}</li>{% endfor %}
+    </ul>
+  {% endif %}
 {% else %}
   {% for variant in variants %}
     <div class="character-creation-info-template">{% template_widget variant %}</div>

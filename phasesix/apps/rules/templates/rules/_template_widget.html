@@ -1,20 +1,27 @@
-{% load i18n characters_extras rules_extras %}
+{% load i18n characters_extras rules_extras thumbnail %}
 {% with is_magic=template.is_magic_template allows_priest=template.has_allows_priest_action %}
 <article class="catalog-card mb-3 template
   {% if template.is_mastery %}border-danger{% endif %}
   {% if is_magic %}border-warning{% endif %}
   {% if allows_priest %}border-success{% endif %}">
-  <div class="catalog-card-visual">
-    <span class="catalog-card-sigil" aria-hidden="true">
-      {% if is_magic %}
-        <i class="gi gi-lorc-magic-swirl"></i>
-      {% elif template.is_mastery %}
-        <i class="gi gi-lorc-crossed-swords"></i>
-      {% else %}
-        <i class="gi gi-delapouite-book-cover"></i>
-      {% endif %}
-    </span>
-    <span class="catalog-card-shade"></span>
+  <div class="catalog-card-visual{% if template.image %} catalog-card-visual-figure{% endif %}">
+    {% if template.image %}
+      {# The whole figure on a transparent background: no crop, and a format with alpha. #}
+      {% thumbnail template.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ template }}" width="{{ thumb.width }}" height="{{ thumb.height }}" decoding="async">
+      {% endthumbnail %}
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true">
+        {% if is_magic %}
+          <i class="gi gi-lorc-magic-swirl"></i>
+        {% elif template.is_mastery %}
+          <i class="gi gi-lorc-crossed-swords"></i>
+        {% else %}
+          <i class="gi gi-delapouite-book-cover"></i>
+        {% endif %}
+      </span>
+      <span class="catalog-card-shade"></span>
+    {% endif %}
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ template.category }}</span>
       <h3>

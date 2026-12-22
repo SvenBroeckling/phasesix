@@ -1,8 +1,22 @@
 {% extends "shared/material_detail.html" %}
-{% load i18n rules_extras %}
+{% load i18n portal_extras rules_extras %}
 
 {% block opengraph %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.rules|default:brand_description|striptags|truncatechars:200 %}
+  {% og_figure_url object.image as figure_url %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.rules|default:brand_description|striptags|truncatechars:200 og_image_path=figure_url %}
+{% endblock %}
+
+{% block material_visual %}
+  {% if object.image %}
+    <a class="in-page-header-image material-detail-artwork material-detail-figure toggle-lightbox"
+       href="{% image_url object "1400x1400" %}"
+       data-caption="{{ object }}"
+       aria-label="{% trans "Open image" %}">
+      <img src="{% image_url object "480x720" %}" alt="{{ object }}">
+    </a>
+  {% else %}
+    {{ block.super }}
+  {% endif %}
 {% endblock %}
 
 {% block material_type %}{{ object.category }}{% endblock %}

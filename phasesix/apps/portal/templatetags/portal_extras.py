@@ -175,6 +175,32 @@ def image_url(obj, geometry="100x100", crop="center"):
         return obj.get_image_url(geometry, crop)
 
 
+@register.simple_tag(takes_context=True)
+def og_figure_url(context, image):
+    """The Open Graph image of a figure on a transparent background: the whole
+    figure on the brand's background colour, as an opaque JPEG."""
+    from apps.portal.wrapup.og_image import DEFAULT_STYLE, OG_STYLES
+
+    if not image:
+        return None
+    world = getattr(context.get("request"), "world", None)
+    style = OG_STYLES.get(world.scss_file, DEFAULT_STYLE) if world else DEFAULT_STYLE
+    geometry = "1200x630"
+    # Via WebP, as sorl keeps the alpha of every kind of PNG only there. Its
+    # colorspace step would drop the alpha for a JPEG before the padding.
+    figure = get_thumbnail(image, geometry, format="WEBP", quality=95, upscale=False)
+    return get_thumbnail(
+        figure,
+        geometry,
+        format="JPEG",
+        quality=90,
+        upscale=False,
+        colorspace=None,
+        padding=True,
+        padding_color=style.background,
+    ).url
+
+
 @register.filter
 def image_size_attrs(image):
     """``width`` and ``height`` attributes of an image file, so the browser

@@ -389,12 +389,20 @@ class CopyHomebrewTests(PlotLoreTestCase):
                 category=self.template.category,
                 is_homebrew=brewed,
                 variant_of=lineage,
+                image=f"template_images/{name}.png",
+                image_copyright="Painter",
             )
         natter = Template.objects.get(name_de="Natter")
         mapping = copy_homebrew([natter, lineage], plot=self.master)
         self.assertEqual(
-            {(t.name_de, t.homebrew_plot) for t in mapping[lineage].variants.all()},
-            {("Natter", self.master), ("Viper", self.master)},
+            {
+                (t.name_de, t.homebrew_plot, t.image.name, t.image_copyright)
+                for t in mapping[lineage].variants.all()
+            },
+            {
+                (name, self.master, f"template_images/{name}.png", "Painter")
+                for name in ("Natter", "Viper")
+            },
         )
         self.assertEqual(lineage.variants.count(), 3)
 

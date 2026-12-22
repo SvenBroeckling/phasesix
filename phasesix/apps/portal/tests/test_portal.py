@@ -51,7 +51,7 @@ from apps.portal.views import (
     joins_campaign,
 )
 from apps.rulebook.models import Book, WorldBook
-from apps.rules.models import Foe, FoeProtection
+from apps.rules.models import Foe, FoeProtection, Template, TemplateCategory
 from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
@@ -518,6 +518,12 @@ class ClearUnusedImagesTests(TestCase):
             wiki_page=page, image="wiki_page_images/gallery.png"
         )
 
+        Template.objects.create(
+            name_de="Variant",
+            category=TemplateCategory.objects.create(name_de="Lineage"),
+            image="template_images/variant.png",
+        )
+
         # Only linked from a forum post, without a ForumImage row.
         Post.objects.create(
             thread=Thread.objects.create(
@@ -538,6 +544,8 @@ class ClearUnusedImagesTests(TestCase):
             "wiki_page_images/gallery.png",
             "wiki_page_images/history.png",
             "wiki_page_images/orphan.png",
+            "template_images/variant.png",
+            "template_images/orphan.png",
             "forum_images/linked.png",
             "table/7/orphan.png",
             "cache/ab/cd/thumbnail.jpg",
@@ -583,6 +591,8 @@ class ClearUnusedImagesTests(TestCase):
         self.assertTrue(self.exists("rulebook_pdf/print_en.pdf"))
         self.assertTrue(self.exists("wiki_page_images/page.png"))
         self.assertTrue(self.exists("wiki_page_images/gallery.png"))
+        self.assertTrue(self.exists("template_images/variant.png"))
+        self.assertFalse(self.exists("template_images/orphan.png"))
         # Files named in text or JSON fields stay: a forum post's image link, an
         # image in revision history. The table's per-table directories are
         # scanned too.

@@ -1,0 +1,26 @@
+{% load i18n rules_extras %}
+{% comment %}
+  What a template gives as compact chips, to compare several side by side: the short form of
+  rules/_modifier_widget.html with the same sigils, and the cost unless it is 0.
+  Context: template. Styles in theme/_modifier_list.scss.
+{% endcomment %}
+{% object_modifiers template.templatemodifier_set.all as modifiers %}
+<ul class="modifier-chips">
+  {% trans "Aspect" as kind %}
+  {% for name, value in modifiers.aspects.items %}{% include "rules/_modifier_chip.html" with icon="gi-lorc-sun" %}{% endfor %}
+  {% trans "Attribute" as kind %}
+  {% for name, value in modifiers.attributes.items %}{% include "rules/_modifier_chip.html" with icon="gi-delapouite-muscular-torso" %}{% endfor %}
+  {% trans "Skill" as kind %}
+  {% for name, value in modifiers.skills.items %}{% include "rules/_modifier_chip.html" with icon="gi-lorc-brain" %}{% endfor %}
+  {% trans "Knowledge" as kind %}
+  {% for name, value in modifiers.knowledge.items %}{% include "rules/_modifier_chip.html" with icon="gi-lorc-book-cover" %}{% endfor %}
+  {% trans "Magic Origin" as kind %}
+  {% for name in modifiers.spell_origins %}{% include "rules/_modifier_chip.html" with icon="gi-lorc-fairy-wand" value="" %}{% endfor %}
+  {% if template.has_allows_priest_action %}
+    {% trans "Priest" as name %}
+    {% include "rules/_modifier_chip.html" with kind=name icon="gi-lorc-holy-symbol" value="" %}
+  {% endif %}
+  {% if template.cost %}
+    <li class="modifier-chip"><i class="fas fa-star" aria-hidden="true"></i><span>{% trans "cost"|capfirst %}</span> <strong>{{ template.cost }}</strong></li>
+  {% endif %}
+</ul>

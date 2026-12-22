@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -726,7 +727,13 @@ class DumpApiViewRulesExportTests(TestCase):
         )
         brewed = Lineage.objects.create(name_en="Odd", is_homebrew=True)
         self.template("Android", lineages, cost=0, variant_of=lineage)
-        self.template("House spirit", lineages, variant_of=lineage)
+        self.template(
+            "House spirit",
+            lineages,
+            variant_of=lineage,
+            image="template_images/spirit.png",
+            image_copyright="Painter",
+        )
         self.template("Odd", lineages, variant_of=brewed)
         self.template("Tough", talents)
 
@@ -774,6 +781,15 @@ class DumpApiViewRulesExportTests(TestCase):
         for name in ("Odd", "Tough"):
             self.assertIsNone(templates[name]["lineage"])
             self.assertIsNone(templates[name]["variant_of"])
+        for name, values in (
+            (
+                "House spirit",
+                (f"{settings.MEDIA_URL}template_images/spirit.png", "Painter", None),
+            ),
+            ("Tough", (None, None, None)),
+        ):
+            keys = ("image", "image_copyright", "image_copyright_url")
+            self.assertEqual(tuple(templates[name][key] for key in keys), values)
 
         # The lineages come with the templates.
         with CaptureQueriesContext(connection) as queries:

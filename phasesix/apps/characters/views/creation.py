@@ -467,10 +467,12 @@ class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
             | Q(pk__in=self.request.GET.getlist("extensions"))
             | Q(pk__in=campaign.extensions.values("pk") if campaign else [])
         )
+        variants = self.offered_variants(lineage, extensions)
         return {
             "title": lineage.name,
             "description": lineage.description,
-            "variants": self.offered_variants(lineage, extensions),
+            "variants": variants,
+            "variant_images": any(variant.image for variant in variants),
         }
 
     def attitude_info(self, value):

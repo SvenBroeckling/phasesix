@@ -1,0 +1,274 @@
+/*
+ * The variant step of character creation (create_character_variant.html): two to six and
+ * more variants of a lineage to compare at a glance, each a figure with its name and chips.
+ *
+ * Every variant takes five grid rows: figure, text, modifiers, button, rules. The rows are
+ * shared (subgrid), so names, chips and buttons of a row stay level. The frame (::before)
+ * ends above the rules: opening them lengthens that one card only.
+ */
+@mixin variant-choice-beside {
+  grid-template-columns: var(--variant-figure-width) minmax(0, 1fr);
+
+  &::before,
+  .variant-choice-rules {
+    grid-column: 1 / -1;
+  }
+
+  .variant-choice-figure {
+    grid-row: 1 / 5;
+    height: auto;
+    min-height: calc(var(--variant-figure-width) * 1.5);
+  }
+
+  .variant-choice-text {
+    grid-row: 1;
+    padding-top: 0.75rem;
+  }
+
+  .variant-choice-modifiers {
+    grid-row: 2;
+  }
+
+  .variant-choice-text,
+  .variant-choice-modifiers,
+  .variant-choice-action {
+    padding-left: 0.25rem;
+  }
+}
+
+.variant-choices {
+  --variant-columns: 1;
+  --variant-figure-width: 8rem;
+
+  display: grid;
+  grid-template-columns: repeat(var(--variant-columns), minmax(0, 21rem));
+  gap: 0 1.25rem;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variant-choice {
+  position: relative;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin-bottom: 1.5rem;
+
+  // The frame, behind everything but the rules.
+  &::before {
+    grid-row: 1 / 5;
+    grid-column: 1;
+    content: "";
+    background:
+      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.07), transparent 46%),
+      var(--bs-tertiary-bg);
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 0.7rem 1.9rem rgba(var(--bs-black-rgb), 0.2);
+  }
+
+  > * {
+    position: relative;
+    grid-column: -2 / -1;
+    min-width: 0;
+  }
+
+  &.selected::before {
+    border-color: var(--bs-success);
+    box-shadow:
+      inset 0 0 0 2px var(--bs-success),
+      0 0.9rem 2.25rem rgba(var(--bs-success-rgb), 0.2);
+  }
+}
+
+// The figure stands in a light of the theme's colour, on a floor.
+.variant-choice-figure {
+  grid-row: 1;
+  grid-column: 1;
+  display: grid;
+  height: 16rem;
+  margin: 0.5rem;
+  overflow: hidden;
+  place-content: center;
+  background:
+    radial-gradient(ellipse 42% 5% at 50% 95%, rgba(var(--bs-primary-rgb), 0.5), transparent),
+    radial-gradient(circle at 50% 42%, rgba(var(--bs-primary-rgb), 0.24), transparent 64%),
+    var(--bs-body-bg);
+  border-radius: var(--bs-border-radius);
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0.4rem;
+    object-fit: contain;
+  }
+
+  > i {
+    color: rgba(var(--bs-primary-rgb), 0.34);
+    font-size: calc(var(--variant-figure-width) * 1.15);
+    line-height: 1;
+  }
+}
+
+.variant-choice-selected {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  color: var(--bs-white);
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--bs-success) 60%, var(--bs-black));
+  border: 1px solid var(--bs-success);
+  border-radius: var(--bs-border-radius-sm);
+}
+
+.variant-choice-text {
+  grid-row: 2;
+  padding: 0.4rem 1rem 0;
+
+  h2 {
+    margin: 0;
+    color: var(--bs-emphasis-color);
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  blockquote {
+    display: -webkit-box;
+    margin: 0.4rem 0 0;
+    overflow: hidden;
+    color: var(--bs-secondary-color);
+    font-size: 0.88rem;
+    font-style: italic;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+.variant-choice-modifiers {
+  grid-row: 3;
+  padding: 0.75rem 1rem 0;
+}
+
+.variant-choice-action {
+  grid-row: 4;
+  align-self: end;
+  padding: 0.9rem 1rem 1rem;
+}
+
+.variant-choice-rules {
+  grid-row: 5;
+  align-self: start;
+  margin: 0 0.75rem;
+  padding: 0 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  background: rgba(var(--bs-primary-rgb), 0.05);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+  border-top: 0;
+  border-radius: 0 0 var(--bs-border-radius) var(--bs-border-radius);
+
+  summary {
+    margin: 0 -0.75rem;
+    padding: 0.45rem 0.75rem;
+    color: var(--bs-body-color);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--bs-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  &[open] {
+    padding-bottom: 0.75rem;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Phones: one per row, the figure on the left.
+@media (max-width: 767px) {
+  .variant-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .variant-choice {
+    grid-template-rows: auto auto 1fr auto auto;
+
+    @include variant-choice-beside;
+  }
+
+  .variant-choice-text blockquote {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@media (min-width: 768px) {
+  .variant-choices {
+    --variant-columns: 3;
+  }
+
+  // Two are wide enough for the figure on the left.
+  .variant-choices-2 {
+    --variant-columns: 2;
+
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .variant-choice {
+      @include variant-choice-beside;
+    }
+  }
+
+  // Three and two, the two in the middle.
+  .variant-choices-5 {
+    grid-template-columns: repeat(6, minmax(0, 10rem));
+
+    .variant-choice {
+      grid-column: span 2;
+
+      &:nth-child(4) {
+        grid-column: 2 / span 2;
+      }
+    }
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .variant-choices-4 {
+    --variant-columns: 2;
+
+    grid-template-rows: repeat(2, auto auto 1fr auto auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .variant-choice {
+      @include variant-choice-beside;
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .variant-choices {
+    --variant-figure-width: 10.5rem;
+  }
+
+  .variant-choices-2 {
+    --variant-figure-width: 14rem;
+  }
+
+  .variant-choices-4 {
+    --variant-columns: 4;
+  }
+}

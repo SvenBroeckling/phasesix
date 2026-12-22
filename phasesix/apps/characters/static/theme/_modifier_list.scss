@@ -73,3 +73,35 @@
 .modifier-origin {
   color: var(--bs-warning-text-emphasis);
 }
+
+// The short form to compare several objects (rules/_modifier_chips.html).
+.modifier-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.modifier-chip {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  color: var(--bs-body-color);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+  border-radius: var(--bs-border-radius-sm);
+
+  i {
+    color: rgba(var(--bs-primary-rgb), 0.95);
+  }
+
+  &.is-negative strong {
+    color: var(--bs-danger-text-emphasis);
+  }
+}

@@ -53,6 +53,8 @@ class OgStyle:
     text: str
     #: Brand name and labels (``$body-color-dark``).
     muted: str
+    #: The page behind everything (``$body-tertiary-bg-dark``).
+    background: str
 
 
 #: Styles by ``World.scss_file``.
@@ -63,6 +65,7 @@ OG_STYLES = {
         accent="#82a4ce",
         text="#edf5fc",
         muted="#d8e1eb",
+        background="#10151b",
     ),
     "theme/tirakan.scss": OgStyle(
         heading_font="theme/fonts/MorrisRoman/MorrisRoman-Black.woff2",
@@ -70,6 +73,7 @@ OG_STYLES = {
         accent="#bea078",
         text="#e2d8c9",
         muted="#d2ccc3",
+        background="#101112",
     ),
     "theme/nexus.scss": OgStyle(
         heading_font="theme/fonts/Oxanium/oxanium-v14-latin-700.ttf",
@@ -77,6 +81,7 @@ OG_STYLES = {
         accent="#3db7e8",
         text="#eef6f8",
         muted="#dee2e6",
+        background="#0e1113",
     ),
     "theme/sternlos.scss": OgStyle(
         heading_font="theme/fonts/BarlowCondensed/barlow-condensed-v13-latin-700italic.ttf",
@@ -84,6 +89,7 @@ OG_STYLES = {
         accent="#56bfc6",
         text="#fff5fb",
         muted="#e2dfea",
+        background="#15121c",
     ),
 }
 DEFAULT_STYLE = OG_STYLES["theme/phasesix.scss"]

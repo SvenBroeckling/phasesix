@@ -1,0 +1,6 @@
+{# One chip of rules/_modifier_chips.html. Context: kind (its name), icon, name and value, the signed amount as text ("+2", "-1"). #}
+<li class="modifier-chip{% if value|slice:":1" == "-" %} is-negative{% endif %}">
+  <span title="{{ kind }}"><i class="gi {{ icon }}" aria-hidden="true"></i><span class="visually-hidden">{{ kind }}:</span></span>
+  <span>{{ name|capfirst }}</span>
+  {% if value %}<strong>{% if value|slice:":1" == "-" %}&minus;{{ value|cut:"-" }}{% else %}{{ value }}{% endif %}</strong>{% endif %}
+</li>

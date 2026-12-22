@@ -163,6 +163,7 @@ class TemplateAdmin(ModelAdmin):
                     ("rules_de", "rules_en"),
                     ("show_rules_in_combat", "show_in_attack_dice_rolls"),
                     ("quote", "quote_author"),
+                    ("image", "image_copyright", "image_copyright_url"),
                 )
             },
         ),
