@@ -373,6 +373,28 @@ button.creation-choice-card {
   box-shadow: 0 0.8rem 2rem rgba(var(--bs-black-rgb), 0.2);
 }
 
+.character-construction-variant {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+}
+
+// The variant step: template cards of equal height, each with its button below.
+.variant-choice {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+
+  .catalog-card {
+    flex: 1;
+  }
+}
+
 .character-template-search {
   .input-group-text {
     color: var(--bs-primary);
@@ -450,12 +472,12 @@ button.creation-choice-card {
   box-shadow: 0 0.45rem 1.25rem rgba(var(--bs-black-rgb), 0.45);
 }
 
-.constructed-template.selected .constructed-template-selected-indicator {
+:is(.constructed-template, .variant-choice).selected .constructed-template-selected-indicator {
   display: inline-flex;
 }
 
 .constructed-template.selected div.card,
-.constructed-template.selected .catalog-card {
+:is(.constructed-template, .variant-choice).selected .catalog-card {
   border-color: var(--bs-success);
   box-shadow:
     inset 0 0 0 2px rgba(var(--bs-success-rgb), 0.95),
@@ -463,8 +485,8 @@ button.creation-choice-card {
     0 1rem 2.6rem rgba(var(--bs-success-rgb), 0.22);
 }
 
-.constructed-template.selected .catalog-card::before,
-.constructed-template.selected .catalog-card::after {
+:is(.constructed-template, .variant-choice).selected .catalog-card::before,
+:is(.constructed-template, .variant-choice).selected .catalog-card::after {
   border-color: rgba(var(--bs-success-rgb), 0.95);
 }
 

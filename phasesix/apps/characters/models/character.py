@@ -359,6 +359,14 @@ class Character(
     # took it, it is their PC and the flag lets the GM put it back.
     is_pregen = models.BooleanField(_("predefined character"), default=False)
 
+    # Set by the creation form, cleared when the template step is finished:
+    # only until then may its editor change the variant of its lineage there.
+    in_creation = models.BooleanField(
+        _("in creation"),
+        default=False,
+        help_text=_("The character has not finished character creation yet."),
+    )
+
     reputation = models.IntegerField(_("reputation"), default=0)
 
     health = models.IntegerField(_("health"), default=6)
@@ -849,6 +857,9 @@ class Character(
         with transaction.atomic():
             # The previous owner's archive is not the new one's.
             self.archived_at = None
+            # Nor does a predefined character stay in creation.
+            if self.is_pregen:
+                self.in_creation = False
             if user is None:
                 plot = campaign.get_or_create_plot()
                 # A free predefined character is in no part of the plot.

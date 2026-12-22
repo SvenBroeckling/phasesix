@@ -2002,6 +2002,8 @@ class CharacterCloneCoverageTests(SimpleTestCase):
         "extensions",
         # A copy starts out unarchived.
         "archived_at",
+        # Nor is it in the middle of character creation.
+        "in_creation",
     }
 
     def cloned_fields(self):
@@ -2049,8 +2051,8 @@ class CharacterCreationDataTests(TestCase):
             currency_map=self.currency_map, name_de="Copper", is_common=True
         )
         category = TemplateCategory.objects.create(name_de="Lineage")
-        # The new character gets the first variant of its world.
-        self.elsewhere, self.variant, second = (
+        # Two variants fit the world, so creation asks for one of them.
+        self.elsewhere, self.variant, self.second = (
             Template.objects.create(
                 name_de=name, category=category, variant_of=self.lineage
             )
@@ -2061,7 +2063,7 @@ class CharacterCreationDataTests(TestCase):
                 name_de="Other", identifier="other-test", type=Extension.TYPE_WORLD
             )
         )
-        for template in (self.variant, second):
+        for template in (self.variant, self.second):
             template.extensions.add(self.world)
         self.pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
         self.skill_count = Skill.objects.count()
@@ -2120,12 +2122,38 @@ class CharacterCreationDataTests(TestCase):
 
         character = Character.objects.get(name="Invited hero")
         self.assertRedirects(
-            response,
-            reverse(
-                "characters:create_character_constructed", kwargs={"pk": character.pk}
-            ),
-            fetch_redirect_response=False,
+            response, self.step("variant", character), fetch_redirect_response=False
         )
+        self.assertIsNone(character.variant)
+        # The campaign's own variant is offered as well, a hidden one is not.
+        own, hidden = (
+            Template.objects.create(
+                name_de=name,
+                category=self.variant.category,
+                variant_of=self.lineage,
+                is_homebrew=True,
+                homebrew_campaign=campaign,
+                visible_to_players=visible,
+            )
+            for name, visible in (("Own", True), ("Hidden", False))
+        )
+        for template in (own, hidden):
+            template.extensions.add(self.world)
+        character.created_by = User.objects.create_user("invited")
+        character.save()
+        self.client.force_login(character.created_by)
+        response = self.client.get(self.step("variant", character))
+        self.assertEqual(
+            list(response.context["variants"]), [self.variant, self.second, own]
+        )
+        response = self.client.post(
+            self.step("variant", character), {"variant": hidden.pk}
+        )
+        self.assertEqual(response.status_code, 404)
+        character.created_by = self.user
+        character.save()
+        self.client.force_login(self.user)
+        self.client.post(self.step("variant", character), {"variant": self.variant.pk})
         self.assertEqual(character.campaign, campaign)
         self.assertEqual(character.created_by, self.user)
         self.assertEqual(
@@ -2145,6 +2173,133 @@ class CharacterCreationDataTests(TestCase):
         Campaign.objects.filter(pk=campaign.pk).update(custom_characters_allowed=False)
         self.assertEqual(self.client.get(url).status_code, 403)
         self.assertEqual(self.client.post(url, data).status_code, 403)
+
+    def step(self, name, character):
+        return reverse(f"characters:create_character_{name}", args=[character.pk])
+
+    def create(self, **values):
+        """Post the creation form as an anonymous visitor."""
+        data = {
+            "name": "Hero",
+            "pronoun": self.pronoun.pk,
+            "lineage": self.lineage.pk,
+            "currency_map": self.currency_map.pk,
+            "seed_money": 0,
+            "epoch": self.epoch.pk,
+            "world": self.world.pk,
+            "attitude": 50,
+        }
+        response = self.client.post(self.url, data | values)
+        return Character.objects.latest("pk"), response
+
+    def test_nothing_goes_on_before_the_variant_is_chosen(self):
+        character, response = self.create()
+        variant_url = self.step("variant", character)
+        constructed_url = self.step("constructed", character)
+        occupation = Template.objects.create(
+            name_de="Smith", category=self.variant.category, cost=15
+        )
+        occupation.extensions.add(self.world)
+
+        def xhr(action, template):
+            return self.client.post(
+                reverse(
+                    f"characters:xhr_constructed_{action}_template",
+                    args=[character.pk],
+                ),
+                {"template_id": template.pk},
+            )
+
+        for answer in (
+            response,
+            self.client.get(constructed_url),
+            self.client.post(constructed_url),
+        ):
+            self.assertRedirects(answer, variant_url, fetch_redirect_response=False)
+        self.assertEqual(xhr("add", occupation).json(), {"status": "noop"})
+        character = Character.objects.get(pk=character.pk)
+        self.assertTrue(character.in_creation)
+        self.assertFalse(character.charactertemplate_set.exists())
+
+        # Neither a variant of another world nor no choice is accepted.
+        for value in (self.elsewhere.pk, occupation.pk, ""):
+            with self.subTest(value=value):
+                response = self.client.post(variant_url, {"variant": value})
+                self.assertEqual(response.status_code, 404)
+
+        # Another choice replaces the first one, health follows.
+        self.second.templatemodifier_set.create(
+            aspect="base_max_health", aspect_modifier=3
+        )
+        for variant in (self.second, self.variant, self.second):
+            self.assertRedirects(
+                self.client.post(variant_url, {"variant": variant.pk}),
+                constructed_url,
+            )
+            character = Character.objects.get(pk=character.pk)
+            rows = character.charactertemplate_set.all()
+            self.assertEqual([row.template for row in rows], [variant])
+            self.assertEqual(character.health, character.max_health)
+
+        # The template step cannot take it away.
+        self.assertEqual(xhr("remove", self.second).status_code, 404)
+        # Nor may a dearer one cost more than the points left.
+        self.assertEqual(xhr("add", occupation).json()["status"], "ok")
+        Template.objects.filter(pk=self.variant.pk).update(cost=6)
+        response = self.client.post(variant_url, {"variant": self.variant.pk})
+        self.assertEqual(response.status_code, 400)
+        character = Character.objects.get(pk=character.pk)
+        self.assertEqual(character.variant, self.second)
+
+        # Finished: the variant stays.
+        sheet = character.get_absolute_url()
+        self.assertRedirects(
+            self.client.post(constructed_url), sheet, fetch_redirect_response=False
+        )
+        self.assertRedirects(
+            self.client.get(variant_url), sheet, fetch_redirect_response=False
+        )
+        response = self.client.post(variant_url, {"variant": self.variant.pk})
+        self.assertEqual(response.status_code, 403)
+        character = Character.objects.get(pk=character.pk)
+        self.assertFalse(character.in_creation)
+        self.assertEqual(character.variant, self.second)
+        # A character from before the step is not held up without a variant.
+        character.charactertemplate_set.all().delete()
+        self.assertEqual(self.client.get(constructed_url).status_code, 200)
+
+    def test_without_a_choice_creation_goes_straight_to_the_templates(self):
+        Template.objects.filter(pk=self.second.pk).update(npc_only=True)
+        lone = Lineage.objects.create(name_de="Lone")
+        lone.extensions.add(self.world)
+        for lineage, variant in ((self.lineage, self.variant), (lone, None)):
+            with self.subTest(lineage=lineage):
+                character, response = self.create(lineage=lineage.pk)
+                constructed_url = self.step("constructed", character)
+                self.assertRedirects(response, constructed_url)
+                self.assertEqual(character.variant, variant)
+                self.assertRedirects(
+                    self.client.get(self.step("variant", character)), constructed_url
+                )
+
+    def test_the_lineage_info_offers_the_variants_of_the_chosen_extensions(self):
+        extra = Extension.objects.create(name_de="Extra", identifier="extra-test")
+        self.second.extensions.set([extra])
+        url = reverse(
+            "characters:create_character_info",
+            kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+        )
+        for query, variants in (
+            ("", [self.variant]),
+            (f"?extensions={extra.pk}", [self.variant, self.second]),
+        ):
+            with self.subTest(query=query):
+                page = self.client.get(self.url + query)
+                response = self.client.get(
+                    f"{url}?{page.context['info_query']}"
+                    f"&field=lineage&value={self.lineage.pk}"
+                )
+                self.assertEqual(list(response.context["variants"]), variants)
 
     def campaign_plot_element(self, game_master):
         from apps.campaigns.models import Campaign
@@ -2199,6 +2354,15 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(npc.plot, element.plot)
         self.assertEqual(npc.npc_campaign, element.plot.campaign)
         self.assertIn(npc, element.npc.all())
+
+        # NPCs choose among the NPC-only variants as well.
+        Template.objects.filter(pk=self.second.pk).update(npc_only=True)
+        response = self.post_plot_npc(element)
+        npc = Character.objects.latest("pk")
+        url = self.step("variant", npc)
+        self.assertRedirects(response, url)
+        self.client.post(url, {"variant": self.second.pk})
+        self.assertEqual(Character.objects.get(pk=npc.pk).variant, self.second)
 
     def test_npc_for_a_foreign_campaign_plot_is_not_created(self):
         element = self.campaign_plot_element(User.objects.create_user("other-gm"))

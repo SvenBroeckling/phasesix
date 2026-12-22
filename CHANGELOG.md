@@ -8,8 +8,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ### Rules
 - A lineage can have several variants, for example the models of an android. A character has one of
-  them, and a lineage with a single variant works as before. Until creation offers the choice, a new
-  character gets the first variant that fits its world.
+  them, and a lineage with a single variant works as before.
+- Character creation asks for the variant in a step of its own if the lineage has several that fit.
+  You can change it until you finish the character.
 - The admin sets the lineage on the template's page instead of the template on the lineage's page.
   The lineage's page lists its variants, and no template list offers them.
 - The admin can hide a template in worlds, as it can hide foes.

@@ -9,7 +9,7 @@ from django.core.mail import mail_admins
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.functional import cached_property
@@ -31,7 +31,11 @@ from apps.characters.forms import (
 )
 from apps.characters.models import Character, CharacterAttribute, CharacterSkill
 from apps.characters.views.base import CharacterEditView, id_or_404
-from apps.homebrew.models import exclude_foreign_homebrew, homebrew_for_character
+from apps.homebrew.models import (
+    exclude_foreign_homebrew,
+    homebrew_for_character,
+    lore_plot_of,
+)
 from apps.homebrew.visibility import sees_campaign_secrets
 from apps.pantheon.models import Entity
 from apps.plots.models import PlotElement
@@ -48,6 +52,36 @@ def offered_templates(character, user):
     """The templates ``user`` may give ``character`` while creating it."""
     return homebrew_for_character(
         Template.objects.choosable_for(character), character, user
+    )
+
+
+def variants_for(character, user):
+    """The variants of its lineage ``user`` may give ``character`` while
+    creating it (``Lineage.variants_on_offer``)."""
+    campaign = character.pc_or_npc_campaign
+    return character.lineage.variants_on_offer(
+        character.extensions.all(),
+        for_npc=character.is_plot_npc,
+        character=character,
+        campaign=campaign,
+        plot=lore_plot_of(character),
+        secrets=campaign is not None and sees_campaign_secrets(campaign, user),
+    )
+
+
+def has_variant_choice(character, user):
+    """Whether creation asks for the variant: it is still open and at least
+    two are on offer. The only one on offer is given without a question."""
+    return character.in_creation and len(variants_for(character, user)[:2]) > 1
+
+
+def variant_missing(character, user):
+    """Whether the variant step has to come first: no template and no end of
+    creation before the choice."""
+    return (
+        character.in_creation
+        and character.variant is None
+        and has_variant_choice(character, user)
     )
 
 
@@ -239,6 +273,7 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             entity=form.cleaned_data["entity"],
             attitude=form.cleaned_data["attitude"],
             pronoun=form.cleaned_data["pronoun"],
+            in_creation=True,
         )
         self.object.extensions.add(form.cleaned_data["epoch"])
         self.object.extensions.add(form.cleaned_data["world"])
@@ -266,12 +301,6 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
                 self.object.extensions.add(ext)
             self.object.campaign = self.campaign_to_join
 
-        variant = self.offered_variants(
-            self.object.lineage, self.object.extensions.all()
-        ).first()
-        if variant is not None:
-            self.object.set_variant(variant)
-
         self.object.created_by = (
             self.request.user if self.request.user.is_authenticated else None
         )
@@ -286,6 +315,11 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             self.object.plot = plot
             self.object.save()
             plot_element.npc.add(self.object)
+
+        # Of several variants the next step asks for one (``get_success_url``).
+        variants = variants_for(self.object, self.request.user)[:2]
+        if len(variants) == 1:
+            self.object.set_variant(variants[0])
 
         return super().form_valid(form)
 
@@ -321,7 +355,10 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             is_mandatory=False,
         )
         context["campaign"] = self.campaign_to_join
-        context["info_query"] = self.scope_query()
+        extensions = [("extensions", e.pk) for e in self.get_initial()["extensions"]]
+        context["info_query"] = "&".join(
+            filter(None, [self.scope_query(), urlencode(extensions)])
+        )
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
         context["creation_summary"] = {
@@ -333,9 +370,12 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
         return context
 
     def get_success_url(self):
-        return reverse(
-            "characters:create_character_constructed", kwargs={"pk": self.object.id}
+        step = (
+            "create_character_variant"
+            if variant_missing(self.object, self.request.user)
+            else "create_character_constructed"
         )
+        return reverse(f"characters:{step}", kwargs={"pk": self.object.id})
 
 
 class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
@@ -471,6 +511,62 @@ class CharacterCreationAccessMixin:
         return character
 
 
+class CreateCharacterVariantView(CharacterCreationAccessMixin, DetailView):
+    """The step between the form and the templates, if the lineage has two or
+    more variants on offer: the character gets one of them. Until creation is
+    finished another one may replace it here."""
+
+    template_name = "characters/create_character_variant.html"
+    model = Character
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.in_creation:
+            return redirect(self.object.get_absolute_url())
+        if not has_variant_choice(self.object, request.user):
+            return self.next_step()
+        return self.render_to_response(self.get_context_data())
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            variants=variants_for(self.object, self.request.user).for_cards(),
+            chosen=self.object.variant,
+            **kwargs,
+        )
+
+    def next_step(self):
+        return redirect("characters:create_character_constructed", pk=self.object.pk)
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object(Character.objects.select_for_update(of=("self",)))
+        if not self.object.in_creation:
+            raise PermissionDenied()
+        if not has_variant_choice(self.object, request.user):
+            return self.next_step()
+        variant = get_object_or_404(
+            variants_for(self.object, request.user),
+            pk=id_or_404(request.POST.get("variant")),
+        )
+        if not self.may_afford(variant):
+            context = self.get_context_data(too_expensive=variant)
+            return self.render_to_response(context, status=400)
+        self.object.set_variant(variant)
+        return self.next_step()
+
+    def may_afford(self, variant):
+        """Whether the points still cover the templates chosen so far. Without
+        any the variant is free to choose, whatever it costs."""
+        current = self.object.variant
+        extra = variant.cost - (current.cost if current else 0)
+        return (
+            extra <= max(self.object.remaining_template_points, 0)
+            or not self.object.charactertemplate_set.exclude(
+                template__variant_of=self.object.lineage_id
+            ).exists()
+        )
+
+
 class XhrCreateCharacterPreviewView(CharacterCreationAccessMixin, DetailView):
     model = Character
     template_name = "characters/fragments/character.html"
@@ -505,6 +601,14 @@ class CreateCharacterConstructedView(
             self._character = super().get_object(queryset)
         return self._character
 
+    def get(self, request, *args, **kwargs):
+        if variant_missing(self.get_object(), request.user):
+            return self.variant_step()
+        return super().get(request, *args, **kwargs)
+
+    def variant_step(self):
+        return redirect("characters:create_character_variant", pk=self.kwargs["pk"])
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         character_object = self.character_object
@@ -516,15 +620,23 @@ class CreateCharacterConstructedView(
             has_objects=any(pane.total for pane, _page in panes),
             list_url=list_url(self.request, character_object),
             warnings=self.object.warnings(self.request.world),
+            has_variant_choice=has_variant_choice(self.object, self.request.user),
         )
         return context
 
     def post(self, request, *args, **kwargs):
-        obj = self.get_object()
-        obj.set_initial_reputation(obj.reputation_spent + obj.remaining_template_points)
-        obj.health = obj.max_health
-        obj.arcana = obj.max_arcana
-        obj.save()
+        with transaction.atomic():
+            # Locked, so that no variant is chosen while creation ends.
+            obj = self.get_object(Character.objects.select_for_update(of=("self",)))
+            if variant_missing(obj, request.user):
+                return self.variant_step()
+            obj.set_initial_reputation(
+                obj.reputation_spent + obj.remaining_template_points
+            )
+            obj.health = obj.max_health
+            obj.arcana = obj.max_arcana
+            obj.in_creation = False
+            obj.save()
         if not settings.DEBUG:
             mail_admins(
                 "PhaseSix: New Character",
@@ -540,6 +652,8 @@ class XhrConstructedAddTemplateView(CharacterEditView):
     forbidden_response = {"status": "noop"}
 
     def edit(self, request, character, **kwargs):
+        if variant_missing(character, request.user):
+            return JsonResponse(self.forbidden_response)
         template = get_object_or_404(
             offered_templates(character, request.user),
             id=id_or_404(request.POST.get("template_id")),
@@ -562,7 +676,9 @@ class XhrConstructedRemoveTemplateView(CharacterEditView):
 
     def edit(self, request, character, **kwargs):
         template = get_object_or_404(
-            Template, id=id_or_404(request.POST.get("template_id"))
+            # The variant is replaced in its own step, never taken away here.
+            Template.objects.exclude(variant_of=character.lineage_id),
+            id=id_or_404(request.POST.get("template_id")),
         )
         character.remove_template(template)
         return JsonResponse(

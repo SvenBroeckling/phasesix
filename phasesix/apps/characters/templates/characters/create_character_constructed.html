@@ -20,6 +20,12 @@
        data-retry-label="{% trans 'Try again' %}">
     <aside class="character-construction-sidebar initial-data">
       <div class="character-construction-panel">
+        {% if has_variant_choice %}
+          <p class="character-construction-variant">
+            <span>{% translate "Variant" context "lineage" %}: <strong>{{ character.variant }}</strong></span>
+            <a href="{% url 'characters:create_character_variant' pk=character.id %}">{% translate "Change variant" context "lineage" %}</a>
+          </p>
+        {% endif %}
         <label class="visually-hidden" for="id_creation_template_search_q">{% trans "Search templates" %}</label>
         <div class="input-group character-template-search searchable-object-card-list-search">
           <span class="input-group-text"><i class="fas fa-search" aria-hidden="true"></i></span>

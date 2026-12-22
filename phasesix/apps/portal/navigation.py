@@ -44,6 +44,7 @@ MAIN_NAV_SECTIONS = {
                 "characters:create_character_extensions",
                 "characters:create_character_data",
                 "characters:create_character_info",
+                "characters:create_character_variant",
                 "characters:create_character_constructed",
             }
         )
