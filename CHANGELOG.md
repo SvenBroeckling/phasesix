@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### MCP
+- The documents of weapons, templates, lineages and other core content, and those of plots, no
+  longer name a private world to people who may not see it.
+
 ## [0.24.0] - 2026-12-22
 
 ### Rules
