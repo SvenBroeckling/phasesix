@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### MCP
+- Lineages have documents (`/lineages/<id>.md`) with their values in German and English and the
+  template a new character gets, and the search finds them. Superusers change them and create new
+  ones in the list of an extension (`/extensions/<identifier>/lineages/index.md`). They cannot be
+  deleted there, because their characters would go with them.
+
 ## [0.19.0] - 2026-12-19
 
 ### Rules

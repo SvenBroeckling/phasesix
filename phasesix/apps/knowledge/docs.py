@@ -83,6 +83,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     recipe       /recipes/<int:id>.md                             recipe_objects
     world-recipes /worlds/<slug:world>/recipes/index.md           recipe_objects
     entity       /entities/<int:id>.md                            entity_objects
+    lineage      /lineages/<int:id>.md                            lineage_objects
     campaign-items /campaigns/<slug:campaign>/items/index.md      rules_objects
     character-homebrew-items
                  /characters/<slug:character>/homebrew-items/index.md  rules_objects

@@ -16,6 +16,7 @@ from apps.knowledge.kinds import (
     extensions,
     foes,
     items,
+    lineage_objects,
     plots,
     recipe_objects,
     root,
@@ -46,6 +47,7 @@ urlpatterns = [
     *body_modification_objects.patterns,
     *recipe_objects.patterns,
     *entity_objects.patterns,
+    *lineage_objects.patterns,
     *vehicle_objects.patterns,
     # The virtual tables: the lists of campaigns and master plots, then Taflor's table
     # documents with the ones PhaseSix registers (sources.md, table_phasesix.docs.install).
