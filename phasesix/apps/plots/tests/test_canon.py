@@ -497,7 +497,10 @@ class CanonVariantTests(CanonTestCase):
             for field in form
             if field.value() is not None
         }
-        response = self.client.post(url, data | values | {"post_save_action": "accept"})
+        english = {"accept-language": "en"}
+        response = self.client.post(
+            url, data | values | {"post_save_action": "accept"}, headers=english
+        )
         self.assertContains(response, "“Moorvolk”")
         self.template.refresh_from_db()
         self.assertTrue(self.template.is_homebrew)
@@ -510,6 +513,7 @@ class CanonVariantTests(CanonTestCase):
                 "_selected_action": [self.create_old_master().pk],
             },
             follow=True,
+            headers=english,
         )
         self.assertContains(response, "“Moorvolk”")
 
