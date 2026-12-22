@@ -193,9 +193,12 @@ def template_widget(
     image_world_id=None,
 ):
     """``image_world_id``: the world extension whose image the card shows
-    (``Template.image_for``), the site's world by default."""
+    (``Template.image_for``), by default that of ``character``, without one
+    that of the site."""
     if image_world_id is None:
-        image_world_id = site_world_id(context)
+        image_world_id = (
+            character.image_world_id if character else site_world_id(context)
+        )
     context.update(
         {
             "template": template,

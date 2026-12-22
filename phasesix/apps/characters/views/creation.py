@@ -526,12 +526,10 @@ class CreateCharacterVariantView(CharacterCreationAccessMixin, DetailView):
         return self.render_to_response(self.get_context_data())
 
     def get_context_data(self, **kwargs):
-        world = self.object.world
         return super().get_context_data(
             variants=self.object.variants_on_offer(self.request.user).for_cards(),
             chosen=self.object.variant,
-            # 0: a character without a world gets the templates' own images.
-            image_world_id=world.pk if world else 0,
+            image_world_id=self.object.image_world_id,
             **kwargs,
         )
 
