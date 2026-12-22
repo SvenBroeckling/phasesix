@@ -6,6 +6,18 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- The English names of the values a template, quirk, body modification or riot gear changes start
+  with a capital, as attributes and skills do: "Rerolls", "Max arcana", "Bonus dice". So do
+  "Active" and "Passive" for body modifications.
+
+### MCP
+- Modifiers are listed with these names. The lower-case ones still work when written.
+
+### API
+- The rulebook export gives the names of these values in `modifiers` and the `activation` of a body
+  modification with a capital in English.
+
 ## [0.24.1] - 2026-12-22
 
 ### MCP

@@ -88,8 +88,8 @@ class BodyModification(
     metaclass=TransMeta,
 ):
     ACTIVATION_TYPES = (
-        ("a", _("active")),
-        ("p", _("passive")),
+        ("a", _("Active")),
+        ("p", _("Passive")),
     )
     objects = BodyModificationQuerySet.as_manager()
     image_upload_to = "body_modification_images"

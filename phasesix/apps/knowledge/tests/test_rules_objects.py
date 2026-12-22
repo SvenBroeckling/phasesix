@@ -327,7 +327,7 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                         {"socket_location": "Arm", "socket_amount": 2}
                     ],
                     "rarity": "Rare",
-                    "activation": "a",
+                    "activation": "active",
                     "skill": None,
                 },
                 {
@@ -400,15 +400,15 @@ class RulesObjectWriteTest(RulesObjectTestCase):
             path,
             {"modifiers": [{"attribute": "Quickness", "attribute_modifier": 1}]},
         )
-        self.write(
-            path,
-            {"modifiers": [{"skill": None, "aspect": "actions", "aspect_modifier": 1}]},
-        )
         template = self.objects["templates"][1]
-        self.assertEqual(
-            list(template.templatemodifier_set.values_list("aspect", flat=True)),
-            ["base_actions"],
-        )
+        # The name of an aspect counts in both languages and in any case.
+        for name in ("Bonus dice", "bonus dice", "bonuswürfel"):
+            row = {"skill": None, "aspect": name, "aspect_modifier": 1}
+            self.write(path, {"modifiers": [row]})
+            self.assertEqual(
+                list(template.templatemodifier_set.values_list("aspect", flat=True)),
+                ["base_bonus_dice"],
+            )
         self.write(path, {"modifiers": []})
         self.assertFalse(template.templatemodifier_set.exists())
 
