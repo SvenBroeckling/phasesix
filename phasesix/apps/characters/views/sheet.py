@@ -402,6 +402,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         # A template's shadow by the character's row, so the sheet's access
         # rule applies (a template by id would reach any homebrew).
         "template_shadow": CharacterTemplate,
+        "lineage_rules": Character,
         "weapon": CharacterWeapon,
         "weaponless": Character,
         "wounds": Character,

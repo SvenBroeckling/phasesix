@@ -44,6 +44,7 @@ from apps.knowledge.docs import (
     homebrew_list_links,
     image_url,
     index,
+    lineage_rules,
     link,
     participated_campaigns,
     save_image,
@@ -455,6 +456,7 @@ class CharacterDoc(Doc):
                 + (" (except civic_score, see fields)" if civic and editable else "")
                 + ".\n\n"
                 + _values(character),
+                *filter(None, [lineage_rules(character.lineage)]),
                 "## Notes\n\n" + (notes or "No notes."),
             ]
         )

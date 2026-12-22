@@ -1,6 +1,7 @@
 """What the sheet tab (fragments/character.html) shows of knowledge and shadows.
 
-Shadows are the rules of the character's templates (and its horror quirks). A template
+Shadows are the rules of the character's templates (and its horror quirks) and of its
+lineage, which hold for each of the lineage's variants. A template
 whose rules show on the combat tab (``Template.show_rules_in_combat``) counts as active:
 it is what a player does or triggers in play. The rules text is free text, so how often a
 shadow may be used is read from it (``usage_limit``): "zweimal pro Sitzung", "Einmal am
@@ -90,10 +91,43 @@ def template_shadow(character_template):
     )
 
 
+def lineage_shadow(character):
+    """The rules of the character's lineage as a shadow card, None without any; active
+    when those of its variant are."""
+    lineage = character.lineage
+    if not lineage.rules:
+        return None
+    variant = character.variant
+    return Shadow(
+        name=lineage.name,
+        source="lineage",
+        text=lineage.rules,
+        sidebar_template="lineage_rules",
+        pk=character.pk,
+        active=variant is not None and variant.show_rules_in_combat,
+        usage=usage_limit(lineage.rules),
+        reaction=is_reaction(lineage.rules),
+    )
+
+
+def template_shadows(character, rows):
+    """The shadows of the character's template ``rows``, that of its lineage directly
+    before the variant's, or first without one."""
+    rows = list(rows)
+    shadows = [template_shadow(row) for row in rows]
+    lineage = lineage_shadow(character)
+    if lineage is not None:
+        place = next((i for i, row in enumerate(rows) if row.is_variant), 0)
+        shadows.insert(place, lineage)
+    return shadows
+
+
 def sheet_shadows(character):
-    """The character's shadows, actives first: templates with rules, then quirks."""
-    templates = character.templates_with_rules.select_related("template__category")
-    shadows = [template_shadow(character_template) for character_template in templates]
+    """The character's shadows, actives first: lineage and templates with rules, then
+    quirks."""
+    shadows = template_shadows(
+        character, character.templates_with_rules.select_related("template__category")
+    )
     for character_quirk in character.characterquirk_set.select_related("quirk"):
         quirk = character_quirk.quirk
         shadows.append(
@@ -118,11 +152,13 @@ def sheet_shadows(character):
 
 
 def combat_shadows(character):
-    """The combat tab's shadows: the templates whose rules show in combat."""
-    templates = character.templates_with_combat_rules.select_related(
-        "template__category"
+    """The combat tab's shadows: the templates whose rules show in combat, and the
+    lineage if its variant is one of them."""
+    shadows = template_shadows(
+        character,
+        character.templates_with_combat_rules.select_related("template__category"),
     )
-    return [template_shadow(character_template) for character_template in templates]
+    return [shadow for shadow in shadows if shadow.active]
 
 
 @dataclass

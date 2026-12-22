@@ -2,6 +2,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -100,6 +101,33 @@ class AppendixTests(TestCase):
                 )
                 for foe in foes
             ]
+
+    def test_the_rules_of_a_lineage_stand_once_above_its_variants(self):
+        from apps.rulebook.appendixes import TemplatesAppendix
+        from apps.rules.models import Extension, Lineage, Template, TemplateCategory
+
+        world = Extension.objects.create(name_de="Welt", identifier="book-w", type="w")
+        category = TemplateCategory.objects.create(name_de="Abstammung")
+        android = Lineage.objects.create(name_de="Android", rules_de="Atmet nicht.")
+        human = Lineage.objects.create(name_de="Mensch")
+        for name, lineage in (
+            ("A", android),
+            ("B", human),
+            ("C", android),
+            ("D", None),
+        ):
+            Template.objects.create(
+                name_de=name, category=category, variant_of=lineage
+            ).extensions.add(world)
+
+        book = SimpleNamespace(world=SimpleNamespace(extension=world))
+        templates = TemplatesAppendix(book).get_queryset()
+        self.assertEqual([t.name_de for t in templates], ["A", "C", "B", "D"])
+        html = render_to_string(
+            "rulebook/pdf/appendix/templates.html", {"object_list": templates}
+        )
+        self.assertEqual(html.count("Atmet nicht."), 1)
+        self.assertLess(html.index("Atmet nicht."), html.index(">A<"))
 
     def test_the_magic_appendixes_list_the_worlds_spells_once(self):
         from apps.magic.models import (

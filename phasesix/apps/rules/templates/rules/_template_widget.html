@@ -44,6 +44,9 @@
 
     {% include "homebrew/_made_by_label.html" with creator=template.created_by extra_class="mb-2" %}
 
+    {% if character and template.variant_of_id == character.lineage_id %}
+      {% include "rules/_lineage_rules.html" with lineage=character.lineage level=4 %}
+    {% endif %}
     {% if template.rules %}
       <div class="catalog-card-description">{{ template.rules|phasesix_markup }}</div>
     {% endif %}

@@ -67,5 +67,7 @@
         {% endfor %}
       </ul>
     </form>
+    {# Below the cards: above them it would push the buttons of the first row off a laptop's screen. #}
+    {% include "rules/_lineage_rules.html" with lineage=object.lineage level=2 %}
   </div>
 {% endblock %}

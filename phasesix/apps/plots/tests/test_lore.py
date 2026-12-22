@@ -102,7 +102,10 @@ class PlotLoreTestCase(TestCase):
         cls.element.foes.add(cls.foe, cls.canon_foe)
 
         category = TemplateCategory.objects.create(name_de="Abstammung")
-        cls.lineage = make_lore(Lineage.objects.create(name_de="Moorvolk"), cls.master)
+        cls.lineage = make_lore(
+            Lineage.objects.create(name_de="Moorvolk", rules_de="Atmet nicht."),
+            cls.master,
+        )
         cls.template = make_lore(
             Template.objects.create(
                 name_de="Moorblut", category=category, variant_of=cls.lineage
@@ -281,6 +284,7 @@ class AdoptLoreTests(PlotLoreTestCase):
         template = Template.objects.get(homebrew_campaign=campaign)
         lineage = Lineage.objects.get(homebrew_campaign=campaign)
         self.assertEqual(template.variant_of, lineage)
+        self.assertEqual(lineage.rules_de, "Atmet nicht.")
         item = Item.objects.get(homebrew_campaign=campaign)
         recipe = Recipe.objects.get(homebrew_campaign=campaign)
         self.assertEqual(recipe.recipeingredient_set.get().ingredient, item)

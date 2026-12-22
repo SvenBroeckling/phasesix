@@ -137,6 +137,20 @@ class TemplatesRelationTest(DataTestCase):
             )
         )
         path = f"{self.base}/{variant.pk}.md"
+        # The rules of the lineage stand on the character and with its variant.
+        character = f"/characters/{self.pc.slug}.md"
+        self.assertNotIn("Rules of the lineage", self.call("read", path=character))
+        lineage = self.pc.lineage
+        lineage.rules_en = lineage.rules_de = "Does not breathe."
+        lineage.save()
+        for doc_path, count in (
+            (character, 1),
+            (path, 1),
+            (f"{self.base}/{foreign.pk}.md", 0),
+        ):
+            with self.subTest(path=doc_path):
+                doc = self.call("read", path=doc_path)
+                self.assertEqual(doc.count("Does not breathe."), count)
         reason = "belongs to the character for good and can't be removed"
         doc = self.call("read", path=path)
         self.assertIn(reason, doc)

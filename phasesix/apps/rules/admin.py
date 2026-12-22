@@ -279,6 +279,7 @@ class LineageAdmin(ModelAdmin):
                 "fields": (
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
+                    ("rules_de", "rules_en"),
                     "variants",
                     "template_points",
                     "npc_only",
