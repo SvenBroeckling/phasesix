@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-22
+
 ### Rules
 - A template can have an image of its own for each world. Characters of that world show it on
   every site, and so do the world's own site and its rulebook. Every other world shows the template's own image.
@@ -436,7 +438,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.23.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.24.0...main
+[0.24.0]: https://lorebase.eu/sven/phasesix/compare/0.23.0...0.24.0
 [0.23.0]: https://lorebase.eu/sven/phasesix/compare/0.22.0...0.23.0
 [0.22.0]: https://lorebase.eu/sven/phasesix/compare/0.21.0...0.22.0
 [0.21.0]: https://lorebase.eu/sven/phasesix/compare/0.20.0...0.21.0
