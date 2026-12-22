@@ -95,6 +95,7 @@ class CharacterAdmin(ModelAdmin):
         CharacterVehicleInline,
     ]
     filter_horizontal = ("extensions",)
+    readonly_fields = ("in_creation",)
     list_select_related = ("created_by", "pronoun", "plot__campaign", "campaign")
     fieldsets = [
         (
@@ -108,6 +109,7 @@ class CharacterAdmin(ModelAdmin):
                     "extensions",
                     ("campaign", "plot"),
                     "may_appear_on_start_page",
+                    "in_creation",
                 )
             },
         ),

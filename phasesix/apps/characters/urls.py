@@ -187,6 +187,11 @@ urlpatterns = [
         views.CreateCharacterDataView.as_view(),
         name="create_character_data",
     ),
+    path(
+        "new/variant/<int:pk>/",
+        views.CreateCharacterVariantView.as_view(),
+        name="create_character_variant",
+    ),
     # constructed
     path(
         "new/constructed/<int:pk>",
