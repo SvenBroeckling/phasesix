@@ -50,7 +50,13 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds import content_warnings
-from apps.knowledge.kinds.plots import PlotView, foe_tags, joined
+from apps.knowledge.kinds.plots import (
+    PlotView,
+    choose_variant,
+    foe_tags,
+    joined,
+    variant_names,
+)
 from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
@@ -59,7 +65,9 @@ from apps.worlds.wiki_links import WikiLinks, ordered_worlds
 
 PROMPT_NOTES = """\
 Characters: you can write a character's name, description, pronoun, size \
-(cm), weight (kg) and date of birth (see "fields"); lineage and currency map are set at creation. Notes are at \
+(cm), weight (kg) and date of birth (see "fields"); lineage and currency map are set at \
+creation, and so is the lineage's variant, writable only while a character has \
+none. Notes are at \
 /characters/<slug>/notes/; private ones are visible only to those who may \
 edit the character. Everything else is in the relation lists the \
 frontmatter links, at /characters/<slug>/<relation>/: templates, \
@@ -387,7 +395,9 @@ def switch_pregen(character, value, user):
 class CharacterDoc(Doc):
     """A character; relation lists (templates, ...) link to their own documents.
 
-    Lineage is read-only: the sheet sets it only at creation. ``is_pregen``
+    Lineage is read-only: the sheet sets it only at creation. ``variant`` is
+    writable while the character has none of its lineage's variants
+    (``Character.may_choose_variant``). ``is_pregen``
     is writable on a plot character for who may edit the plot, ``civic_score``
     on a Sternlos character (world extension project2070).
     """
@@ -415,6 +425,14 @@ class CharacterDoc(Doc):
         civic = has_civic_score(character)
         if editable and civic:
             fields["civic_score"] = CIVIC_SCORE_HINT
+        if editable and character.may_choose_variant:
+            variants = character.variants_on_offer(self.user)
+            if variants:
+                fields["variant"] = (
+                    "The kind of its lineage the character is; it has none yet. "
+                    "It brings its own template, and once set it stays. An id or "
+                    f"name of: {variant_names(variants)}."
+                )
         if may_switch_pregen(character, self.user):
             editable = True
             fields["is_pregen"] = IS_PREGEN_HINT
@@ -456,6 +474,7 @@ class CharacterDoc(Doc):
             world=(world := _world_path(resolve.character_world(character), self.user)),
             image_prompt=image_prompt_path(world),
             lineage=character.lineage.name,
+            variant=variant.name if (variant := character.variant) else None,
             pronoun=str(character.pronoun),
             size=character.size,
             weight=character.weight,
@@ -484,6 +503,15 @@ class CharacterDoc(Doc):
         civic_score = None
         if "civic_score" in fields:
             civic_score = checked_civic_score(character, fields.pop("civic_score"))
+        variant = None
+        if "variant" in fields:
+            value = fields.pop("variant")
+            if not character.may_choose_variant:
+                raise ValidationError(
+                    f"variant: the character is already '{character.variant}'; "
+                    "its variant can no longer be changed."
+                )
+            variant = choose_variant(character.variants_on_offer(self.user), value)
         # Only the fields written are saved: the counters (health, dice, ...)
         # may have changed since the character was read.
         update_fields = []
@@ -491,12 +519,14 @@ class CharacterDoc(Doc):
             character.pronoun = choose_pronoun(fields.pop("pronoun"))
             update_fields.append("pronoun")
         if fields:
-            assign(character, fields, (*self.fields, "is_pregen"))
+            assign(character, fields, (*self.fields, "is_pregen", "variant"))
             check_ranges(character, fields, BODY_RANGES)
             update_fields += fields
         with transaction.atomic():
             if update_fields:
                 character.save(update_fields=[*update_fields, "modified_at"])
+            if variant is not None:
+                character.set_variant(variant)
             if civic_score is not None:
                 character.save_civic_score(civic_score)
         return link("character", slug=character.slug)

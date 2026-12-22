@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from django import forms
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Count, F
@@ -60,6 +60,7 @@ from apps.curators_desk.utils import (
     translation_issues,
     with_translation_status,
 )
+from apps.homebrew.canon import check_variant_lineages
 from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell, SpellTemplate
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
@@ -235,7 +236,9 @@ def get_homebrew_object(model, object_id):
 
 
 def accept_homebrew(obj):
-    """Make ``obj`` shared content for everyone; it leaves the review queue."""
+    """Make ``obj`` shared content for everyone; it leaves the review queue.
+    A variant of a homebrew lineage is refused (``check_variant_lineages``)."""
+    check_variant_lineages([obj])
     obj.is_homebrew = False
     obj.keep_as_homebrew = False
     obj.save(update_fields=["is_homebrew", "keep_as_homebrew"])
@@ -745,7 +748,10 @@ class AcceptHomebrewView(View):
             obj = get_homebrew_object(model, object_id)
             if obj is None:
                 return HttpResponse("Object not found", status=404)
-            accept_homebrew(obj)
+            try:
+                accept_homebrew(obj)
+            except ValidationError as error:
+                return HttpResponse(" ".join(error.messages), status=409)
 
             response = HttpResponse(status=204)
             response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
@@ -798,6 +804,11 @@ class UpdateHomebrewView(View):
             prefix=prefix,
         )
 
+        if form.is_valid() and post_save_action == "accept":
+            try:
+                check_variant_lineages([form.instance])
+            except ValidationError as error:
+                form.add_error(None, error)
         if form.is_valid():
             obj = form.save()
             if post_save_action == "accept":
@@ -1459,7 +1470,14 @@ class MakeMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
     http_method_names = ["post"]
 
     def post(self, request, *args, **kwargs):
-        report = make_lore_canon(self.master, self.object, request.user)
+        try:
+            report = make_lore_canon(self.master, self.object, request.user)
+        except ValidationError as error:
+            return master_panels_response(
+                request,
+                self.master,
+                lore=[Note("warning", " ".join(error.messages))],
+            )
         return master_panels_response(
             request,
             self.master,

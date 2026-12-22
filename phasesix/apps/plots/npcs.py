@@ -1,6 +1,7 @@
 """Minimal NPCs for a plot, made from a name, a role and a note."""
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import CurrencyMap, CurrencyMapUnit
@@ -73,6 +74,31 @@ def default_lineage(plot):
     )
 
 
+def plot_variants(plot, lineage, pregen=False):
+    """The variants an NPC of ``plot`` with ``lineage`` may have, by id. A
+    predefined character is a player's later, so it gets no NPC-only ones."""
+    return lineage.variants_on_offer(
+        _plot_extensions(plot),
+        for_npc=not pregen,
+        campaign=plot.campaign,
+        plot=plot,
+        secrets=True,
+    )
+
+
+def variant_choices(plot, pregen=False):
+    """``{lineage: [variants]}`` of the plot's lineages with several variants on
+    offer (``plot_variants``): for these somebody has to choose."""
+    several = (
+        Lineage.objects.filter(pk__in=plot_lineages(plot).values("pk"))
+        .annotate(variant_count=Count("variants"))
+        .filter(variant_count__gt=1)
+        .order_by("pk")
+    )
+    found = {lineage: list(plot_variants(plot, lineage, pregen)) for lineage in several}
+    return {lineage: variants for lineage, variants in found.items() if variants[1:]}
+
+
 @transaction.atomic
 def create_quick_npc(
     plot,
@@ -85,6 +111,7 @@ def create_quick_npc(
     size=None,
     weight=None,
     lineage=None,
+    variant=None,
     is_pregen=False,
 ):
     """Create a bare NPC that belongs to ``plot``, and link it to ``element``.
@@ -95,7 +122,8 @@ def create_quick_npc(
     Follows character creation (``CreateCharacterDataView.form_valid``) with
     defaults for what a quick NPC does not ask for: the first playable lineage
     of the plot's extensions unless ``lineage`` is given (NPC-only lineages
-    are fine), the first pronoun unless ``pronoun`` is given, the campaign's
+    are fine), the lineage's first variant on offer unless ``variant`` is given
+    (one of ``plot_variants``), the first pronoun unless ``pronoun`` is given, the campaign's
     currency without money.
     The NPC is the plot's own copy (``character.plot``), so its campaign is
     the plot's campaign. A new link to ``element`` is hidden from players.
@@ -131,13 +159,7 @@ def create_quick_npc(
         CharacterAttribute(character=npc, attribute=attribute)
         for attribute in Attribute.objects.all()
     )
-    variant = lineage.variants_on_offer(
-        npc.extensions.all(),
-        for_npc=not is_pregen,
-        campaign=plot.campaign,
-        plot=plot,
-        secrets=True,
-    ).first()
+    variant = variant or plot_variants(plot, lineage, is_pregen).first()
     if variant is not None:
         npc.set_variant(variant)
     if element is not None and not is_pregen:

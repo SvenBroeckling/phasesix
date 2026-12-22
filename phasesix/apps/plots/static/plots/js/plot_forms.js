@@ -1,6 +1,6 @@
 // Plot create/edit sidebars (plots/sidebar/create_*.html, edit_material.html):
-// a chosen image shows in the preview before saving, and a role suggestion
-// fills the role field. The sidebars are fetched in, so handlers are delegated.
+// a chosen image shows in the preview before saving, a role suggestion fills
+// the role field, and the variants on offer follow the lineage. The sidebars are fetched in, so handlers are delegated.
 (function () {
     document.addEventListener("change", function (event) {
         const input = event.target;
@@ -31,6 +31,41 @@
         if (clear) {
             clear.checked = false;
         }
+    });
+
+    // A quick NPC's variant select (QuickNpcForm) holds the variants of every
+    // lineage that has several: show those of the chosen one.
+    function syncVariants(select) {
+        const lineage = document.getElementById(select.dataset.plotFormLineage);
+        if (!lineage) {
+            return;
+        }
+        const variants = JSON.parse(select.dataset.plotFormVariants);
+        const offered = (variants[lineage.value] || []).map(String);
+        select.querySelectorAll("option").forEach(function (option) {
+            const fits = !option.value || offered.includes(option.value);
+            option.hidden = option.disabled = !fits;
+        });
+        select.querySelectorAll("optgroup").forEach(function (group) {
+            group.hidden = !group.querySelector("option:not([hidden])");
+        });
+        if (select.value && !offered.includes(select.value)) {
+            select.value = "";
+        }
+    }
+
+    document.addEventListener("focusin", function (event) {
+        if (event.target.matches("select[data-plot-form-variants]")) {
+            syncVariants(event.target);
+        }
+    });
+
+    document.addEventListener("change", function (event) {
+        document.querySelectorAll("select[data-plot-form-variants]").forEach(function (select) {
+            if (event.target.id === select.dataset.plotFormLineage) {
+                syncVariants(select);
+            }
+        });
     });
 
     document.addEventListener("click", function (event) {

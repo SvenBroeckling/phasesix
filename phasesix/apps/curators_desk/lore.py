@@ -19,7 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.character_objects import get_character_object_class
 from apps.curators_desk.forms import get_homebrew_review_form_class
-from apps.homebrew.canon import english_translations, promote
+from apps.homebrew.canon import check_variant_lineages, english_translations, promote
 from apps.homebrew.forms import (
     FOE_PROTECTION_HINT,
     FoeProtectionRowForm,
@@ -347,8 +347,10 @@ def make_lore_canon(master, obj, user):
     first, outside the transaction, then ``promote`` makes it canon in place,
     so the master keeps linking it and adopters keep their own copies. Its
     extensions become the master's world alone (``canon_extensions``), not the
-    epoch and extensions it carried as lore. Returns the ``CanonReport``.
+    epoch and extensions it carried as lore. Returns the ``CanonReport``;
+    raises a ``ValidationError`` for a variant whose lineage is homebrew.
     """
+    check_variant_lineages([obj])
     translations = english_translations([obj], user)
     extensions = canon_extensions(master)
     with transaction.atomic():

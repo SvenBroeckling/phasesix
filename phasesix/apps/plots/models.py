@@ -769,7 +769,11 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         """
         from taflor_server.api import remove_files_on_error
 
-        from apps.homebrew.canon import english_translations, promote
+        from apps.homebrew.canon import (
+            check_variant_lineages,
+            english_translations,
+            promote,
+        )
         from apps.plots.canon import canon_extensions, flatten, plot_homebrew
         from apps.plots.lore import copy_homebrew, repoint
         from apps.table_phasesix import bridge
@@ -782,6 +786,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         canon = set(canon)
         to_canon = [obj for obj in homebrew if obj in canon]
         to_lore = [obj for obj in homebrew if obj not in canon]
+        check_variant_lineages(to_canon)
         translations = english_translations(to_canon, user)
         npc_map, item_map = {}, {}
         with remove_files_on_error(), transaction.atomic():

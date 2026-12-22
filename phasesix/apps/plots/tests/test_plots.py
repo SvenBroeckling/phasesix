@@ -2639,6 +2639,76 @@ class PlotKickoffTests(OwnPlotTestCase):
         self.assertEqual((lizard_npc.health, lizard_npc.max_health), (11, 11))
 
 
+class QuickNpcVariantTests(OwnPlotTestCase):
+    """A lineage with several variants on offer needs a choice."""
+
+    def variants(self, lineage, *names, **fields):
+        from apps.rules.models import Template, TemplateCategory
+
+        category = TemplateCategory.objects.create(name_en="Models")
+        found = []
+        for name in names:
+            template = Template.objects.create(
+                name_en=name, category=category, variant_of=lineage, **fields
+            )
+            template.extensions.add(self.world)
+            found.append(template)
+        return found
+
+    def test_the_forms_ask_for_the_variant_of_a_lineage_with_several(self):
+        from apps.plots.npcs import create_quick_npc
+        from apps.rules.models import Lineage
+
+        android, elf = (
+            Lineage.objects.create(name_en=name) for name in ("Android", "Elf")
+        )
+        for lineage in (android, elf):
+            lineage.extensions.add(self.world)
+        element = PlotElement.objects.create(plot=self.plot, name="Scene")
+        [only] = self.variants(elf, "Elf")
+        [ghost] = self.variants(android, "House spirit")
+        [guard] = self.variants(android, "Guard", npc_only=True)
+        self.client.force_login(self.game_master)
+        urls = {
+            "npc": reverse("plots:create_plot_npc", kwargs={"pk": element.pk}),
+            "unassigned": reverse(
+                "plots:create_unassigned_npc", kwargs={"plot_pk": self.plot.pk}
+            ),
+            "pregen": reverse("plots:create_pregen", kwargs={"plot_pk": self.plot.pk}),
+        }
+
+        # A player takes a predefined character over: the NPC-only one does not
+        # count, and there is nothing to choose.
+        form = self.client.get(urls["pregen"]).context["form"]
+        self.assertNotIn("variant", form.fields)
+        self.client.post(urls["pregen"], {"name": "Ada", "lineage": android.pk})
+        self.assertEqual(self.Character.objects.get(name="Ada").variant, ghost)
+
+        [cook] = self.variants(android, "Cook")
+        for kind, url in urls.items():
+            chosen, refused = (cook, guard) if kind == "pregen" else (guard, only)
+            for data in ({}, {"variant": refused.pk}, {"variant": "x"}):
+                with self.subTest(kind=kind, data=data):
+                    response = self.client.post(
+                        url, {"name": kind, "lineage": android.pk, **data}
+                    )
+                    self.assertTrue(response.context["form"].has_error("variant"))
+            self.assertFalse(self.Character.objects.filter(name=kind).exists())
+            data = {"name": kind, "lineage": android.pk, "variant": chosen.pk}
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+            self.assertEqual(self.Character.objects.get(name=kind).variant, chosen)
+
+        # One variant needs no answer, but it is no other lineage's.
+        data = {"name": "Lia", "lineage": elf.pk}
+        response = self.client.post(urls["npc"], data | {"variant": cook.pk})
+        self.assertTrue(response.context["form"].has_error("variant"))
+        self.client.post(urls["npc"], data)
+        self.assertEqual(self.Character.objects.get(name="Lia").variant, only)
+        # Without anybody to ask, the first.
+        npc = create_quick_npc(self.plot, self.game_master, "Bo", lineage=android)
+        self.assertEqual(npc.variant, ghost)
+
+
 class PlotLinkDiscoveryTests(OwnPlotTestCase):
     """The NPC sidebar creates quick NPCs in the part."""
 

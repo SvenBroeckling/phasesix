@@ -31,7 +31,7 @@
   <div class="character-panel-heading">
     {% if show_name %}<h1 class="character-panel-name">{{ object }}</h1>{% endif %}
     <p class="character-panel-meta">
-      <span>{{ object.lineage }}</span>
+      <span>{{ object.lineage_and_variant }}</span>
       {% if object.is_plot_npc %}
         <span class="character-panel-role">{% trans "NPC" %}</span>
       {% elif object.created_by %}

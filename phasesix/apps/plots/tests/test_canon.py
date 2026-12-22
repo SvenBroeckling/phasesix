@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
@@ -17,10 +18,12 @@ from apps.armory.models import (
 )
 from apps.campaigns.models import Campaign, CampaignRecipe
 from apps.characters.models import Character, Pronoun
+from apps.homebrew.canon import Translations, promote
 from apps.homebrew.models import HomebrewModel, make_lore
 from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
 from apps.plots.canon import NPC_RELATIONS, flatten, foreign_homebrew, plot_homebrew
+from apps.plots.forms import MasterPlotForm
 from apps.plots.lore import canon_from_plot, canon_to_lore_plan, turn_canon_into_lore
 from apps.plots.models import Plot, PlotElement, PlotElementFoe
 from apps.potions.models import Recipe, RecipeCategory, RecipeDifficulty
@@ -434,6 +437,104 @@ class MasteringCanonTests(CanonTestCase):
         self.assertIn(self.foe, master.canon.untranslated)
         with translation.override("en"):
             self.assertEqual(str(master.canon.reason), "The AI translation failed.")
+
+
+class CanonVariantTests(CanonTestCase):
+    """A variant only becomes canon with its lineage, or after it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.lineage = Lineage.objects.create(
+            name_de="Moorvolk", is_homebrew=True, homebrew_campaign=cls.campaign
+        )
+        cls.template.variant_of = cls.lineage
+        cls.template.save()
+        cls.template.extensions.add(cls.world)
+
+    def promote(self, *objects):
+        return promote(
+            objects,
+            extensions=[self.world],
+            user=self.game_master,
+            translations=Translations(),
+        )
+
+    def test_a_variant_is_refused_while_its_lineage_stays_homebrew(self):
+        with self.assertRaisesMessage(ValidationError, "Moorvolk"):
+            self.promote(self.item, self.template)
+        with patch(TRANSLATOR) as translator:
+            with self.assertRaisesMessage(ValidationError, "Moorvolk"):
+                self.plot.make_master(self.game_master, canon=[self.template])
+        translator.assert_not_called()
+        self.assertFalse(Plot.objects.templates().exists())
+        form = MasterPlotForm(
+            {"name": "M", MasterPlotForm.choice_name(self.template): "canon"},
+            homebrew=[self.template],
+        )
+        self.assertIn("Moorvolk", str(form.non_field_errors()))
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.is_homebrew)
+
+        self.promote(self.template, self.lineage)
+        for obj in (self.template, self.lineage):
+            obj.refresh_from_db()
+            self.assertFalse(obj.is_homebrew)
+
+    def test_staff_get_the_reason(self):
+        curator = User.objects.create_superuser("variant-curator")
+        curator.profile.may_use_ai = True
+        curator.profile.save()
+        self.client.force_login(curator)
+        data = {"model_name": "Template", "object_id": self.template.pk}
+        url = reverse("curators_desk:accept_homebrew")
+        self.assertContains(self.client.post(url, data), "Moorvolk", status_code=409)
+
+        url = reverse("curators_desk:update_homebrew")
+        form = self.client.get(url, data).context["object"].review_form
+        values = {
+            field.html_name: field.value()
+            for field in form
+            if field.value() is not None
+        }
+        response = self.client.post(url, data | values | {"post_save_action": "accept"})
+        self.assertContains(response, "“Moorvolk”")
+        self.template.refresh_from_db()
+        self.assertTrue(self.template.is_homebrew)
+
+        # A master's NPC holds the variant, but is of another lineage.
+        response = self.client.post(
+            reverse("admin:plots_plot_changelist"),
+            {
+                "action": "make_homebrew_canon",
+                "_selected_action": [self.create_old_master().pk],
+            },
+            follow=True,
+        )
+        self.assertContains(response, "“Moorvolk”")
+
+        # The lineage first, then the variant.
+        url = reverse("curators_desk:accept_homebrew")
+        for obj in (self.lineage, self.template):
+            data = {"model_name": type(obj).__name__, "object_id": obj.pk}
+            self.assertEqual(self.client.post(url, data).status_code, 204)
+            obj.refresh_from_db()
+            self.assertFalse(obj.is_homebrew)
+
+    def create_old_master(self):
+        """A master made before mastering copied homebrew: it links the original."""
+        master = Plot.objects.create(
+            name="Old master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            homebrew_campaign=self.campaign,
+            created_by=self.game_master,
+        )
+        npc = Character.objects.create(name="Old", plot=master, **self.character_fields)
+        npc.charactertemplate_set.create(template=self.template)
+        return master
 
 
 class MasteringDialogTests(CanonTestCase):
