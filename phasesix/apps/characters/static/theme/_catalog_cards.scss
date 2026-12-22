@@ -1,6 +1,8 @@
 /* Atmospheric material and character-option cards */
 
 .catalog-card {
+  --catalog-card-figure-height: 20rem;
+
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
@@ -95,6 +97,32 @@
     color: var(--bs-white);
     font-size: 1.65rem;
     text-shadow: 0 2px 8px rgba(var(--bs-black-rgb), 1);
+  }
+}
+
+// A whole figure on a transparent background (a template's image): never
+// cropped, on the theme's colours, with the name below instead of over it.
+.catalog-card-visual-figure {
+  flex-direction: column;
+  align-items: stretch;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(var(--bs-primary-rgb), 0.22), transparent 62%),
+    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
+
+  img,
+  .catalog-card:hover & img {
+    position: static;
+    flex: none;
+    height: var(--catalog-card-figure-height);
+    padding: 0.75rem 0.75rem 0;
+    object-fit: contain;
+    filter: none;
+    transform: none;
+  }
+
+  .catalog-card-heading {
+    padding-top: 0.75rem;
+    background: linear-gradient(180deg, transparent, rgba(var(--bs-black-rgb), 0.7) 45%);
   }
 }
 
@@ -212,6 +240,19 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+}
+
+// A whole figure (a template's image) in the 2:3 of such images.
+.material-detail-figure {
+  aspect-ratio: 2 / 3;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(var(--bs-primary-rgb), 0.22), transparent 66%),
+    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
+
+  img {
+    padding: 0.4rem;
+    object-fit: contain;
   }
 }
 

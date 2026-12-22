@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n rules_extras %}
+{% load i18n rules_extras thumbnail %}
 
 {% block title %}{% translate 'Create Character' %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{% translate "Choose a variant" context "lineage" %}{% endblock %}
@@ -23,25 +23,46 @@
         <a class="alert-link" href="{% url 'characters:create_character_constructed' pk=object.pk %}">{% translate "Back to the templates" %}</a>
       </p>
     {% endif %}
-    {# Each card has its own submit button, so the step needs no JavaScript. #}
+    {# Cards of their own, made to compare. Each has its submit button and its rules in <details>, so the step needs no JavaScript. #}
     <form action="{% url 'characters:create_character_variant' pk=object.pk %}" method="post">
       {% csrf_token %}
-      <ul class="character-creation-grid list-unstyled mb-3">
+      <ul class="variant-choices variant-choices-{{ variants|length }}">
         {% for variant in variants %}
           <li class="variant-choice{% if variant == chosen %} selected{% endif %}">
-            <span class="constructed-template-selected-indicator">
-              <i class="fas fa-check" aria-hidden="true"></i>
-              {% translate "Selected" %}
-            </span>
-            {% template_widget variant %}
-            <button type="submit" name="variant" value="{{ variant.pk }}"
-                    class="btn {% if variant == chosen %}btn-success{% else %}btn-primary{% endif %} w-100">
-              {% if variant == chosen %}
-                {% blocktranslate with name=variant %}Keep {{ name }}{% endblocktranslate %}
+            <div class="variant-choice-figure">
+              {% if variant.image %}
+                {% thumbnail variant.image "480x720" format="WEBP" quality=90 upscale=False as thumb %}
+                  <img src="{{ thumb.url }}" alt="{{ variant }}" width="{{ thumb.width }}" height="{{ thumb.height }}" decoding="async">
+                {% endthumbnail %}
               {% else %}
-                {% blocktranslate with name=variant %}Choose {{ name }}{% endblocktranslate %}
+                <i class="gi gi-delapouite-person" aria-hidden="true"></i>
               {% endif %}
-            </button>
+              {% if variant == chosen %}
+                <span class="variant-choice-selected"><i class="fas fa-check" aria-hidden="true"></i> {% translate "Selected" %}</span>
+              {% endif %}
+            </div>
+            <div class="variant-choice-text">
+              <h2>{{ variant }}</h2>
+              {% if variant.quote %}<blockquote>{{ variant.quote }}</blockquote>{% endif %}
+            </div>
+            <div class="variant-choice-modifiers">{% include "rules/_modifier_chips.html" with template=variant %}</div>
+            <div class="variant-choice-action">
+              <button type="submit" name="variant" value="{{ variant.pk }}"
+                      class="btn {% if variant == chosen %}btn-success{% else %}btn-primary{% endif %} w-100">
+                {% if variant == chosen %}
+                  {% blocktranslate with name=variant %}Keep {{ name }}{% endblocktranslate %}
+                {% else %}
+                  {% blocktranslate with name=variant %}Choose {{ name }}{% endblocktranslate %}
+                {% endif %}
+              </button>
+            </div>
+            {% if variant.rules or variant.is_homebrew %}
+              <details class="variant-choice-rules">
+                <summary>{% translate "Rules" %}<span class="visually-hidden">: {{ variant }}</span></summary>
+                {% if variant.rules %}{{ variant.rules|phasesix_markup }}{% endif %}
+                {% include "homebrew/_made_by_label.html" with creator=variant.created_by %}
+              </details>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

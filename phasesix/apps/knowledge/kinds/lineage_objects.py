@@ -10,6 +10,7 @@ go with it.
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from apps.homebrew.models import exclude_foreign_homebrew
+from apps.knowledge.docs import image_url
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
@@ -113,6 +114,8 @@ NOTE = (
     "created, so another list of variants changes no existing character. "
     "Attribute and skill modifiers, rules text and cost belong to the variant's "
     "template, and changing them there does reach the characters that have it. "
+    "So does the variant's image, which character creation shows: upload it to "
+    "the template's document. "
     "Most lineages have one variant; several are for a lineage that comes in "
     "kinds, such as the models of an android. Which ones a new character may "
     "have depends on the variant's own document: those whose extensions "
@@ -263,7 +266,11 @@ class LineageDoc(ObjectDoc):
         variants = list(
             visible_objects(Template, self.user).filter(variant_of=obj).order_by("pk")
         )
-        names = ", ".join(f"[{v.name}]({object_link(v)})" for v in variants)
+        names = ", ".join(
+            f"[{v.name}]({object_link(v)})"
+            + (f" ([image]({image_url(v.image)}))" if v.image else "")
+            for v in variants
+        )
         return [f"* variants: {names}"] if variants else [], {
             "variants": [object_link(variant) for variant in variants],
             "note": NOTE if may_write(obj, self.user) else None,

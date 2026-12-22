@@ -807,13 +807,24 @@ class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySe
         )
 
 
-class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class Template(
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
+):
     """
     A character creation template
+
+    Its image is a whole figure on a transparent background, above all for the
+    variants of a lineage. Every page shows it uncropped, in thumbnails of a
+    format with alpha (``get_image_url``).
     """
 
     objects = TemplateQuerySet.as_manager()
     detail_url_name = "rules:template_detail"
+    image_upload_to = "template_images"
 
     name = models.CharField(_("name"), max_length=120)
 
@@ -914,6 +925,14 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             return True
         return False
 
+    def get_image_url(self, geometry="180", crop=None):
+        """The whole figure within ``geometry``, transparent; never cropped."""
+        if not self.image:
+            return None
+        return get_thumbnail(
+            self.image, geometry, format="WEBP", quality=90, upscale=False
+        ).url
+
     def _prefetched_modifiers(self):
         """The modifiers ``for_cards`` fetched, or None without a prefetch."""
         cache = getattr(self, "_prefetched_objects_cache", {})
@@ -960,6 +979,9 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             "cost": self.cost,
             "is_mastery": self.is_mastery,
             "npc_only": self.npc_only,
+            "image": self.image.url if self.image else None,
+            "image_copyright": self.image_copyright or None,
+            "image_copyright_url": self.image_copyright_url or None,
             "modifiers": modifiers_for_qs(self.templatemodifier_set.all()),
             # The base values of the canon lineage this template is a variant
             # of, and which lineage that is; None for every other template.

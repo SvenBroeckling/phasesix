@@ -427,7 +427,8 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         for segment, has_image in (
             ("weapons", True),
             ("riot-gear", True),
-            ("templates", False),
+            ("templates", True),
+            ("recipes", False),
         ):
             with self.subTest(segment=segment):
                 path = self.path(segment)

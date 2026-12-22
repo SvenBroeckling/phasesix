@@ -2324,6 +2324,15 @@ class CharacterCreationDataTests(TestCase):
                     f"&field=lineage&value={self.lineage.pk}"
                 )
                 self.assertEqual(list(response.context["variants"]), variants)
+                self.assertFalse(response.context["variant_images"])
+
+        Template.objects.filter(pk=self.second.pk).update(
+            image="template_images/second.png"
+        )
+        response = self.client.get(
+            f"{url}?{page.context['info_query']}&field=lineage&value={self.lineage.pk}"
+        )
+        self.assertTrue(response.context["variant_images"])
 
     def campaign_plot_element(self, game_master):
         from apps.campaigns.models import Campaign

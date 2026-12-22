@@ -1,5 +1,9 @@
 """The lineage documents (``kinds/lineage_objects.py``)."""
 
+import io
+
+from PIL import Image
+
 from apps.characters.models import Character
 from apps.knowledge.kinds.lineage_objects import LINEAGE
 from apps.knowledge.models import AccessToken
@@ -195,7 +199,26 @@ class LineageDocumentsTest(RulesObjectTestCase):
         doc = self.read(self.path_, token=self.outsider_token)
         self.assertEqual(doc["variants"], paths[:2])
 
+        # The image keeps its bytes, so its transparency too, and the lineage links it.
+        for format in ("PNG", "WEBP"):
+            with self.subTest(format=format):
+                buffer = io.BytesIO()
+                Image.new("RGBA", (4, 6), (200, 40, 40, 0)).save(buffer, format=format)
+                response = self.upload(
+                    paths[0],
+                    buffer.getvalue(),
+                    token=self.admin_token,
+                    copyright="Painter",
+                )
+                self.assertEqual(response.status_code, 200)
+                ghost.refresh_from_db()
+                self.assertEqual(ghost.image_copyright, "Painter")
+                with ghost.image.open() as file:
+                    self.assertEqual(file.read(), buffer.getvalue())
+                self.assertIn(ghost.image.url, self.read(self.path_)["text"])
+
         doc = self.read(paths[0], token=self.admin_token)
+        self.assertEqual(doc["image_slots"], ["main"])
         self.assertEqual(doc["variant_of"], self.path_)
         self.assertNotIn("variant_of", doc["fields"])
         self.assertNotIn(

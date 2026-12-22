@@ -1,7 +1,10 @@
 from io import BytesIO, StringIO
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
@@ -18,6 +21,7 @@ from apps.armory.models import ProtectionType
 from apps.characters.models import Character, CharacterFoe
 from apps.homebrew.forms import CreateFoeForm
 from apps.magic.models import SpellOrigin
+from apps.portal.templatetags.portal_extras import og_figure_url
 from apps.rules import protection
 from apps.rules.models import (
     Attribute,
@@ -301,6 +305,61 @@ def png_file(name):
     buffer = BytesIO()
     Image.new("RGB", (4, 3), "red").save(buffer, format="PNG")
     return SimpleUploadedFile(name, buffer.getvalue())
+
+
+class TemplateImageTests(TestCase):
+    """A template's image is a whole figure on a transparent background."""
+
+    def template(self, mode="RGBA", format="PNG"):
+        """A template with a 20 x 30 image: red, transparent at the edges
+        unless ``mode`` has no alpha."""
+        image = Image.new("RGBA", (20, 30), (0, 0, 0, 0))
+        image.paste((255, 0, 0, 255), (5, 5, 15, 25))
+        if mode == "P":
+            image = image.quantize(8)
+        elif mode == "RGB":
+            image = Image.new("RGB", (20, 30), "red")
+        buffer = BytesIO()
+        image.save(buffer, format=format)
+        template = Template.objects.create(
+            name_de=mode, category=TemplateCategory.objects.create(name_de=mode)
+        )
+        template.image.save("figure.png", ContentFile(buffer.getvalue()))
+        return template
+
+    def open(self, url):
+        name = url.removeprefix(settings.MEDIA_URL)
+        with default_storage.open(name) as file:
+            image = Image.open(BytesIO(file.read()))
+            image.load()
+        return image
+
+    def test_thumbnails_keep_the_whole_figure_and_its_transparency(self):
+        for mode, format, alpha in (
+            ("RGBA", "PNG", 0),
+            ("RGBA", "WEBP", 0),
+            ("P", "PNG", 0),
+            ("RGB", "JPEG", 255),
+        ):
+            with self.subTest(mode=mode, format=format):
+                template = self.template(mode, format)
+                # A square box: contained, not cropped.
+                image = self.open(template.get_image_url("15x15"))
+                self.assertEqual(image.size, (10, 15))
+                self.assertEqual(image.convert("RGBA").getpixel((0, 0))[3], alpha)
+
+                # Social media get an opaque one on the brand's background.
+                url = og_figure_url(Context({}), template.image)
+                image = self.open(url)
+                self.assertEqual((image.format, image.size), ("JPEG", (1200, 630)))
+                corner = image.getpixel((0, 0))
+                for value, expected in zip(corner, (16, 21, 27), strict=True):
+                    self.assertAlmostEqual(value, expected, delta=4)
+                self.assertGreater(image.getpixel((600, 315))[0], 200)
+                if not alpha:
+                    # Beside the figure, inside its transparent margin.
+                    self.assertLess(image.getpixel((591, 315))[0], 60)
+        self.assertIsNone(Template(name_de="None").get_image_url())
 
 
 class ReplaceWikiImageTagsTests(TestCase):

@@ -14,6 +14,7 @@ from apps.knowledge.kinds.rules_objects import (
     canon_list_patterns,
     everything,
     homebrew_list_patterns,
+    may_write,
     modifier_rows,
     object_link,
     object_patterns,
@@ -34,6 +35,16 @@ HIDDEN_HINT = (
     "say their epoch, include them; new characters there do not get it as a "
     "lineage's variant either. A list replacing the current ones, [] for none. "
     "Characters that have the template keep it."
+)
+
+
+IMAGE_NOTE = (
+    "The image slot main is for a typical representative as a whole figure on a "
+    "transparent background: a PNG with an alpha channel (WebP works too), "
+    "portrait 2:3, best 1024 x 1536 pixels and at least 832 x 1248, the figure "
+    "centred with a little margin, at most 10 MB. The site never crops it. The "
+    "image of a lineage's variant is shown when a character is created, next to "
+    "the lineage and where the variant is chosen."
 )
 
 
@@ -117,6 +128,7 @@ TEMPLATE = TemplateSpec(
         "quote author": template.quote_author or None,
     },
     related=("category", "variant_of"),
+    note=IMAGE_NOTE,
 )
 
 
@@ -125,8 +137,11 @@ class TemplateDoc(ObjectDoc):
 
     def extra(self, obj):
         """The lineage the template is a variant of, if the reader may read it,
-        and for whoever may change them the worlds it is hidden in."""
+        and for whoever may change them the worlds it is hidden in and what its
+        image should be."""
         lines, values = [], {}
+        if may_write(obj, self.user):
+            values["note"] = IMAGE_NOTE
         lineage = obj.variant_of
         if (
             lineage is not None

@@ -6,6 +6,21 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- Templates can have an image. Character creation shows the images of a lineage's variants next to
+  the lineage and where you choose the variant, always as the whole figure. The template cards and
+  the template's page show it too.
+- Where you choose a variant, the cards are shorter and easier to compare: figure, name, quote and
+  modifiers. The rules text opens on demand.
+
+### MCP
+- Template documents have the image slot `main`, and a lineage document links the images of its
+  variants.
+
+### API
+- The rulebook export has `image`, `image_copyright` and `image_copyright_url` on every template,
+  null without an image.
+
 ## [0.21.0] - 2026-12-22
 
 ### Rules

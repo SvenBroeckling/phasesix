@@ -343,6 +343,38 @@ button.creation-choice-card {
   margin-bottom: 1rem;
 }
 
+// The variants of a lineage, each with its small figure next to the name.
+.character-creation-info-variants li {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: var(--bs-emphasis-color);
+}
+
+.character-creation-info-figure {
+  display: grid;
+  flex: none;
+  width: 3.5rem;
+  height: 5.25rem;
+  padding: 0.2rem;
+  place-items: center;
+  color: rgba(var(--bs-primary-rgb), 0.4);
+  font-size: 1.75rem;
+  background:
+    radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.16), transparent 70%),
+    var(--bs-body-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+  border-radius: var(--bs-border-radius);
+
+  img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+}
+
 .character-creation-info-copy {
   line-height: 1.6;
 
@@ -381,18 +413,6 @@ button.creation-choice-card {
   margin-bottom: 1rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.16);
-}
-
-// The variant step: template cards of equal height, each with its button below.
-.variant-choice {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-
-  .catalog-card {
-    flex: 1;
-  }
 }
 
 .character-template-search {
@@ -472,12 +492,12 @@ button.creation-choice-card {
   box-shadow: 0 0.45rem 1.25rem rgba(var(--bs-black-rgb), 0.45);
 }
 
-:is(.constructed-template, .variant-choice).selected .constructed-template-selected-indicator {
+.constructed-template.selected .constructed-template-selected-indicator {
   display: inline-flex;
 }
 
 .constructed-template.selected div.card,
-:is(.constructed-template, .variant-choice).selected .catalog-card {
+.constructed-template.selected .catalog-card {
   border-color: var(--bs-success);
   box-shadow:
     inset 0 0 0 2px rgba(var(--bs-success-rgb), 0.95),
@@ -485,8 +505,8 @@ button.creation-choice-card {
     0 1rem 2.6rem rgba(var(--bs-success-rgb), 0.22);
 }
 
-:is(.constructed-template, .variant-choice).selected .catalog-card::before,
-:is(.constructed-template, .variant-choice).selected .catalog-card::after {
+.constructed-template.selected .catalog-card::before,
+.constructed-template.selected .catalog-card::after {
   border-color: rgba(var(--bs-success-rgb), 0.95);
 }
 
