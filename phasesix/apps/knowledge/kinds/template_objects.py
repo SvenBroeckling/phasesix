@@ -24,12 +24,14 @@ from apps.knowledge.kinds.rules_objects import (
     object_searcher,
     visible_objects,
 )
+from apps.knowledge.kinds.world import readable_extensions
 from apps.rules.models import (
     Extension,
     Lineage,
     Template,
     TemplateCategory,
     TemplateModifier,
+    TemplateWorldImage,
 )
 
 HIDDEN_HINT = (
@@ -56,6 +58,14 @@ IMAGE_NOTE = (
 )
 
 WORLD_SLOT = "main:"
+
+
+def readable_world_images(user):
+    """The images per world of all templates, with their worlds, but only of
+    worlds ``user`` may see (``readable_extensions``)."""
+    return TemplateWorldImage.objects.filter(
+        world__in=readable_extensions(user)
+    ).select_related("world")
 
 
 class TemplateSpec(ObjectSpec):
@@ -149,7 +159,11 @@ class TemplateDoc(ObjectDoc):
     spec = TEMPLATE
 
     def image_slots(self, obj):
-        worlds = obj.possible_worlds().values_list("identifier", flat=True)
+        worlds = (
+            obj.possible_worlds()
+            .filter(pk__in=readable_extensions(self.user).values("pk"))
+            .values_list("identifier", flat=True)
+        )
         return [*super().image_slots(obj), *(WORLD_SLOT + name for name in worlds)]
 
     def image_holder(self, obj, slot):
@@ -178,7 +192,7 @@ class TemplateDoc(ObjectDoc):
         hidden in and what its image should be."""
         world_images = {
             row.world.identifier: image_url(row.image)
-            for row in obj.world_images.select_related("world")
+            for row in readable_world_images(self.user).filter(template=obj)
         }
         lines = [f"* image in {world}: {url}" for world, url in world_images.items()]
         values = {"world_images": world_images or None}
