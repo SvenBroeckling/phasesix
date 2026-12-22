@@ -2563,6 +2563,17 @@ class NpcOnlyTemplateTests(TestCase):
         with self.assertRaises(ValueError):
             character.set_variant(self.npc_only)
 
+        # The sheet names the lineage and the variant, a repeated name once.
+        for name, label in (
+            ("Guard", "Human, Guard"),
+            ("Human", "Human"),
+            ("Human (Origins)", "Human (Origins)"),
+        ):
+            Template.objects.filter(pk=other.pk).update(name_de=name, name_en=name)
+            character = Character.objects.get(pk=self.pc.pk)
+            character.set_variant(Template.objects.get(pk=other.pk))
+            self.assertEqual(character.lineage_and_variant, label)
+
 
 class TemplateHealthTests(TestCase):
     """A template's health bonus arrives healed, the damage taken stays taken,

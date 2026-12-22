@@ -13,6 +13,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The admin sets the lineage on the template's page instead of the template on the lineage's page.
   The lineage's page lists its variants, and no template list offers them.
 - The admin can hide a template in worlds, as it can hide foes.
+- New NPCs and predefined characters ask for the variant if their lineage has several, also over the
+  MCP, and the sheet shows it next to the lineage. A variant only becomes canon if its lineage is
+  canon or becomes canon with it.
 
 ### MCP
 - On a lineage document, the list `variants` replaces `template`. A template document links the

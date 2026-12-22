@@ -76,6 +76,8 @@ from apps.plots.npcs import (
     default_lineage,
     default_pronoun,
     plot_lineages,
+    plot_variants,
+    variant_choices,
 )
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Foe
@@ -91,8 +93,8 @@ Anything you create or link is hidden from players until the game master \
 reveals it in PhaseSix. NPCs, foes, handouts and locations can also be on the \
 plot without any element ("not in any scene"): create them without an \
 `element` and link them later. Create NPCs through /plots/<id>/npcs/index.md, \
-with the pronoun, size, weight and languages that fit them (its intro lists \
-the pronoun ids), then link them to elements. Predefined characters are \
+with the pronoun, lineage, variant, size, weight and languages that fit them \
+(its intro lists the ids), then link them to elements. Predefined characters are \
 characters players pick when they join a campaign with the plot; no element \
 links them. Create them in /plots/<id>/pregens/index.md (or with `pregen: \
 true` in the NPC list), and turn a plot NPC into one or back with \
@@ -1159,6 +1161,7 @@ NPC_FIELDS = (
     "note",
     "pronoun",
     "lineage",
+    "variant",
     "size",
     "weight",
     "languages",
@@ -1170,6 +1173,44 @@ def lineage_choices(plot):
     return ", ".join(
         f"{lineage.pk} ({lineage}{', NPC only' if lineage.npc_only else ''})"
         for lineage in plot_lineages(plot).order_by("pk")
+    )
+
+
+def variant_names(variants):
+    """``variants`` as ``id (name)``."""
+    return ", ".join(
+        f"{variant.pk} ({variant}{', NPC only' if variant.npc_only else ''})"
+        for variant in variants
+    )
+
+
+def choose_variant(variants, value):
+    """The one of ``variants`` that ``value`` names by id or exact name (in any
+    language); the error lists them."""
+    for variant in variants:
+        names = {variant.name_de, variant.name_en}
+        if isinstance(value, str) and value.strip():
+            if value.strip().casefold() in {n.casefold() for n in names if n}:
+                return variant
+        elif not isinstance(value, bool) and value == variant.pk:
+            return variant
+    raise ValidationError(
+        f"variant: no choice '{value}'; use an id or name of: "
+        f"{variant_names(variants) or 'none on offer'}"
+    )
+
+
+def variant_hint(plot, pregen):
+    """What the field ``variant`` takes, for the intro of the lists."""
+    several = "; ".join(
+        f"{lineage.pk} ({lineage}): {variant_names(variants)}"
+        for lineage, variants in variant_choices(plot, pregen).items()
+    )
+    return (
+        "variant (the kind of its lineage, such as the model of an android; an "
+        "id or name, required for a lineage with several to choose from. "
+        + (f"By lineage: {several}. Any other lineage" if several else "Here every one")
+        + " has one at most, which the character gets without this field)"
     )
 
 
@@ -1192,6 +1233,7 @@ class NpcList(PlotDoc):
         return (
             "fields: name, role, note (Markdown), pronoun (an id: "
             f"{pronoun_choices()}), lineage (an id: {lineage_choices(plot)}), "
+            f"{variant_hint(plot, self.pregen)}, "
             "size (height in cm, 1 to 1000), weight (in kg, 1 to 10000), "
             "languages (a list of language names or ids of the plot's world; a "
             "wrong one is refused with the choices), create_anyway (true to "
@@ -1250,13 +1292,23 @@ class NpcList(PlotDoc):
                 "lineage",
                 lineage_choices(view.plot),
             )
+        lineage = details.get("lineage") or default_lineage(view.plot)
+        variants = list(plot_variants(view.plot, lineage, pregen))
+        value = fields.pop("variant", None)
+        if value is not None:
+            details["variant"] = choose_variant(variants, value)
+        elif len(variants) > 1:
+            raise ValidationError(
+                f"variant: required, as the lineage {lineage} has several; use an "
+                f"id or name of: {variant_names(variants)}"
+            )
         for name in BODY_FIELDS:
             if name in fields:
                 details[name] = body_value(name, fields.pop(name))
         languages = fields.pop("languages", [])
         if not isinstance(languages, list):
             raise ValidationError("languages: expected a list of language ids or names")
-        form = QuickNpcForm(fields, plot=view.plot, pregen=pregen)
+        form = QuickNpcForm(fields, plot=view.plot, pregen=pregen, ask_variant=False)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
         relation = LanguagesRelation().for_user(self.user)

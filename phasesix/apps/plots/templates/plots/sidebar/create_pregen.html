@@ -35,6 +35,9 @@
       </div>
       {% bootstrap_field form.lineage size="sm" wrapper_class="plot-form-field" %}
     </div>
+    {% if form.variants %}
+      {% bootstrap_field form.variant size="sm" wrapper_class="plot-form-field" %}
+    {% endif %}
     {% bootstrap_field form.note size="sm" wrapper_class="plot-form-field" %}
     {% bootstrap_field form.create_anyway size="sm" wrapper_class="plot-form-field" %}
   </div>

@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
@@ -215,17 +216,22 @@ class PlotAdmin(ModelAdmin):
         For masters made before mastering did; the campaigns playing them
         link the same objects, which are promoted in place.
         """
-        reports = [
-            promote(
-                flatten(plot_homebrew(master)),
-                extensions=canon_extensions(master),
-                user=request.user,
-            )
-            for master in queryset.templates()
-        ]
-        result = report_messages(reports) or [
-            (messages.INFO, _("The selected masters use no homebrew."))
-        ]
+        reports, result = [], []
+        for master in queryset.templates():
+            try:
+                report = promote(
+                    flatten(plot_homebrew(master)),
+                    extensions=canon_extensions(master),
+                    user=request.user,
+                )
+            except ValidationError as error:
+                text = f"{master}: {' '.join(error.messages)}"
+                result.append((messages.ERROR, text))
+            else:
+                reports.append(report)
+        result += report_messages(reports)
+        if not result:
+            result = [(messages.INFO, _("The selected masters use no homebrew."))]
         for level, text in result:
             self.message_user(request, text, level)
 

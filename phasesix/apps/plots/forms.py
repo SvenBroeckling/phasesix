@@ -1,3 +1,5 @@
+import json
+
 from django import forms
 from django.db.models import Q
 from django.utils.translation import get_language
@@ -7,8 +9,9 @@ from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
 from apps.content_warnings import lists
 from apps.content_warnings.forms import ContentWarningsField
+from apps.homebrew.canon import check_variant_lineages
 from apps.plots.models import MAX_SESSIONS, Handout, Location, Plot, PlotElement
-from apps.plots.npcs import default_lineage, plot_lineages
+from apps.plots.npcs import default_lineage, plot_lineages, variant_choices
 from apps.portal.widgets import BootstrapTextarea
 from apps.rules.models import Extension, Lineage
 from apps.worlds.models import World
@@ -293,7 +296,9 @@ class QuickNpcForm(forms.Form):
 
     With a ``plot``, a name one of its characters already has is refused
     until "Create anyway" is ticked, so imports do not double NPCs. The
-    lineages are the plot's, NPC-only ones included.
+    lineages are the plot's, NPC-only ones included. A lineage with several
+    variants on offer needs one of them: ``variant``, a field only a plot with
+    such a lineage has. ``ask_variant=False`` leaves that to the caller.
     """
 
     name = forms.CharField(label=_("Name"), max_length=80)
@@ -321,7 +326,7 @@ class QuickNpcForm(forms.Form):
         label=_("Create anyway"), required=False, widget=forms.HiddenInput
     )
 
-    def __init__(self, *args, plot=None, pregen=False, **kwargs):
+    def __init__(self, *args, plot=None, pregen=False, ask_variant=True, **kwargs):
         super().__init__(*args, **kwargs)
         self.plot = plot
         # A predefined character's form has no "Choose" to pick the clash from.
@@ -335,6 +340,34 @@ class QuickNpcForm(forms.Form):
                 f"name_{get_language()}"
             )
             self.fields["lineage"].initial = default_lineage(plot)
+        self.variants = (
+            variant_choices(plot, pregen) if plot is not None and ask_variant else {}
+        )
+        if self.variants:
+            # plot_forms.js offers only the variants of the chosen lineage.
+            pks = {
+                lineage.pk: [variant.pk for variant in variants]
+                for lineage, variants in self.variants.items()
+            }
+            self.fields["variant"] = forms.ChoiceField(
+                label=_("Variant"),
+                help_text=_("Needed for a lineage with several variants."),
+                required=False,
+                choices=[
+                    ("", "---------"),
+                    *(
+                        (str(lineage), [(v.pk, str(v)) for v in variants])
+                        for lineage, variants in self.variants.items()
+                    ),
+                ],
+                widget=forms.Select(
+                    attrs={
+                        "data-plot-form-variants": json.dumps(pks),
+                        "data-plot-form-lineage": self["lineage"].id_for_label,
+                    }
+                ),
+            )
+            self.order_fields(["name", "role", "lineage", "variant"])
 
     def existing_npc(self, name):
         """A character of the plot (its own or linked) with this name, or None."""
@@ -349,8 +382,33 @@ class QuickNpcForm(forms.Form):
             .first()
         )
 
+    def clean_chosen_variant(self, cleaned_data):
+        """``cleaned_data["variant"]`` as the chosen lineage's ``Template``, or
+        None where there is nothing to choose."""
+        chosen = cleaned_data.get("variant")
+        cleaned_data["variant"] = None
+        if not self.variants or self.has_error("lineage") or self.has_error("variant"):
+            return
+        lineage = cleaned_data.get("lineage") or default_lineage(self.plot)
+        offered = {str(v.pk): v for v in self.variants.get(lineage, ())}
+        if chosen in offered:
+            cleaned_data["variant"] = offered[chosen]
+        elif chosen:
+            self.add_error(
+                "variant",
+                _("This is no variant to choose for the lineage %(lineage)s.")
+                % {"lineage": lineage},
+            )
+        elif offered:
+            self.add_error(
+                "variant",
+                _("The lineage %(lineage)s has several variants. Choose one.")
+                % {"lineage": lineage},
+            )
+
     def clean(self):
         cleaned_data = super().clean()
+        self.clean_chosen_variant(cleaned_data)
         name = cleaned_data.get("name")
         if not name or cleaned_data.get("create_anyway"):
             return cleaned_data
@@ -454,3 +512,8 @@ class MasterPlotForm(forms.Form):
             for obj in self.homebrew
             if self.cleaned_data.get(self.choice_name(obj)) == self.CANON
         ]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        check_variant_lineages(self.canon_objects())
+        return cleaned_data

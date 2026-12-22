@@ -671,6 +671,7 @@ class XhrCreatePregenView(PlotEditMixin, View):
             role=form.cleaned_data["role"],
             note=form.cleaned_data["note"],
             lineage=form.cleaned_data["lineage"],
+            variant=form.cleaned_data["variant"],
             is_pregen=self.pregen,
         )
         response = HttpResponseRedirect(self.plot.get_editor_url())
@@ -1485,6 +1486,7 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
             note=form.cleaned_data["note"],
             element=self.plot_element,
             lineage=form.cleaned_data["lineage"],
+            variant=form.cleaned_data["variant"],
         )
         response = HttpResponseRedirect(self.plot.get_editor_url())
         response["X-Object-Id"] = str(npc.id)

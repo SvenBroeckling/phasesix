@@ -194,6 +194,42 @@ class CharacterTest(DataTestCase):
         self.assertEqual((self.pc.size, self.pc.weight), (None, 77))
         self.assertEqual(self.pc.health, 6)
 
+    def test_the_variant_is_writable_until_the_character_has_one(self):
+        from apps.rules.models import Template, TemplateCategory
+
+        path = f"/characters/{self.pc.slug}.md"
+        self.assertNotIn('"variant"', self.call("read", path=path))
+        category = TemplateCategory.objects.create(name_de="Models")
+        ghost, guard = (
+            Template.objects.create(
+                name_de=name,
+                name_en=name,
+                category=category,
+                variant_of=self.pc.lineage,
+                npc_only=name == "Guard",
+            )
+            for name in ("House spirit", "Guard")
+        )
+        text = self.call("read", path=path)
+        self.assertIn(f"{ghost.pk} (House spirit).", text)
+        self.assertNotIn("variant: ", text.split("fields:")[0])
+        for value in (guard.pk, "Guard", None):
+            with self.subTest(value=value):
+                text = self.call(
+                    "write", expect_error=True, path=path, fields={"variant": value}
+                )
+                self.assertIn("variant: no choice", text)
+        self.call("write", path=path, fields={"variant": "House spirit", "size": 170})
+        self.pc.refresh_from_db()
+        self.assertEqual((self.pc.variant, self.pc.size), (ghost, 170))
+        text = self.call("read", path=path)
+        self.assertIn('variant: "House spirit"', text)
+        self.assertNotIn(f"{ghost.pk} (House spirit).", text)
+        text = self.call(
+            "write", expect_error=True, path=path, fields={"variant": ghost.pk}
+        )
+        self.assertIn("already 'House spirit'", text)
+
     def test_others_may_not_write(self):
         self.call(
             "write",

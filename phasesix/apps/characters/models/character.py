@@ -1087,6 +1087,33 @@ class Character(
         return min(rows, key=lambda row: row.pk).template if rows else None
 
     @property
+    def lineage_and_variant(self):
+        """The lineage with the variant, for the sheet: "Android, House spirit".
+        A variant whose name repeats the lineage's stands alone."""
+        lineage, variant = str(self.lineage), self.variant
+        if variant is None:
+            return lineage
+        if lineage.casefold() in variant.name.casefold():
+            return variant.name
+        return f"{lineage}, {variant.name}"
+
+    def variants_on_offer(self, user):
+        """The variants of its lineage ``user`` may give the character
+        (``Lineage.variants_on_offer`` in the character's own scope)."""
+        from apps.homebrew.models import lore_plot_of
+        from apps.homebrew.visibility import sees_campaign_secrets
+
+        campaign = self.pc_or_npc_campaign
+        return self.lineage.variants_on_offer(
+            self.extensions.all(),
+            for_npc=self.is_plot_npc,
+            character=self,
+            campaign=campaign,
+            plot=lore_plot_of(self),
+            secrets=campaign is not None and sees_campaign_secrets(campaign, user),
+        )
+
+    @property
     def may_choose_variant(self):
         """Whether whoever edits the character may still choose its variant: only
         while it has none. The one place for that rule; creation, where the

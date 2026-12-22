@@ -17,7 +17,7 @@ from apps.knowledge.tests.utils import (
 from apps.plots.models import Handout, Plot, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
 from apps.plots.visibility import campaign_plot_context
-from apps.rules.models import Extension, Lineage
+from apps.rules.models import Extension, Lineage, Template, TemplateCategory
 from apps.worlds.models import Language, LanguageGroup
 
 
@@ -937,6 +937,56 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
         self.create(lineage=lizard.pk)
 
         self.assertEqual(Character.objects.get(name="Bram").lineage, lizard)
+
+    def test_a_lineage_with_several_variants_needs_a_choice(self):
+        category = TemplateCategory.objects.create(name_en="Models")
+        lineage = Lineage.objects.create(name_de="Android", name_en="Android")
+        lineage.extensions.add(self.plot.world_extension)
+        ghost, cook, guard = (
+            Template.objects.create(
+                name_de=name,
+                name_en=name,
+                category=category,
+                variant_of=lineage,
+                npc_only=name == "Guard",
+            )
+            for name in ("House spirit", "Cook", "Guard")
+        )
+        stray = Template.objects.create(name_en="Stray", category=category)
+        pregens = self.path("/pregens/index.md")
+        players = f"{ghost.pk} (House spirit), {cook.pk} (Cook)"
+        intro = self.as_user(self.gm, "read", path=self.path("/npcs/index.md"))
+        self.assertIn(
+            f"{lineage.pk} (Android): {players}, {guard.pk} (Guard, NPC only)", intro
+        )
+        self.assertIn(
+            f"{lineage.pk} (Android): {players}.",
+            self.as_user(self.gm, "read", path=pregens),
+        )
+
+        self.assertIn(
+            "variant: required, as the lineage Android has several",
+            self.create(True, lineage=lineage.pk),
+        )
+        for value in (stray.pk, "Stray", True, 0):
+            with self.subTest(value=value):
+                text = self.create(True, lineage=lineage.pk, variant=value)
+                self.assertIn(f"variant: no choice '{value}'", text)
+                self.assertIn(players, text)
+        self.assertIn(
+            "variant: no choice",
+            self.create(True, lineage=lineage.pk, variant=guard.pk, pregen=True),
+        )
+        self.assertFalse(Character.objects.filter(name="Bram").exists())
+        self.create(lineage=lineage.pk, variant="guard")
+        self.assertEqual(Character.objects.get(name="Bram").variant, guard)
+        self.as_user(
+            self.gm,
+            "write",
+            path=pregens,
+            fields={"name": "Ada", "lineage": lineage.pk, "variant": cook.pk},
+        )
+        self.assertEqual(Character.objects.get(name="Ada").variant, cook)
 
     def test_invalid_details_create_nothing(self):
         for fields, message in (

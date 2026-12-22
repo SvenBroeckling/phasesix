@@ -26,7 +26,7 @@
             <div class="story-shrink">
               <h2 class="character-dossier-name">{{ object.name }}</h2>
               <p class="character-dossier-subtitle mb-0">
-                {{ object.lineage }}
+                {{ object.lineage_and_variant }}
                 {% viewable_campaign object user as campaign %}
                 {% if campaign %}
                   <br><a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>

@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass, field
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -129,15 +130,38 @@ def _has_extensions(obj):
     return any(m2m.name == "extensions" for m2m in obj._meta.many_to_many)
 
 
+def check_variant_lineages(objects):
+    """Refuse (``ValidationError``) to make a lineage's variant canon while the
+    lineage stays homebrew: copies of the lineage would lose the variant.
+    Fine if the lineage is among ``objects`` too."""
+    objects = list(objects)
+    errors = []
+    for obj in objects:
+        lineage = getattr(obj, "variant_of", None)
+        if lineage is not None and lineage.is_homebrew and lineage not in objects:
+            errors.append(
+                _(
+                    "“%(variant)s” is a variant of the lineage “%(lineage)s”, which "
+                    "is still homebrew. Make the lineage canon first."
+                )
+                % {"variant": obj, "lineage": lineage}
+            )
+    if errors:
+        raise ValidationError(errors)
+
+
 def promote(objects, *, extensions, user, translations=None):
     """Make ``objects`` canon content of ``extensions`` in place.
 
     Each object stops being homebrew (and kept homebrew) and plot lore, and
     gains the extensions, keeping the ones it has. ``translations`` come
     from ``english_translations``; without them it asks for them first, so
-    call it outside a transaction then. Returns a ``CanonReport``.
+    call it outside a transaction then. Returns a ``CanonReport``. Raises a
+    ``ValidationError`` for a variant without its lineage
+    (``check_variant_lineages``).
     """
     objects = list(objects)
+    check_variant_lineages(objects)
     if translations is None:
         translations = english_translations(objects, user)
     extensions = list(extensions)
