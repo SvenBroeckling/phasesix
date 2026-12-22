@@ -240,12 +240,21 @@ class TemplateProvider(MaterialProvider):
     context_field = "category"
 
     def index_queryset(self):
-        return super().index_queryset().filter(category__allow_for_reputation=True)
+        return (
+            super()
+            .index_queryset()
+            .filter(category__allow_for_reputation=True)
+            .without_variants()
+        )
 
     def visible(self, user, world):
         # Like the template list: categories that are not for reputation
-        # (lineage templates and the like) are not listed.
-        return super().visible(user, world).filter(category__allow_for_reputation=True)
+        # (lineage templates and the like) and variants are not listed.
+        return (
+            super()
+            .visible(user, world)
+            .filter(category__allow_for_reputation=True, variant_of=None)
+        )
 
 
 @register

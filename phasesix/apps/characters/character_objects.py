@@ -1215,8 +1215,11 @@ class TemplateObject(CharacterObject):
     def choosable(self, qs):
         # The public list shows NPC-only templates too, marked as such.
         if self.character is None:
-            return qs
+            return qs.without_variants()
         return qs.choosable_for(self.character)
+
+    def get_homebrew_qs(self):
+        return super().get_homebrew_qs().without_variants()
 
     def get_budget(self):
         return Budget(

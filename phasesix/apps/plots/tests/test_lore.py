@@ -102,12 +102,11 @@ class PlotLoreTestCase(TestCase):
         cls.element.foes.add(cls.foe, cls.canon_foe)
 
         category = TemplateCategory.objects.create(name_de="Abstammung")
+        cls.lineage = make_lore(Lineage.objects.create(name_de="Moorvolk"), cls.master)
         cls.template = make_lore(
-            Template.objects.create(name_de="Moorblut", category=category),
-            cls.master,
-        )
-        cls.lineage = make_lore(
-            Lineage.objects.create(name_de="Moorvolk", template=cls.template),
+            Template.objects.create(
+                name_de="Moorblut", category=category, variant_of=cls.lineage
+            ),
             cls.master,
         )
         cls.item = make_lore(
@@ -280,9 +279,8 @@ class AdoptLoreTests(PlotLoreTestCase):
         )
         # Links between lore objects point at the copies.
         template = Template.objects.get(homebrew_campaign=campaign)
-        self.assertEqual(
-            Lineage.objects.get(homebrew_campaign=campaign).template, template
-        )
+        lineage = Lineage.objects.get(homebrew_campaign=campaign)
+        self.assertEqual(template.variant_of, lineage)
         item = Item.objects.get(homebrew_campaign=campaign)
         recipe = Recipe.objects.get(homebrew_campaign=campaign)
         self.assertEqual(recipe.recipeingredient_set.get().ingredient, item)
@@ -377,6 +375,31 @@ class CopyHomebrewTests(PlotLoreTestCase):
         )
         drifter.charactervehicle_set.create(vehicle=vehicle).install(mount, gun)
         self.assertTrue(used_elsewhere(gun, [], [self.master.pk]))
+
+    def test_a_lineage_and_its_variants_stay_together(self):
+        """No scene or NPC names the second variant."""
+        from apps.plots.lore import used_elsewhere
+
+        lineage = Lineage.objects.create(
+            name_de="Echsen", is_homebrew=True, homebrew_campaign=self.create_campaign()
+        )
+        for name, brewed in (("Natter", True), ("Viper", True), ("Fremd", False)):
+            Template.objects.create(
+                name_de=name,
+                category=self.template.category,
+                is_homebrew=brewed,
+                variant_of=lineage,
+            )
+        natter = Template.objects.get(name_de="Natter")
+        mapping = copy_homebrew([natter, lineage], plot=self.master)
+        self.assertEqual(
+            {(t.name_de, t.homebrew_plot) for t in mapping[lineage].variants.all()},
+            {("Natter", self.master), ("Viper", self.master)},
+        )
+        self.assertEqual(lineage.variants.count(), 3)
+
+        self.assertTrue(used_elsewhere(natter, [], []))
+        self.assertFalse(used_elsewhere(natter, [], [], [lineage]))
 
     def test_a_lore_vehicle_comes_with_its_rows_and_the_npcs_installation(self):
         from apps.vehicles.models import (

@@ -122,7 +122,7 @@ class TemplateRemoval:
             character_template=row,
             reputation_before=reputation_before,
             reputation_after=reputation_before + template.cost,
-            is_lineage_template=template.pk == character.lineage.template_id,
+            is_lineage_template=template.variant_of_id == character.lineage_id,
             can_add_again=TemplateObject(request, character)
             .catalog()
             .filter(pk=template.pk)

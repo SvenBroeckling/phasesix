@@ -3,6 +3,8 @@ from django.contrib import admin, messages
 from django.contrib.admin import helpers
 from django.core.validators import MaxValueValidator
 from django.template.response import TemplateResponse
+from django.urls import reverse
+from django.utils.html import format_html_join
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
@@ -121,7 +123,7 @@ class TemplateCategoryAdmin(ModelAdmin):
 class TemplateAdmin(ModelAdmin):
     inlines = [TemplateModifierInline]
     search_fields = ("name_de", "name_en", "rules_de", "rules_en")
-    filter_horizontal = ("extensions",)
+    filter_horizontal = ("extensions", "hidden_in_worlds")
     list_display = (
         "name",
         "cost",
@@ -133,7 +135,12 @@ class TemplateAdmin(ModelAdmin):
         "has_quote",
     )
     list_editable = ("category", "cost", "show_rules_in_combat", "is_mastery")
-    list_filter = ("extensions", "category", "npc_only")
+    list_filter = (
+        "extensions",
+        "category",
+        "npc_only",
+        ("variant_of", admin.RelatedOnlyFieldListFilter),
+    )
     save_as = True
     fieldsets = [
         (
@@ -142,8 +149,10 @@ class TemplateAdmin(ModelAdmin):
                 "fields": (
                     ("name_de", "name_en"),
                     ("category", "cost", "is_mastery"),
+                    "variant_of",
                     "npc_only",
                     "extensions",
+                    "hidden_in_worlds",
                 )
             },
         ),
@@ -255,12 +264,13 @@ class LineageAdmin(ModelAdmin):
         "name_de",
         "name_en",
         "template_points",
-        "template",
+        "variants",
         "base_max_stress",
         "npc_only",
     )
     list_editable = ("base_max_stress",)
     list_filter = ("extensions", "npc_only")
+    readonly_fields = ("variants",)
     fieldsets = [
         (
             None,
@@ -268,7 +278,8 @@ class LineageAdmin(ModelAdmin):
                 "fields": (
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
-                    ("template", "template_points"),
+                    "variants",
+                    "template_points",
                     "npc_only",
                     "extensions",
                 )
@@ -316,6 +327,26 @@ class LineageAdmin(ModelAdmin):
             },
         ),
     ]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("variants")
+
+    @admin.display(description=_("variants"))
+    def variants(self, obj):
+        """The lineage's variants, linked: each template names its lineage."""
+        if obj is None or obj.pk is None:
+            return "-"
+        return (
+            format_html_join(
+                ", ",
+                '<a href="{}">{}</a>',
+                (
+                    (reverse("admin:rules_template_change", args=[v.pk]), v)
+                    for v in sorted(obj.variants.all(), key=lambda v: v.pk)
+                ),
+            )
+            or "-"
+        )
 
 
 @admin.register(StatusEffect)

@@ -4864,8 +4864,8 @@ class CampaignHomebrewTabTests(TestCase):
 
         self.brew(1)
         template = Template.objects.get(homebrew_campaign=self.campaign)
-        Lineage.objects.create(name_de="Brewed folk", template=template)
-        Lineage.objects.create(name_de="Brewed kin", template=template)
+        template.variant_of = Lineage.objects.create(name_de="Brewed folk")
+        template.save()
         item = Item.objects.get(homebrew_campaign=self.campaign)
         self.client.force_login(self.game_master)
 
@@ -4875,7 +4875,7 @@ class CampaignHomebrewTabTests(TestCase):
         )
         self.assertEqual(
             response.context["effects"],
-            ["2 lineages lose it as their template."],
+            ["The lineage Brewed folk loses it as a variant."],
         )
         response = self.client.get(
             self.homebrew_url("xhr_delete_homebrew", item, "item")

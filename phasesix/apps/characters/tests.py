@@ -904,7 +904,8 @@ def make_modified_character(user):
     character = make_character(user, health=6)
     lineage = character.lineage
     lineage.name_en = "Human"
-    lineage.template = lineage_template
+    lineage_template.variant_of = lineage
+    lineage_template.save()
     lineage.base_evasion = 1
     lineage.base_protection = 2
     lineage.base_actions = 2
@@ -2028,7 +2029,7 @@ class CharacterCloneCoverageTests(SimpleTestCase):
 
 class CharacterCreationDataTests(TestCase):
     def setUp(self):
-        from apps.rules.models import Attribute, Skill
+        from apps.rules.models import Attribute, Skill, Template, TemplateCategory
 
         self.user = User.objects.create_user("creator")
         self.core = Extension.objects.create(
@@ -2047,6 +2048,21 @@ class CharacterCreationDataTests(TestCase):
         CurrencyMapUnit.objects.create(
             currency_map=self.currency_map, name_de="Copper", is_common=True
         )
+        category = TemplateCategory.objects.create(name_de="Lineage")
+        # The new character gets the first variant of its world.
+        self.elsewhere, self.variant, second = (
+            Template.objects.create(
+                name_de=name, category=category, variant_of=self.lineage
+            )
+            for name in ("Elsewhere", "Here", "Here too")
+        )
+        self.elsewhere.extensions.add(
+            Extension.objects.create(
+                name_de="Other", identifier="other-test", type=Extension.TYPE_WORLD
+            )
+        )
+        for template in (self.variant, second):
+            template.extensions.add(self.world)
         self.pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
         self.skill_count = Skill.objects.count()
         self.attribute_count = Attribute.objects.count()
@@ -2112,6 +2128,10 @@ class CharacterCreationDataTests(TestCase):
         )
         self.assertEqual(character.campaign, campaign)
         self.assertEqual(character.created_by, self.user)
+        self.assertEqual(
+            [row.template for row in character.charactertemplate_set.all()],
+            [self.variant],
+        )
         self.assertEqual(set(character.extensions.all()), {self.epoch, self.world})
         self.assertEqual(character.characterskill_set.count(), self.skill_count)
         self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
@@ -2412,6 +2432,136 @@ class NpcOnlyTemplateTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertFalse(self.pc.charactertemplate_set.exists())
+
+    def test_a_variant_is_in_no_catalog_and_no_add_path(self):
+        """A template of a category that is allowed everywhere, not even the
+        character's own homebrew or an NPC of the lineage gets it."""
+        from apps.characters.character_objects import (
+            CreationTemplateObject,
+            TemplateObject,
+        )
+        from apps.characters.openai import CharacterRandomFillService
+        from apps.rules.models import Template
+
+        own = Template.objects.create(
+            name_de="Own",
+            category=self.playable.category,
+            cost=0,
+            is_homebrew=True,
+            homebrew_character=self.pc,
+        )
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.owner
+
+        def offered(character):
+            sheet = TemplateObject(request, character)
+            creation = CreationTemplateObject(request, character)
+            fill = CharacterRandomFillService(character, self.owner)
+            options = fill._openai_random_fill_options()["Template"]
+            public = TemplateObject(request, None)
+            return {
+                "sheet": set(sheet.catalog().values_list("pk", flat=True)),
+                "homebrew": set(sheet.get_homebrew_qs().values_list("pk", flat=True)),
+                "creation": set(
+                    creation.canon_scope([self.playable.category]).values_list(
+                        "pk", flat=True
+                    )
+                ),
+                "random fill": {option["pk"] for option in options},
+                "public list": set(
+                    public.canon_scope([self.playable.category]).values_list(
+                        "pk", flat=True
+                    )
+                ),
+            }
+
+        before = offered(self.pc)
+        self.assertIn(own.pk, before["homebrew"])
+        for name in ("sheet", "creation", "random fill"):
+            self.assertIn(self.playable.pk, before[name], name)
+
+        for character in (self.pc, self.npc):
+            variants = {self.playable.pk, own.pk}
+            Template.objects.filter(pk__in=variants).update(
+                variant_of=character.lineage
+            )
+            for name, pks in offered(character).items():
+                with self.subTest(character=character.name, name=name):
+                    self.assertFalse(pks & variants)
+            for template in variants:
+                self.client.post(
+                    self.objects_url(character),
+                    {"action": "add", "object_id": template},
+                )
+                self.client.post(
+                    reverse(
+                        "characters:xhr_constructed_add_template",
+                        kwargs={"pk": character.pk},
+                    ),
+                    {"template_id": template},
+                )
+            self.assertFalse(character.charactertemplate_set.exists())
+
+    def test_the_variant_is_the_template_of_the_characters_lineage(self):
+        from apps.rules.models import Template, TemplateModifier
+
+        TemplateModifier.objects.create(
+            template=self.playable, aspect="base_max_health", aspect_modifier=2
+        )
+        self.pc.charactertemplate_set.create(template=self.npc_only)
+        self.pc.charactertemplate_set.create(template=self.playable)
+        Template.objects.filter(pk=self.npc_only.pk).update(variant_of=self.npc.lineage)
+
+        def fresh():
+            return Character.objects.select_related("lineage").get(pk=self.pc.pk)
+
+        self.assertIsNone(fresh().variant)
+        Template.objects.filter(pk=self.playable.pk).update(variant_of=self.pc.lineage)
+        character = fresh()
+        with self.assertNumQueries(1):
+            self.assertEqual(character.variant, self.playable)
+        entries = character.max_health_breakdown().entries
+        self.assertEqual(
+            [(entry.kind, entry.amount) for entry in entries],
+            [("lineage", 6), ("lineage_template", 2)],
+        )
+        prefetched = Character.objects.prefetch_related(
+            "charactertemplate_set__template"
+        ).get(pk=self.pc.pk)
+        with self.assertNumQueries(0):
+            self.assertEqual(character.variant, self.playable)
+            self.assertEqual(prefetched.variant, self.playable)
+
+    def test_a_character_changes_its_variant(self):
+        from apps.rules.models import Template, TemplateModifier
+
+        other = Template.objects.create(
+            name_de="Guard", category=self.playable.category, variant_of=self.pc.lineage
+        )
+        Template.objects.filter(pk=self.playable.pk).update(variant_of=self.pc.lineage)
+        TemplateModifier.objects.create(
+            template=other, aspect="base_max_health", aspect_modifier=3
+        )
+        self.pc.charactertemplate_set.create(template=self.npc_only)
+        self.assertTrue(self.pc.may_choose_variant)
+        Character.objects.filter(pk=self.pc.pk).update(health=5)
+        # The maximum is 6, with the other variant 9.
+        for name, health in (("Guard", 8), ("Guard", 8), ("Brawler", 6)):
+            with self.subTest(name=name):
+                character = Character.objects.get(pk=self.pc.pk)
+                character.set_variant(Template.objects.get(name_de=name))
+                self.assertEqual(character.variant.name_de, name)
+                self.assertEqual(character.health, health)
+                self.assertFalse(character.may_choose_variant)
+                self.assertCountEqual(
+                    character.charactertemplate_set.values_list(
+                        "template__name_de", flat=True
+                    ),
+                    ["Scales", name],
+                )
+        with self.assertRaises(ValueError):
+            character.set_variant(self.npc_only)
 
 
 class TemplateHealthTests(TestCase):
@@ -4011,9 +4161,11 @@ class TemplateRemovalTests(TestCase):
             TemplateModifier.objects.create(template=cls.initiation, **fields)
         sailor = template("Seemann", 1)
         cls.lineage_template = template("Zwergenblut", 0, lineage_category)
-        lineage = cls.character.lineage
-        lineage.template = cls.lineage_template
-        lineage.save()
+        # In a category that is otherwise offered.
+        variant = template("Tiefzwerg", 0)
+        for obj in (cls.lineage_template, variant):
+            obj.variant_of = cls.character.lineage
+            obj.save()
         curse = template("Fluch", -2)
         master = template("Meister der Runen", 1)
         cls.rows = {
@@ -4023,6 +4175,7 @@ class TemplateRemovalTests(TestCase):
                 ("sailor", sailor),
                 ("sailor again", sailor),
                 ("lineage", cls.lineage_template),
+                ("variant", variant),
                 ("curse", curse),
                 ("master", master),
             )
@@ -4077,6 +4230,7 @@ class TemplateRemovalTests(TestCase):
             },
             "sailor": {"reputation_after": 6, "copies": 2},
             "lineage": {"is_lineage_template": True, "can_add_again": False},
+            "variant": {"is_lineage_template": True, "can_add_again": False},
             "curse": {"reputation_after": 3},
         }
         defaults = {

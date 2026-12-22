@@ -5,7 +5,7 @@
     <img class="character-creation-info-image" src="{{ im.url }}" alt="{{ title }}">
   {% endthumbnail %}
 {% endif %}
-{% if lineage %}
-  <div class="character-creation-info-template">{% template_widget lineage.template %}</div>
-{% endif %}
+{% for variant in variants %}
+  <div class="character-creation-info-template">{% template_widget variant %}</div>
+{% endfor %}
 <div class="character-creation-info-copy">{{ description|phasesix_markup }}</div>

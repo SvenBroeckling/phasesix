@@ -2,7 +2,7 @@ import itertools
 
 from django.conf import settings
 from django.contrib import admin
-from django.core.exceptions import FieldDoesNotExist, FieldError
+from django.core.exceptions import FieldDoesNotExist, FieldError, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Count, Min, Prefetch, Q, QuerySet, Sum
@@ -17,6 +17,7 @@ from apps.armory.mixins import SearchableCardListMixin
 from apps.homebrew.models import (
     HomebrewModel,
     HomebrewQuerySet,
+    exclude_foreign_homebrew,
     exclude_homebrew,
     own_homebrew_q,
 )
@@ -281,7 +282,7 @@ def without_hidden(queryset, extensions):
     """``queryset`` without the objects hidden in the world ``extensions`` stand for.
 
     A model opts in with a many-to-many field ``hidden_in_worlds`` to
-    ``Extension`` (``Foe`` has one); any other model passes through. Objects are
+    ``Extension`` (``Foe`` and ``Template`` have one); any other model passes through. Objects are
     hidden only while ``extensions`` hold exactly one world extension: several
     worlds together, such as the generic brand's lists and the generic rulebook,
     show everything, and so do extensions without a world. The limit of that
@@ -501,9 +502,6 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     description = models.TextField(_("description"), blank=True, null=True)
 
     extensions = models.ManyToManyField("rules.Extension")
-    template = models.ForeignKey(
-        "rules.Template", blank=True, null=True, on_delete=models.SET_NULL
-    )
 
     base_languages = models.IntegerField(_("languages"), default=0)
     base_contacts = models.IntegerField(_("contacts"), default=0)
@@ -564,9 +562,50 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        super().clean()
+        if self.is_homebrew and self.pk and self.variants.without_homebrew().exists():
+            raise ValidationError(
+                _("This lineage has canon variants, so it cannot be homebrew.")
+            )
+
+    def variants_on_offer(
+        self,
+        extensions,
+        *,
+        for_npc=False,
+        character=None,
+        campaign=None,
+        plot=None,
+        secrets=False,
+    ):
+        """The variants a character of this lineage may have, by id.
+
+        Those of ``extensions`` (a queryset: the character's) or the core. If
+        none of them fits, all of the lineage's variants, so that a character
+        gets its lineage's template in every world. Never on offer: foreign
+        homebrew (``character``, ``campaign``, ``plot`` and ``secrets`` say
+        whose it may have, as in ``exclude_foreign_homebrew``), variants
+        hidden in the world (``without_hidden``) and, unless ``for_npc``,
+        ``npc_only`` ones.
+        """
+        variants = exclude_foreign_homebrew(
+            without_hidden(self.variants.all(), extensions),
+            character=character,
+            campaign=campaign,
+            plot=plot,
+            secrets=secrets,
+        )
+        if not for_npc:
+            variants = variants.playable()
+        fitting = variants.for_extensions(extensions)
+        if fitting.exists():
+            variants = fitting
+        return variants.order_by("pk").distinct()
+
     def as_dict(self):
-        """The lineage's base values, as the rulebook prints them with its
-        template (``Template.as_dict``)."""
+        """The lineage's base values, as the rulebook prints them with each
+        variant (``Template.as_dict``)."""
         return {
             "name": self.name,
             "npc_only": self.npc_only,
@@ -723,7 +762,7 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
                 obj.as_dict()
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
-                ).prefetch_related("lineage_set")
+                ).select_related("variant_of")
             ],
         }
 
@@ -742,6 +781,16 @@ MAGIC_ASPECTS = ("base_max_arcana", "base_spell_points")
 
 
 class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySet):
+    def without_variants(self):
+        """Without the variants of lineages: a character gets one only through
+        its lineage (``Lineage.variants_on_offer``), never from a catalog."""
+        return self.filter(variant_of=None)
+
+    def choosable_for(self, character):
+        """What ``character`` may choose from a catalog: no variants, whatever
+        their category allows, and NPC-only templates only for a plot NPC."""
+        return super().choosable_for(character).without_variants()
+
     def for_cards(self):
         """Fetch what a template card shows along with the templates.
 
@@ -778,6 +827,32 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
     )
     category = models.ForeignKey(
         TemplateCategory, models.CASCADE, verbose_name=_("category")
+    )
+    variant_of = models.ForeignKey(
+        Lineage,
+        models.SET_NULL,
+        related_name="variants",
+        verbose_name=_("variant of"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Makes this template a variant of the lineage: a character of the "
+            "lineage gets one of its variants, and no template list offers it."
+        ),
+    )
+    # Read by ``without_hidden``, by this name on any model that has it.
+    hidden_in_worlds = models.ManyToManyField(
+        "rules.Extension",
+        blank=True,
+        limit_choices_to={"type": "w"},
+        related_name="hidden_template_set",
+        verbose_name=_("hidden in worlds"),
+        help_text=_(
+            "The template lists, pickers and the rulebook of these worlds leave "
+            "the template out, even if their epoch or extensions include it, and "
+            "new characters there do not get it as a variant. Characters that "
+            "already have it keep it."
+        ),
     )
 
     rules = models.TextField(_("rules"), blank=True, null=True)
@@ -818,6 +893,14 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        lineage = self.variant_of
+        if lineage is not None and lineage.is_homebrew and not self.is_homebrew:
+            raise ValidationError(
+                _("A canon template can only be a variant of a canon lineage.")
+            )
 
     @admin.display(boolean=True)
     def has_quote(self):
@@ -862,6 +945,9 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
         ).exists()
 
     def as_dict(self):
+        lineage = self.variant_of
+        if lineage is not None and lineage.is_homebrew:
+            lineage = None
         return {
             "name": self.name,
             "extensions": [
@@ -875,19 +961,11 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             "is_mastery": self.is_mastery,
             "npc_only": self.npc_only,
             "modifiers": modifiers_for_qs(self.templatemodifier_set.all()),
-            # The base values of the lineage this template stands for (a template
-            # of the "lineage" category); None for every other template.
-            "lineage": self.lineage_dict(),
+            # The base values of the canon lineage this template is a variant
+            # of, and which lineage that is; None for every other template.
+            "lineage": lineage.as_dict() if lineage else None,
+            "variant_of": {"id": lineage.pk, "name": lineage.name} if lineage else None,
         }
-
-    def lineage_dict(self):
-        """The base values of the canon lineage whose template this is, or None.
-        Uses a prefetch of ``lineage_set`` when the caller made one."""
-        lineages = sorted(
-            (lineage for lineage in self.lineage_set.all() if not lineage.is_homebrew),
-            key=lambda lineage: lineage.pk,
-        )
-        return lineages[0].as_dict() if lineages else None
 
 
 class TemplateModifier(ModifierBase):

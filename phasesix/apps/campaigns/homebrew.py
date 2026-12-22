@@ -4,8 +4,8 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
 from django.http import Http404
 from django.urls import reverse
+from django.utils.translation import gettext, ngettext_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext_lazy
 
 from apps.homebrew.visibility import (
     ShownBecause,
@@ -347,11 +347,6 @@ DELETE_EFFECTS = {
         "%(count)s pieces of vehicle machinery lose it as their weapon.",
         "count",
     ),
-    ("rules.Lineage", "template"): ngettext_lazy(
-        "%(count)s lineage loses it as its template.",
-        "%(count)s lineages lose it as their template.",
-        "count",
-    ),
     ("campaigns.Campaign", "forbidden_templates"): ngettext_lazy(
         "It leaves the forbidden templates of %(count)s campaign.",
         "It leaves the forbidden templates of %(count)s campaigns.",
@@ -385,6 +380,13 @@ def delete_effects(obj):
         count = model.objects.filter(**{relation.field.name: obj}).count()
         if count:
             effects.append(text % {"count": count})
+    # A template's own link, so no relation above: a lineage loses a variant.
+    lineage = getattr(obj, "variant_of", None)
+    if lineage is not None:
+        effects.append(
+            gettext("The lineage %(lineage)s loses it as a variant.")
+            % {"lineage": lineage}
+        )
     from apps.table_phasesix import bridge
 
     if bridge.kind_of(obj) is not None:

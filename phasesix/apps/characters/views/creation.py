@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.mail import mail_admins
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -137,6 +138,18 @@ class CreationScopeMixin:
             queryset, campaign=campaign, plot=master, secrets=secrets
         )
 
+    def offered_variants(self, lineage, extensions):
+        """The variants of ``lineage`` the new character may have, in
+        ``extensions``; ``npc_only`` ones for the NPC of a plot element."""
+        campaign, master, secrets = self.homebrew_scope
+        return lineage.variants_on_offer(
+            extensions,
+            for_npc=bool(self.request.GET.get("plot_element_pk")),
+            campaign=campaign,
+            plot=master,
+            secrets=secrets,
+        )
+
     def scope_query(self):
         """The query that hands this scope on to the info view."""
         values = {}
@@ -248,19 +261,16 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             for attribute in Attribute.objects.all()
         )
 
-        # The lineage's template, if the new character may have it (no hidden
-        # homebrew of the campaign for a player).
-        template = self.object.lineage.template
-        if (
-            template is not None
-            and self.offered(Template.objects.filter(pk=template.pk)).exists()
-        ):
-            self.object.add_template(template)
-
         if self.campaign_to_join is not None:
             for ext in self.campaign_to_join.extensions.all():
                 self.object.extensions.add(ext)
             self.object.campaign = self.campaign_to_join
+
+        variant = self.offered_variants(
+            self.object.lineage, self.object.extensions.all()
+        ).first()
+        if variant is not None:
+            self.object.set_variant(variant)
 
         self.object.created_by = (
             self.request.user if self.request.user.is_authenticated else None
@@ -416,10 +426,18 @@ class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
             return {}
         if lineage is None:
             return {}
+        world = Extension.objects.filter(pk=self.kwargs["world_pk"])
+        campaign = self.campaign_to_join
+        extensions = Extension.objects.filter(
+            Q(pk__in=[self.kwargs["world_pk"], self.kwargs["epoch_pk"]])
+            | Q(pk__in=world.values("fixed_extensions"))
+            | Q(pk__in=self.request.GET.getlist("extensions"))
+            | Q(pk__in=campaign.extensions.values("pk") if campaign else [])
+        )
         return {
             "title": lineage.name,
             "description": lineage.description,
-            "lineage": lineage,
+            "variants": self.offered_variants(lineage, extensions),
         }
 
     def attitude_info(self, value):

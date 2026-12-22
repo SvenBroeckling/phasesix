@@ -1,16 +1,19 @@
 """Lineages as documents (``/lineages/<id>.md``) with their canon lists per
 extension, on the shared ``rules_objects`` spec: the values a character starts
-from (``Lineage.base_*``), its template points and the template a new
-character gets. There are no homebrew lists, a homebrew lineage is read and
-changed through its document. No document deletes one: ``Character.lineage``
-cascades, so its characters would go with it.
+from (``Lineage.base_*``), its template points and its variants, the templates
+of which a new character gets one (``Template.variant_of``). There are no
+homebrew lists, a homebrew lineage is read and changed through its document. No
+document deletes one: ``Character.lineage`` cascades, so its characters would
+go with it.
 """
+
+from django.core.exceptions import PermissionDenied, ValidationError
 
 from apps.homebrew.models import exclude_foreign_homebrew
 from apps.knowledge.kinds.rules_objects import (
-    Choice,
     ObjectDoc,
     ObjectSpec,
+    _unlisted_choice,
     canon_list_patterns,
     may_write,
     object_link,
@@ -105,11 +108,20 @@ VALUES = {
 NOTE = (
     "The base_* values are the lineage's share of a character's values and are "
     "read live: a change reaches every existing character of the lineage at "
-    "once. Templates, gear and the like add to them. The linked template is "
-    "different: a character gets it once, when it is created, so linking "
-    "another one changes no existing character. Attribute and skill modifiers, "
-    "rules text and cost belong to that template, and changing them there does "
-    "reach the characters that have it. A lineage is offered to new characters "
+    "once. Templates, gear and the like add to them. variants are templates: a "
+    "character has exactly one of its lineage's variants, and gets it when it is "
+    "created, so another list of variants changes no existing character. "
+    "Attribute and skill modifiers, rules text and cost belong to the variant's "
+    "template, and changing them there does reach the characters that have it. "
+    "Most lineages have one variant; several are for a lineage that comes in "
+    "kinds, such as the models of an android. Which ones a new character may "
+    "have depends on the variant's own document: those whose extensions "
+    "include the character's world, epoch or another of its extensions, or the "
+    "core. If none fits, all of the lineage's variants count. A variant with "
+    "the character's world in hidden_in_worlds, or with npc_only for a player "
+    "character, never counts. If several count, a new character gets the one "
+    "with the lowest id for now. No template list offers a variant or accepts "
+    "it, whatever its category. A lineage is offered to new characters "
     "whose world, epoch or chosen extensions include one of its extensions; a "
     "core lineage is always offered. npc_only keeps it from players. Lineages "
     "cannot be deleted here, as their characters would be deleted with them."
@@ -122,21 +134,78 @@ def _value_hint(name):
     return f"{text} {minimum} to {maximum}; a new lineage starts with {default}."
 
 
-def linkable_templates(user, obj):
-    """The templates ``user`` may link: canon, and for a homebrew lineage also
-    the homebrew of its own campaign, character or master plot."""
-    if obj is None or not obj.is_homebrew:
+def variant_scope(user, lineage):
+    """The templates the field ``variants`` of ``lineage`` is about: canon for
+    a canon lineage, for a homebrew one the homebrew of its own campaign,
+    character or master plot that ``user`` sees."""
+    if not lineage.is_homebrew:
         return Template.objects.without_homebrew()
     return exclude_foreign_homebrew(
-        visible_objects(Template, user),
-        character=obj.homebrew_character,
-        campaign=obj.homebrew_campaign,
-        plot=obj.homebrew_plot,
+        visible_objects(Template, user).filter(is_homebrew=True),
+        character=lineage.homebrew_character,
+        campaign=lineage.homebrew_campaign,
+        plot=lineage.homebrew_plot,
         secrets=True,
     )
 
 
-LINEAGE = ObjectSpec(
+class LineageSpec(ObjectSpec):
+    """``variants`` is the reverse side of ``Template.variant_of``: a list of
+    templates that replaces the current ones."""
+
+    def assign(self, obj, fields, user):
+        fields = dict(fields)
+        if "template" in fields:
+            raise ValidationError(
+                "template: a lineage has no single template any more; write "
+                "variants, a list of template ids or exact names (one entry for "
+                "a lineage with one template)."
+            )
+        if "variants" not in fields:
+            return super().assign(obj, fields, user)
+        chosen = self.choose_variants(obj, fields.pop("variants"), user)
+        write_later = super().assign(obj, fields, user)
+
+        def write_variants(saved):
+            write_later(saved)
+            for variant in variant_scope(user, saved).filter(variant_of=saved):
+                if variant not in chosen:
+                    self.set_lineage(variant, None, user)
+            for variant in chosen:
+                if variant.variant_of_id != saved.pk:
+                    self.set_lineage(variant, saved, user)
+
+        return write_variants
+
+    @staticmethod
+    def choose_variants(obj, value, user):
+        if not isinstance(value, list):
+            raise ValidationError(
+                "variants: expected a list of template ids or exact names"
+            )
+        chosen = {}
+        for entry in value:
+            variant = _unlisted_choice(variant_scope(user, obj), entry, "variants")
+            if variant.variant_of_id and variant.variant_of_id != obj.pk:
+                raise ValidationError(
+                    f"variants: '{variant}' ({variant.pk}) is already a variant of "
+                    "another lineage; its document names it as variant_of. Take "
+                    "it off that lineage's variants first."
+                )
+            chosen[variant.pk] = variant
+        return list(chosen.values())
+
+    @staticmethod
+    def set_lineage(variant, lineage, user):
+        if not may_write(variant, user):
+            raise PermissionDenied(
+                f"variants: you may not edit the template '{variant}' ({variant.pk})."
+            )
+        variant.variant_of = lineage
+        variant.save(update_fields=["variant_of", "modified_at"])
+
+
+LINEAGE = LineageSpec(
     key="lineage",
     segment="lineages",
     model=Lineage,
@@ -147,12 +216,18 @@ LINEAGE = ObjectSpec(
             "Who they are, as Markdown. Players read it when they choose a "
             "lineage; rules belong in the template."
         ),
-        "template": (
-            "The template a new character of this lineage gets, by id or exact "
-            "name; use the id, as several templates may share a name. null "
-            "links none. It is usually one of the category Lineage "
-            "(Abstammung). Create the template first, in "
-            "/extensions/<identifier>/templates/index.md."
+        "variants": (
+            "The lineage's variants: the templates of which each of its "
+            "characters has exactly one. Usually one, of the category Lineage "
+            "(Abstammung). A list of template ids (best, as names may repeat) or "
+            "exact names, replacing the current ones; [] removes all, and a "
+            "template taken off the list is an ordinary template again. Create "
+            "the templates first, in "
+            "/extensions/<identifier>/templates/index.md of the extension the "
+            "variant is for. A variant of another lineage is refused. A canon "
+            "lineage takes canon templates, and homebrew variants of it stay as "
+            "they are; a homebrew lineage takes homebrew of its own campaign, "
+            "character or master plot."
         ),
         "npc_only": (
             "true if only NPCs may have it: players are not offered it when "
@@ -162,7 +237,6 @@ LINEAGE = ObjectSpec(
         **{name: _value_hint(name) for name in VALUES},
     },
     translated=("name", "description"),
-    choices={"template": Choice(linkable_templates, listed=False)},
     ranges={name: limits for name, (_text, limits) in VALUES.items()},
     category=None,
     note=NOTE,
@@ -176,7 +250,6 @@ LINEAGE = ObjectSpec(
             for name in VALUES
         },
     },
-    related=("template",),
 )
 
 
@@ -184,17 +257,14 @@ class LineageDoc(ObjectDoc):
     spec = LINEAGE
 
     def extra(self, obj):
-        """The linked template, if the reader may read it, and for whoever
-        may change the lineage what a change reaches."""
-        template = obj.template
-        readable = (
-            template is not None
-            and visible_objects(Template, self.user).filter(pk=template.pk).exists()
+        """The variants the reader may read, and for whoever may change the
+        lineage what a change reaches."""
+        variants = list(
+            visible_objects(Template, self.user).filter(variant_of=obj).order_by("pk")
         )
-        path = object_link(template) if readable else None
-        lines = [f"* template: [{template.name}]({path})"] if readable else []
-        return lines, {
-            "template": path,
+        names = ", ".join(f"[{v.name}]({object_link(v)})" for v in variants)
+        return [f"* variants: {names}"] if variants else [], {
+            "variants": [object_link(variant) for variant in variants],
             "note": NOTE if may_write(obj, self.user) else None,
         }
 

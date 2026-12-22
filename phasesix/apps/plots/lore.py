@@ -8,8 +8,9 @@ same two steps:
 - ``copy_homebrew(objects, campaign=... | plot=...)`` copies each object,
   with its child rows (``CHILD_ROWS``), its many-to-many links and its
   translated columns, as homebrew of the new owner. Images and files are
-  shared by path. References between the copied objects (a lineage's
-  template, a recipe's lore ingredient) point at the copies too.
+  shared by path. References between the copied objects (a template's
+  lineage, a recipe's lore ingredient) point at the copies too. A lineage
+  takes its variants with it.
 - ``repoint(mapping, plot=..., npcs=..., tables=...)`` points what a plot,
   its NPCs and its tables link at the copies: element foes, every relation
   of ``apps.plots.canon.NPC_RELATIONS`` (lineage, gear, spells, pets, ...)
@@ -155,6 +156,24 @@ def _remapped_links(copy, ids):
     ]
 
 
+def _with_variants(objects):
+    """``objects`` and the variants of the lineages among them, without which a
+    copied lineage would give its new characters no template. Not the homebrew
+    variants of a canon lineage: they may be somebody else's."""
+    from apps.rules.models import Lineage
+
+    objects = list(objects)
+    seen = set(objects)
+    for lineage in [obj for obj in objects if isinstance(obj, Lineage)]:
+        for variant in lineage.variants.filter(
+            is_homebrew=lineage.is_homebrew
+        ).order_by("pk"):
+            if variant not in seen:
+                seen.add(variant)
+                objects.append(variant)
+    return objects
+
+
 def copy_homebrew(objects, *, campaign=None, plot=None, created_by=None, existing=None):
     """Copy ``objects`` as homebrew of ``campaign`` or as lore of ``plot``.
 
@@ -167,14 +186,17 @@ def copy_homebrew(objects, *, campaign=None, plot=None, created_by=None, existin
     given) becomes the author of copies that have one. ``existing``
     (``{original: copy}``) are copies made before: they are not copied
     again, copies link them and the result includes them. Child models
-    among ``objects`` are left out: they come with their parents.
+    among ``objects`` are left out: they come with their parents. A lineage
+    brings its variants (``_with_variants``), which the result includes too.
     """
     if (campaign is None) == (plot is None):
         raise ValueError("Copy homebrew to either a campaign or a plot")
     children = child_models()
     existing = dict(existing or {})
     objects = [
-        obj for obj in objects if type(obj) not in children and obj not in existing
+        obj
+        for obj in _with_variants(objects)
+        if type(obj) not in children and obj not in existing
     ]
     mapping = {}
     ids = {}
@@ -507,10 +529,13 @@ def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
 
     Every reverse relation counts but the object's own child rows
     (``CHILD_ROWS``). Only relations ``repoint`` covers can be inside
-    (``inside_q``); others (another canon lineage using a template, vehicle
-    machinery firing a weapon) count as outside, and so do rows of other objects
-    unless they are ``selected`` too.
+    (``inside_q``); others (a lineage's variants, vehicle machinery firing a
+    weapon) count as outside, and so do rows of other objects unless they are
+    ``selected`` too. A lineage that is not selected needs its variant ``obj``.
     """
+    lineage = getattr(obj, "variant_of", None)
+    if lineage is not None and lineage not in selected:
+        return True
     model = type(obj)
     own = set(CHILD_ROWS.get(model._meta.label_lower, ()))
     selected_pks = {}

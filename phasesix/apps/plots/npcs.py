@@ -131,8 +131,15 @@ def create_quick_npc(
         CharacterAttribute(character=npc, attribute=attribute)
         for attribute in Attribute.objects.all()
     )
-    if lineage.template is not None:
-        npc.add_template(lineage.template)
+    variant = lineage.variants_on_offer(
+        npc.extensions.all(),
+        for_npc=not is_pregen,
+        campaign=plot.campaign,
+        plot=plot,
+        secrets=True,
+    ).first()
+    if variant is not None:
+        npc.set_variant(variant)
     if element is not None and not is_pregen:
         element.npc.add(npc)
     return npc
