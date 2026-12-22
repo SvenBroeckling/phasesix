@@ -2,7 +2,9 @@
 
 from apps.characters.models import Character
 from apps.knowledge.kinds.lineage_objects import LINEAGE
+from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_rules_objects import RulesObjectTestCase
+from apps.knowledge.tests.utils import create_user
 from apps.rules.admin import LineageAdmin
 from apps.rules.models import Lineage, Template
 
@@ -110,6 +112,18 @@ class LineageDocumentsTest(RulesObjectTestCase):
                     message,
                     self.write(path, fields, token=self.admin_token, expect_error=True),
                 )
+
+    def test_canon_and_its_characters_survive_their_creators_account(self):
+        """``Lineage.created_by`` cascades, so canon does not name its creator."""
+        creator = create_user("creator", is_superuser=True)
+        self.write(
+            self.list_, {"name": "Echsen"}, token=AccessToken.issue(creator), lang="de"
+        )
+        lineage = Lineage.objects.get(name_de="Echsen")
+        self.assertIsNone(lineage.created_by)
+        Character.objects.filter(pk=self.pc.pk).update(lineage=lineage)
+        creator.delete()
+        self.assertEqual(Character.objects.get(pk=self.pc.pk).lineage, lineage)
 
     def test_only_superusers_change_canon_and_see_its_list(self):
         for who, token in (

@@ -166,6 +166,9 @@ LINEAGE = ObjectSpec(
     ranges={name: limits for name, (_text, limits) in VALUES.items()},
     category=None,
     note=NOTE,
+    # Lineage.created_by and Character.lineage cascade: deleting the author's
+    # account would delete the lineage and every character that has it.
+    canon_author=False,
     values=lambda lineage: {
         "npc only": "yes" if lineage.npc_only else "no",
         **{

@@ -456,6 +456,7 @@ class ObjectSpec:
     as ``after_create(obj, fields, user)`` once a new object and its rows are
     saved (a weapon's default attack modes). ``note`` closes the lists' hint on
     creating one with what a writer has to know about the type.
+    ``canon_author`` is whether new canon keeps who created it (``created_by``).
     """
 
     key: str
@@ -482,6 +483,7 @@ class ObjectSpec:
     lore: bool = True
     after_create: object = None
     note: str = ""
+    canon_author: bool = True
 
     @property
     def plural_name(self):
@@ -715,7 +717,8 @@ def create_object(
     # Types (vehicle types) have no author.
     author = (
         {"created_by": user}
-        if any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
+        if (is_homebrew or spec.canon_author)
+        and any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
         else {}
     )
     obj = spec.model(
