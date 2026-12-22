@@ -19,6 +19,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
 from apps.characters.models import civic_stars_for
+from apps.characters.sheet_tab import template_shadows
 from apps.rulebook.models import WorldBook
 from apps.rules.models import Extension
 from phasesix.utils import strip_wiki_tags
@@ -146,7 +147,16 @@ def _character_values(character, user):
         )
 
     values.update(
-        _lines("shadows", [t.template.name for t in character.templates_with_rules])
+        _lines(
+            "shadows",
+            [
+                shadow.name
+                for shadow in template_shadows(
+                    character,
+                    character.templates_with_rules.select_related("template__category"),
+                )
+            ],
+        )
     )
     values.update(
         _lines(

@@ -714,6 +714,7 @@ class DumpApiViewRulesExportTests(TestCase):
         talents = TemplateCategory.objects.create(name_en="Talents")
         lineage = Lineage.objects.create(
             name_en="Android",
+            rules_en="Does not breathe.",
             base_max_health=6,
             base_max_stress=10,
             base_base_stress=1,
@@ -743,6 +744,7 @@ class DumpApiViewRulesExportTests(TestCase):
             templates["Android"]["lineage"],
             {
                 "name": "Android",
+                "rules": "Does not breathe.",
                 "npc_only": False,
                 "max_health": 6,
                 "max_stress": 10,

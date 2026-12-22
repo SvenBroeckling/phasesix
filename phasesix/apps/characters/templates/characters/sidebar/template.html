@@ -1,6 +1,9 @@
 {% load i18n rules_extras %}
 
 <div class="sidebar-stack">
+  {% if object.is_variant %}
+    {% include "rules/_lineage_rules.html" with lineage=object.character.lineage %}
+  {% endif %}
   {% if object.template.rules %}
     <div class="sidebar-prose">
       {{ object.template.rules|phasesix_markup }}

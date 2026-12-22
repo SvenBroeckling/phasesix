@@ -49,10 +49,12 @@ class TemplatesAppendix(Appendix):
     chapter_id = "chapter-create"
 
     def get_queryset(self):
+        """Variants of a lineage stand together: its rules are printed once,
+        above the first of them."""
         return self.canon(
-            CharacterTemplate.objects.for_world(self.world_book.world).order_by(
-                "category"
-            )
+            CharacterTemplate.objects.for_world(self.world_book.world)
+            .select_related("category", "variant_of")
+            .order_by("category", "variant_of_id", "pk")
         )
 
 

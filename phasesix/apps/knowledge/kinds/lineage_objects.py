@@ -112,7 +112,8 @@ NOTE = (
     "once. Templates, gear and the like add to them. variants are templates: a "
     "character has exactly one of its lineage's variants, and gets it when it is "
     "created, so another list of variants changes no existing character. "
-    "Attribute and skill modifiers, rules text and cost belong to the variant's "
+    "rules is read live too and holds for every variant. Attribute and skill "
+    "modifiers, cost and the rules of one variant belong to the variant's "
     "template, and changing them there does reach the characters that have it. "
     "So does the variant's image, which character creation shows: upload it to "
     "the template's document. "
@@ -218,7 +219,16 @@ LINEAGE = LineageSpec(
         "name": "The lineage's name.",
         "description": (
             "Who they are, as Markdown. Players read it when they choose a "
-            "lineage; rules belong in the template."
+            "lineage; what they can do in the rules belongs in rules."
+        ),
+        "rules": (
+            "The rules text that holds for all variants of the lineage, in every "
+            "world that offers it, as Markdown; null for none, the usual case. "
+            "Creation, the sheets of its characters and its variants' pages show "
+            "it once, on top of the variant's own rules, so take it out of "
+            "those. What only one variant has, or what is only true in one "
+            "world, belongs in the rules of those variants' templates, and who "
+            "they are in description."
         ),
         "variants": (
             "The lineage's variants: the templates of which each of its "
@@ -240,7 +250,8 @@ LINEAGE = LineageSpec(
         ),
         **{name: _value_hint(name) for name in VALUES},
     },
-    translated=("name", "description"),
+    translated=("name", "description", "rules"),
+    sections=("rules",),
     ranges={name: limits for name, (_text, limits) in VALUES.items()},
     category=None,
     note=NOTE,

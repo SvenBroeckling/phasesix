@@ -64,7 +64,12 @@ class LineageDocumentsTest(RulesObjectTestCase):
             self.assertIn(text, intro)
         saved = self.write(
             self.list_,
-            {"name": "Echsen", "description": "Kalt.", "variants": [self.template.pk]},
+            {
+                "name": "Echsen",
+                "description": "Kalt.",
+                "rules": "Häutet sich.",
+                "variants": [self.template.pk],
+            },
             token=self.admin_token,
             lang="de",
         )
@@ -86,7 +91,13 @@ class LineageDocumentsTest(RulesObjectTestCase):
         }
         self.write(
             path,
-            {"name": "Lizards", "description": "Cold.", "npc_only": True, **numbers},
+            {
+                "name": "Lizards",
+                "description": "Cold.",
+                "rules": "Sheds its skin.",
+                "npc_only": True,
+                **numbers,
+            },
             token=self.admin_token,
         )
         lineage.refresh_from_db()
@@ -99,6 +110,13 @@ class LineageDocumentsTest(RulesObjectTestCase):
         self.assertEqual(doc["variants"], [f"/templates/{self.template.pk}.md"])
         self.assertIn("every existing character", doc["note"])
         self.assertNotIn("untranslated", doc)
+        self.assertIn("## Rules\n\nSheds its skin.", doc["text"])
+        self.assertIn(path, self.call("search", query="Sheds its skin"))
+        # The variant's document has them under the lineage's name.
+        variant = self.read(f"/templates/{self.template.pk}.md")
+        self.assertIn(
+            "## Rules of the lineage Lizards\n\nSheds its skin.", variant["text"]
+        )
 
         for fields, message in (
             ({"base_minimum_roll": 7}, "base_minimum_roll: must be from 2 to 6"),

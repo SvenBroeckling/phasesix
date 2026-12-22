@@ -471,6 +471,7 @@ class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
         return {
             "title": lineage.name,
             "description": lineage.description,
+            "lineage": lineage,
             "variants": variants,
             "variant_images": any(variant.image for variant in variants),
         }

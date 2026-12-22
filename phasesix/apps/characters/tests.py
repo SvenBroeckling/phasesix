@@ -2229,6 +2229,12 @@ class CharacterCreationDataTests(TestCase):
         self.assertTrue(character.in_creation)
         self.assertFalse(character.charactertemplate_set.exists())
 
+        # The rules of the lineage stand there once, not with each variant.
+        self.assertNotContains(self.client.get(variant_url), "lineage-rules")
+        self.lineage.rules_de = "Atmet nicht."
+        self.lineage.save()
+        self.assertContains(self.client.get(variant_url), "Atmet nicht.", count=1)
+
         # Neither a variant of another world nor no choice is accepted.
         for value in (self.elsewhere.pk, occupation.pk, ""):
             with self.subTest(value=value):
@@ -2309,6 +2315,9 @@ class CharacterCreationDataTests(TestCase):
     def test_the_lineage_info_offers_the_variants_of_the_chosen_extensions(self):
         extra = Extension.objects.create(name_de="Extra", identifier="extra-test")
         self.second.extensions.set([extra])
+        rules = "Atmet nicht."
+        self.lineage.rules_de = rules
+        self.lineage.save()
         url = reverse(
             "characters:create_character_info",
             kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
@@ -2325,6 +2334,7 @@ class CharacterCreationDataTests(TestCase):
                 )
                 self.assertEqual(list(response.context["variants"]), variants)
                 self.assertFalse(response.context["variant_images"])
+                self.assertContains(response, rules, count=1)
 
         Template.objects.filter(pk=self.second.pk).update(
             image="template_images/second.png"
@@ -7296,6 +7306,71 @@ class CharacterCombatKeywordTests(TestCase):
             ("Parade", True, "1× pro Kampf", True),
         )
         self.assertEqual(shadow.sidebar_template, "template_shadow")
+
+    def test_the_rules_of_the_lineage_stand_before_its_variants(self):
+        from apps.characters.sheet_pdf import character_sheet_values
+        from apps.characters.sheet_tab import combat_shadows, sheet_shadows
+
+        category = TemplateCategory.objects.create(name_de="Abstammung")
+        lineage = self.character.lineage
+        talent, variant = (
+            Template.objects.create(
+                name_de=name, category=category, rules_de=".", variant_of=variant_of
+            )
+            for name, variant_of in (("Talent", None), ("Hausgeist", lineage))
+        )
+        self.character.add_template(talent)
+
+        def names(shadows):
+            character = Character.objects.get(pk=self.character.pk)
+            return [shadow.name for shadow in shadows(character)]
+
+        self.assertEqual(names(sheet_shadows), ["Talent"])
+        lineage.rules_de = "Atmet nicht."
+        lineage.save()
+        # Without a variant too.
+        self.assertEqual(names(sheet_shadows), [lineage.name, "Talent"])
+        self.character.set_variant(variant)
+        self.assertEqual(names(sheet_shadows), ["Talent", lineage.name, "Hausgeist"])
+        self.assertEqual(names(combat_shadows), [])
+        for identifier in ("deftness", "quickness"):
+            self.character.characterattribute_set.create(
+                attribute=Attribute.objects.create(
+                    name_de=identifier, identifier=identifier, kind="phy"
+                )
+            )
+        values = character_sheet_values(
+            Character.objects.get(pk=self.character.pk), "de", self.owner
+        )
+        self.assertEqual(values["shadows-2"], lineage.name)
+
+        row = self.character.charactertemplate_set.get(template=variant)
+        other = self.character.charactertemplate_set.get(template=talent)
+        for kwargs, count in (
+            ({"pk": self.character.pk, "sidebar_template": "lineage_rules"}, 1),
+            ({"pk": row.pk, "sidebar_template": "template"}, 1),
+            ({"pk": other.pk, "sidebar_template": "template"}, 0),
+        ):
+            with self.subTest(kwargs=kwargs):
+                response = self.client.get(
+                    reverse("characters:xhr_sidebar", kwargs=kwargs)
+                )
+                self.assertContains(response, "Atmet nicht.", count=count)
+        advancement = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={
+                    "pk": self.character.pk,
+                    "fragment_template": "advancement",
+                },
+            )
+        )
+        self.assertContains(advancement, "Atmet nicht.", count=1)
+
+        # It shows in combat where the variant's rules do.
+        Template.objects.filter(pk=variant.pk).update(show_rules_in_combat=True)
+        self.assertEqual(names(combat_shadows), [lineage.name, "Hausgeist"])
+        self.assertEqual(names(sheet_shadows), [lineage.name, "Hausgeist", "Talent"])
 
 
 class CompanionSidebarTests(TestCase):

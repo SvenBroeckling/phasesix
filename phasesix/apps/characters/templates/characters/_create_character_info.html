@@ -34,4 +34,5 @@
     <div class="character-creation-info-template">{% template_widget variant %}</div>
   {% endfor %}
 {% endif %}
+{% include "rules/_lineage_rules.html" %}
 <div class="character-creation-info-copy">{{ description|phasesix_markup }}</div>

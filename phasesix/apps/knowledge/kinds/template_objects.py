@@ -8,6 +8,7 @@ document sets (``lineage_objects.py``).
 
 from django.core.exceptions import PermissionDenied, ValidationError
 
+from apps.knowledge.docs import lineage_rules
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
@@ -98,7 +99,10 @@ TEMPLATE = TemplateSpec(
     singular="template",
     fields={
         "name": "The template's name.",
-        "rules": "What the template gives, as Markdown.",
+        "rules": (
+            "What the template gives, as Markdown. What holds for every variant "
+            "of a lineage belongs in the rules of the lineage's document."
+        ),
         "category": "The template category, by name or id.",
         "cost": "Its cost in reputation, -1000 to 1000.",
         "show_rules_in_combat": "true to show its rules in combat.",
@@ -135,6 +139,20 @@ TEMPLATE = TemplateSpec(
 class TemplateDoc(ObjectDoc):
     spec = TEMPLATE
 
+    def readable_lineage(self, obj):
+        """The lineage it is a variant of, None if the reader may not read it."""
+        lineage = obj.variant_of
+        if (
+            lineage is None
+            or not visible_objects(Lineage, self.user).filter(pk=lineage.pk).exists()
+        ):
+            return None
+        return lineage
+
+    def further_sections(self, obj):
+        """The rules of its lineage, which hold for the variant too."""
+        return filter(None, [lineage_rules(self.readable_lineage(obj))])
+
     def extra(self, obj):
         """The lineage the template is a variant of, if the reader may read it,
         and for whoever may change them the worlds it is hidden in and what its
@@ -142,11 +160,7 @@ class TemplateDoc(ObjectDoc):
         lines, values = [], {}
         if may_write(obj, self.user):
             values["note"] = IMAGE_NOTE
-        lineage = obj.variant_of
-        if (
-            lineage is not None
-            and visible_objects(Lineage, self.user).filter(pk=lineage.pk).exists()
-        ):
+        if (lineage := self.readable_lineage(obj)) is not None:
             path = object_link(lineage)
             lines.append(f"* variant of: [{lineage.name}]({path})")
             values["variant_of"] = path

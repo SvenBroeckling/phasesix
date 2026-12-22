@@ -386,6 +386,30 @@
   }
 }
 
+// The rules of a lineage, which hold for all its variants (rules/_lineage_rules.html): beside a
+// variant's own rules on its page and card, in character creation and in the sheet's sidebar.
+.lineage-rules {
+  margin-bottom: 1rem;
+  padding: 0.7rem 0.9rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+  border-left: 3px solid var(--bs-primary);
+  border-radius: var(--bs-border-radius);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.lineage-rules-title {
+  margin: 0 0 0.35rem;
+  color: var(--bs-emphasis-color);
+  font-size: 1.05rem;
+}
+
 .material-detail-quote {
   margin: 1.5rem 0 0;
   padding-left: 1rem;

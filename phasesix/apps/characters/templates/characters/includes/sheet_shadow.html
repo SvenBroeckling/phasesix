@@ -36,7 +36,7 @@
       {% endfor %}
     {% endif %}
     <span class="sheet-shadow-source" id="{{ shadow_id }}-source">
-      {% if shadow.source == "quirk" %}{% trans 'Quirk' %}{% else %}{{ shadow.source }}{% endif %}
+      {% if shadow.source == "quirk" %}{% trans 'Quirk' %}{% elif shadow.source == "lineage" %}{% trans 'Lineage' %}{% else %}{{ shadow.source }}{% endif %}
     </span>
   </button>
 </li>

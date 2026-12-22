@@ -4,6 +4,7 @@ from django.utils.translation import get_language
 
 from apps.characters.character_objects import TemplateObject
 from apps.characters.models import CharacterTemplate
+from apps.knowledge.docs import lineage_rules
 from apps.knowledge.kinds.character_relations import (
     SheetObjectRelation,
     relation_patterns,
@@ -61,7 +62,10 @@ class TemplatesRelation(SheetObjectRelation):
         return {"category": str(row.template.category), "cost": row.template.cost}
 
     def row_body(self, row):
-        return row.template.rules or ""
+        """Its rules; a variant's are followed by those of the lineage."""
+        rules = row.template.rules or ""
+        lineage = lineage_rules(row.character.lineage) if row.is_variant else None
+        return "\n\n".join(filter(None, (rules, lineage)))
 
     def budget(self, character):
         return (

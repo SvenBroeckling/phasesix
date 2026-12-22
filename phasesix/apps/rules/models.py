@@ -500,6 +500,15 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
         blank=True,
     )
     description = models.TextField(_("description"), blank=True, null=True)
+    rules = models.TextField(
+        _("rules"),
+        blank=True,
+        null=True,
+        help_text=_(
+            "What holds for every variant of the lineage, in every world. It is "
+            "shown in addition to the variant's own rules."
+        ),
+    )
 
     extensions = models.ManyToManyField("rules.Extension")
 
@@ -555,6 +564,7 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
         translate = (
             "name",
             "description",
+            "rules",
         )
         verbose_name = _("lineage")
         verbose_name_plural = _("lineages")
@@ -604,10 +614,11 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
         return variants.order_by("pk").distinct()
 
     def as_dict(self):
-        """The lineage's base values, as the rulebook prints them with each
-        variant (``Template.as_dict``)."""
+        """The lineage's rules and base values, as the rulebook prints them with
+        its variants (``Template.as_dict``)."""
         return {
             "name": self.name,
+            "rules": self.rules,
             "npc_only": self.npc_only,
             "max_health": self.base_max_health,
             "max_stress": self.base_max_stress,
@@ -912,6 +923,18 @@ class Template(
             raise ValidationError(
                 _("A canon template can only be a variant of a canon lineage.")
             )
+
+    @property
+    def lineage_with_rules(self):
+        """The lineage it is a variant of if that has rules, which hold for the
+        variant too; None otherwise. Like ``as_dict``, canon names no homebrew
+        lineage."""
+        lineage = self.variant_of
+        if lineage is None or not lineage.rules:
+            return None
+        if lineage.is_homebrew and not self.is_homebrew:
+            return None
+        return lineage
 
     @admin.display(boolean=True)
     def has_quote(self):

@@ -286,6 +286,13 @@ def document(type, title, body="", *, description=None, resource=None, **extra):
     return f"{head}\n# {title}\n" + (f"\n{body}\n" if body else "")
 
 
+def lineage_rules(lineage):
+    """The rules of ``lineage`` under a heading that names it, None without any."""
+    if lineage is None or not lineage.rules:
+        return None
+    return f"## Rules of the lineage {lineage.name}\n\n{lineage.rules}"
+
+
 def image_url(file):
     """The absolute URL of an image field's file, ``None`` without one."""
     return absolute_url(file.url) if file else None

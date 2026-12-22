@@ -1,0 +1,11 @@
+{% load i18n rules_extras %}
+{% comment %}
+  The rules of `lineage`, which hold for all its variants, marked with its name; nothing without any.
+  `level` (optional, 3) is the heading's level on the page.
+{% endcomment %}
+{% if lineage.rules %}
+  <section class="lineage-rules">
+    <h{{ level|default:3 }} class="lineage-rules-title">{% blocktranslate with name=lineage %}Rules of the lineage {{ name }}{% endblocktranslate %}</h{{ level|default:3 }}>
+    {{ lineage.rules|phasesix_markup }}
+  </section>
+{% endif %}

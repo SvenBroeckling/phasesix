@@ -6,6 +6,18 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- A lineage can have rules of its own that hold for all its variants. They stand once next to the
+  lineage in character creation, below the variants to choose from, on the character sheet before
+  the variant's rules and on the variant's page.
+
+### MCP
+- Lineage documents have the field `rules`. The documents of a lineage's variants and characters
+  show it under the lineage's name.
+
+### API
+- The rulebook export has `rules` in the `lineage` of a variant, null without any.
+
 ## [0.22.0] - 2026-12-22
 
 ### Rules

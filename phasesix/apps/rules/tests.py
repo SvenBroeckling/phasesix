@@ -1089,6 +1089,16 @@ class RulesDetailViewTests(TestCase):
         self.assertNotIn("required_templates", response.context)
         self.assertNotIn("unlocked_templates", response.context)
         self.assertNotContains(response, "fa-unlock")
+        self.assertNotContains(response, "lineage-rules")
+
+        # A variant's page has the rules of its lineage too.
+        self.template.variant_of = Lineage.objects.create(
+            name_de="Android", rules_de="Atmet nicht."
+        )
+        self.template.save()
+        response = self.get(self.template)
+        self.assertContains(response, "Atmet nicht.", count=1)
+        self.assertContains(response, "Kämpft mit dem Schwert.")
 
     def test_foe_list_links_to_foe_detail(self):
         response = self.client.get(

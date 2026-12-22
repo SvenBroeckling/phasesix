@@ -108,8 +108,9 @@ ingredients, a vehicle's protection, mounts and stations) as lists in the frontm
 them. A recipe also says in which worlds it can be brewed and which \
 ingredients are missing elsewhere; /worlds/<slug>/recipes/index.md lists a \
 world's recipes that way. A lineage holds the base values of its characters, \
-read live, and lists its variants, the templates of which each of its \
-characters has exactly one; modifiers and rules text belong to those templates. A list you write replaces the whole list. Search finds them; a \
+read live, the rules text that holds for all its variants, and lists its \
+variants, the templates of which each of its characters has exactly one; \
+modifiers and the rules of one variant belong to those templates. A list you write replaces the whole list. Search finds them; a \
 character's available.md links them. Core content is changed by superusers \
 only; homebrew by its campaign's game master, staff, and its creator while \
 they may still edit the character it was made for. Superusers create core \
@@ -771,6 +772,7 @@ class ObjectDoc(Doc):
             for name in spec.sections
             if getattr(obj, name)
         ]
+        sections += self.further_sections(obj)
         body = "\n\n".join(
             [
                 text or "",
@@ -809,6 +811,11 @@ class ObjectDoc(Doc):
             **visibility_values(obj, self.user),
             **extra_values,
         )
+
+    def further_sections(self, obj):
+        """Sections with their headings after those of ``spec.sections``: text that
+        belongs to another object but holds for this one."""
+        return []
 
     def extra(self, obj):
         """Further lines of the body's values and frontmatter values of a type
