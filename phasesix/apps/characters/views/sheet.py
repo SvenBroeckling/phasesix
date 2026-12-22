@@ -57,6 +57,7 @@ from apps.characters.openai import (
 from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
+from apps.characters.views.creation import variant_missing
 from apps.magic.models import SpellTemplateModifier
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
@@ -117,6 +118,10 @@ class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
             self.request.user, self.request
         )
         context["may_archive"] = self.object.may_archive(self.request.user)
+        # Left creation before its variant was chosen: the way back to that step.
+        context["variant_missing"] = context["may_edit"] and variant_missing(
+            self.object, self.request.user
+        )
         context.update(sheet_section_context(self.object))
         if self.request.user.is_superuser:
             context["start_page_lead_images"] = list(

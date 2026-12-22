@@ -34,7 +34,6 @@ from apps.characters.views.base import CharacterEditView, id_or_404
 from apps.homebrew.models import (
     exclude_foreign_homebrew,
     homebrew_for_character,
-    lore_plot_of,
 )
 from apps.homebrew.visibility import sees_campaign_secrets
 from apps.pantheon.models import Entity
@@ -55,24 +54,20 @@ def offered_templates(character, user):
     )
 
 
-def variants_for(character, user):
-    """The variants of its lineage ``user`` may give ``character`` while
-    creating it (``Lineage.variants_on_offer``)."""
-    campaign = character.pc_or_npc_campaign
-    return character.lineage.variants_on_offer(
-        character.extensions.all(),
-        for_npc=character.is_plot_npc,
-        character=character,
-        campaign=campaign,
-        plot=lore_plot_of(character),
-        secrets=campaign is not None and sees_campaign_secrets(campaign, user),
-    )
-
-
 def has_variant_choice(character, user):
     """Whether creation asks for the variant: it is still open and at least
     two are on offer. The only one on offer is given without a question."""
-    return character.in_creation and len(variants_for(character, user)[:2]) > 1
+    return character.in_creation and len(character.variants_on_offer(user)[:2]) > 1
+
+
+def give_only_variant(character, user):
+    """Give a character in creation the variant that needs no question: the
+    only one on offer, also if there were more when the form was sent."""
+    if not character.in_creation or character.variant is not None:
+        return
+    variants = character.variants_on_offer(user)[:2]
+    if len(variants) == 1:
+        character.set_variant(variants[0])
 
 
 def variant_missing(character, user):
@@ -317,9 +312,7 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             plot_element.npc.add(self.object)
 
         # Of several variants the next step asks for one (``get_success_url``).
-        variants = variants_for(self.object, self.request.user)[:2]
-        if len(variants) == 1:
-            self.object.set_variant(variants[0])
+        give_only_variant(self.object, self.request.user)
 
         return super().form_valid(form)
 
@@ -529,12 +522,13 @@ class CreateCharacterVariantView(CharacterCreationAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(
-            variants=variants_for(self.object, self.request.user).for_cards(),
+            variants=self.object.variants_on_offer(self.request.user).for_cards(),
             chosen=self.object.variant,
             **kwargs,
         )
 
     def next_step(self):
+        give_only_variant(self.object, self.request.user)
         return redirect("characters:create_character_constructed", pk=self.object.pk)
 
     @transaction.atomic
@@ -545,7 +539,7 @@ class CreateCharacterVariantView(CharacterCreationAccessMixin, DetailView):
         if not has_variant_choice(self.object, request.user):
             return self.next_step()
         variant = get_object_or_404(
-            variants_for(self.object, request.user),
+            self.object.variants_on_offer(request.user),
             pk=id_or_404(request.POST.get("variant")),
         )
         if not self.may_afford(variant):
@@ -630,6 +624,7 @@ class CreateCharacterConstructedView(
             obj = self.get_object(Character.objects.select_for_update(of=("self",)))
             if variant_missing(obj, request.user):
                 return self.variant_step()
+            give_only_variant(obj, request.user)
             obj.set_initial_reputation(
                 obj.reputation_spent + obj.remaining_template_points
             )
@@ -676,10 +671,9 @@ class XhrConstructedRemoveTemplateView(CharacterEditView):
 
     def edit(self, request, character, **kwargs):
         template = get_object_or_404(
-            # The variant is replaced in its own step, never taken away here.
-            Template.objects.exclude(variant_of=character.lineage_id),
-            id=id_or_404(request.POST.get("template_id")),
+            Template, id=id_or_404(request.POST.get("template_id"))
         )
+        # Refuses the variant, which its own step replaces.
         character.remove_template(template)
         return JsonResponse(
             {

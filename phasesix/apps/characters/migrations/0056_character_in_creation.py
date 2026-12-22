@@ -14,6 +14,7 @@ class Migration(migrations.Migration):
             model_name="character",
             name="in_creation",
             field=models.BooleanField(
+                db_default=False,
                 default=False,
                 help_text="The character has not finished character creation yet.",
                 verbose_name="in creation",

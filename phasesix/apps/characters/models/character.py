@@ -366,6 +366,7 @@ class Character(
     in_creation = models.BooleanField(
         _("in creation"),
         default=False,
+        db_default=False,
         help_text=_("The character has not finished character creation yet."),
     )
 

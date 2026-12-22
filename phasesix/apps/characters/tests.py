@@ -2218,6 +2218,14 @@ class CharacterCreationDataTests(TestCase):
             self.assertRedirects(answer, variant_url, fetch_redirect_response=False)
         self.assertEqual(xhr("add", occupation).json(), {"status": "noop"})
         character = Character.objects.get(pk=character.pk)
+        # Its sheet leads back to the step, for those who may edit it.
+        sheet = character.get_absolute_url()
+        self.assertTrue(self.client.get(sheet).context["variant_missing"])
+        Character.objects.filter(pk=character.pk).update(
+            created_by=User.objects.create_user("variant-owner")
+        )
+        self.assertFalse(self.client.get(sheet).context["variant_missing"])
+        Character.objects.filter(pk=character.pk).update(created_by=None)
         self.assertTrue(character.in_creation)
         self.assertFalse(character.charactertemplate_set.exists())
 
@@ -2242,7 +2250,7 @@ class CharacterCreationDataTests(TestCase):
             self.assertEqual(character.health, character.max_health)
 
         # The template step cannot take it away.
-        self.assertEqual(xhr("remove", self.second).status_code, 404)
+        self.assertEqual(xhr("remove", self.second).status_code, 403)
         # Nor may a dearer one cost more than the points left.
         self.assertEqual(xhr("add", occupation).json()["status"], "ok")
         Template.objects.filter(pk=self.variant.pk).update(cost=6)
@@ -2252,7 +2260,6 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(character.variant, self.second)
 
         # Finished: the variant stays.
-        sheet = character.get_absolute_url()
         self.assertRedirects(
             self.client.post(constructed_url), sheet, fetch_redirect_response=False
         )
@@ -2267,6 +2274,23 @@ class CharacterCreationDataTests(TestCase):
         # A character from before the step is not held up without a variant.
         character.charactertemplate_set.all().delete()
         self.assertEqual(self.client.get(constructed_url).status_code, 200)
+        self.assertFalse(self.client.get(sheet).context["variant_missing"])
+
+    def test_the_only_variant_left_needs_no_choice(self):
+        for name, request in (
+            ("variant", self.client.get),
+            ("variant", self.client.post),
+            ("constructed", self.client.post),
+        ):
+            with self.subTest(name=name, request=request.__name__):
+                Template.objects.filter(pk=self.second.pk).update(npc_only=False)
+                character, _response = self.create()
+                self.assertIsNone(character.variant)
+                Template.objects.filter(pk=self.second.pk).update(npc_only=True)
+                self.assertEqual(request(self.step(name, character)).status_code, 302)
+                character = Character.objects.get(pk=character.pk)
+                self.assertEqual(character.variant, self.variant)
+                self.assertEqual(character.in_creation, name == "variant")
 
     def test_without_a_choice_creation_goes_straight_to_the_templates(self):
         Template.objects.filter(pk=self.second.pk).update(npc_only=True)
