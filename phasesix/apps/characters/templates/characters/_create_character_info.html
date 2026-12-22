@@ -1,11 +1,18 @@
-{% load rules_extras thumbnail %}
+{% load i18n rules_extras thumbnail %}
 <h2>{{ title }}</h2>
 {% if image %}
   {% thumbnail image "512" as im %}
     <img class="character-creation-info-image" src="{{ im.url }}" alt="{{ title }}">
   {% endthumbnail %}
 {% endif %}
-{% for variant in variants %}
-  <div class="character-creation-info-template">{% template_widget variant %}</div>
-{% endfor %}
+{% if variants|length > 1 %}
+  <p>{% translate "This lineage has several variants. You choose one of them in the next step:" %}</p>
+  <ul>
+    {% for variant in variants %}<li>{{ variant }}</li>{% endfor %}
+  </ul>
+{% else %}
+  {% for variant in variants %}
+    <div class="character-creation-info-template">{% template_widget variant %}</div>
+  {% endfor %}
+{% endif %}
 <div class="character-creation-info-copy">{{ description|phasesix_markup }}</div>

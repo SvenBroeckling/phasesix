@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load i18n rules_extras %}
+
+{% block title %}{% translate 'Create Character' %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% translate "Choose a variant" context "lineage" %}{% endblock %}
+{% block in_page_subtitle %}
+  {% blocktranslate trimmed with lineage=object.lineage %}
+    There are several variants of the lineage {{ lineage }}. {{ object }} gets the values and rules of one of them.
+  {% endblocktranslate %}{% endblock %}
+
+{% block opengraph %}
+  {% translate "Choose a variant" context "lineage" as og_title %}
+  {% include "shared/opengraph.html" with og_title=og_title %}
+{% endblock %}
+
+{% block content %}
+  <div data-app="characters" class="character-creation-flow">
+    {% if too_expensive %}
+      <p class="alert alert-secondary" role="alert">
+        {% blocktranslate trimmed with name=too_expensive %}
+          You do not have enough character points left for {{ name }}. Remove a template first.
+        {% endblocktranslate %}
+        <a class="alert-link" href="{% url 'characters:create_character_constructed' pk=object.pk %}">{% translate "Back to the templates" %}</a>
+      </p>
+    {% endif %}
+    {# Each card has its own submit button, so the step needs no JavaScript. #}
+    <form action="{% url 'characters:create_character_variant' pk=object.pk %}" method="post">
+      {% csrf_token %}
+      <ul class="character-creation-grid list-unstyled mb-3">
+        {% for variant in variants %}
+          <li class="variant-choice{% if variant == chosen %} selected{% endif %}">
+            <span class="constructed-template-selected-indicator">
+              <i class="fas fa-check" aria-hidden="true"></i>
+              {% translate "Selected" %}
+            </span>
+            {% template_widget variant %}
+            <button type="submit" name="variant" value="{{ variant.pk }}"
+                    class="btn {% if variant == chosen %}btn-success{% else %}btn-primary{% endif %} w-100">
+              {% if variant == chosen %}
+                {% blocktranslate with name=variant %}Keep {{ name }}{% endblocktranslate %}
+              {% else %}
+                {% blocktranslate with name=variant %}Choose {{ name }}{% endblocktranslate %}
+              {% endif %}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    </form>
+  </div>
+{% endblock %}
