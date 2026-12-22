@@ -99,7 +99,7 @@ def _condition_values(character):
 def _character_values(character, user):
     values = {
         "name": character.name,
-        "lineage": character.lineage,
+        "lineage": character.lineage_and_variant,
         "profession": _join(
             t.template
             for t in character.charactertemplate_set.filter(

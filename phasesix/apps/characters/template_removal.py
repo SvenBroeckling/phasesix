@@ -4,6 +4,7 @@ The sheet removes one ``CharacterTemplate`` row (``TemplateObject.remove``):
 its modifiers stop counting and the reputation its template cost becomes
 available again (a template with a negative cost takes reputation back).
 Nothing else is deleted: spells, grace and the reputation chronicle stay.
+The character's variant is no such template: it can't be removed.
 ``TemplateRemoval`` names the consequences the confirmation modal states.
 """
 
@@ -23,7 +24,6 @@ class TemplateRemoval:
     character_template: object
     reputation_before: int
     reputation_after: int
-    is_lineage_template: bool
     can_add_again: bool
     copies: int
     stops_being_priest: bool
@@ -66,8 +66,7 @@ class TemplateRemoval:
     @property
     def has_warnings(self):
         return bool(
-            self.is_lineage_template
-            or not self.can_add_again
+            not self.can_add_again
             or self.copies > 1
             or self.stops_being_priest
             or self.lost_spell_origins
@@ -122,7 +121,6 @@ class TemplateRemoval:
             character_template=row,
             reputation_before=reputation_before,
             reputation_after=reputation_before + template.cost,
-            is_lineage_template=template.variant_of_id == character.lineage_id,
             can_add_again=TemplateObject(request, character)
             .catalog()
             .filter(pk=template.pk)

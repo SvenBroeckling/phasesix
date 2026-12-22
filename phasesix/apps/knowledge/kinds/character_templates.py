@@ -36,6 +36,20 @@ class TemplatesRelation(SheetObjectRelation):
     def remove(self, character, row):
         character.remove_template(row.template)
 
+    def kept(self, row):
+        if not row.is_variant:
+            return None
+        return (
+            f"{row.template} is the character's variant of the lineage "
+            f"{row.character.lineage}. It belongs to the character for good and "
+            f"can't be removed; only the site's admin can change it."
+        )
+
+    def summary(self, character):
+        if (variant := character.variant) is None:
+            return None
+        return f"{variant} is its variant and can't be removed."
+
     def section(self, obj):
         return str(obj.category)
 

@@ -5,7 +5,7 @@
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
 {% block in_page_subtitle %}
-  {{ object.lineage }} - {% template_category_string object 3 %}
+  {{ object.lineage_and_variant }} - {% template_category_string object 3 %}
   {% viewable_campaign object user as campaign %}
   {% if campaign %}
     <a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>
@@ -53,6 +53,14 @@
       <div class="alert alert-danger" role="alert">
         {% trans 'This character was created while not being logged in. It will be deleted by tomorrow.' %}
       </div>
+    {% endif %}
+    {% if variant_missing %}
+      <p class="alert alert-secondary">
+        {% blocktranslate trimmed with lineage=object.lineage %}
+          This character has no variant of the lineage {{ lineage }} yet.
+        {% endblocktranslate %}
+        <a class="alert-link" href="{% url 'characters:create_character_variant' pk=object.pk %}">{% translate "Choose a variant" context "lineage" %}</a>
+      </p>
     {% endif %}
 
     <div

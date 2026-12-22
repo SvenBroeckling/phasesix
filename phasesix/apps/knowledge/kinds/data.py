@@ -67,7 +67,8 @@ PROMPT_NOTES = """\
 Characters: you can write a character's name, description, pronoun, size \
 (cm), weight (kg) and date of birth (see "fields"); lineage and currency map are set at \
 creation, and so is the lineage's variant, writable only while a character has \
-none. Notes are at \
+none; after that it belongs to the character for good and only the site's admin \
+changes it. Notes are at \
 /characters/<slug>/notes/; private ones are visible only to those who may \
 edit the character. Everything else is in the relation lists the \
 frontmatter links, at /characters/<slug>/<relation>/: templates, \
@@ -509,7 +510,7 @@ class CharacterDoc(Doc):
             if not character.may_choose_variant:
                 raise ValidationError(
                     f"variant: the character is already '{character.variant}'; "
-                    "its variant can no longer be changed."
+                    "that belongs to it for good, only the site's admin can change it."
                 )
             variant = choose_variant(character.variants_on_offer(self.user), value)
         # Only the fields written are saved: the counters (health, dice, ...)

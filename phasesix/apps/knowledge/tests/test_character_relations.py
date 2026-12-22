@@ -17,7 +17,13 @@ from apps.knowledge.kinds.character_relations import (
     relation_patterns,
 )
 from apps.knowledge.tests.test_data import DataTestCase
-from apps.rules.models import Attribute, Extension, Template, TemplateCategory
+from apps.rules.models import (
+    Attribute,
+    Extension,
+    Lineage,
+    Template,
+    TemplateCategory,
+)
 from apps.worlds.models import World
 
 
@@ -115,6 +121,36 @@ class TemplatesRelationTest(DataTestCase):
         self.assertEqual(self.pc.reputation_available, 3)
         # The lower max clamps the health.
         self.assertEqual((self.pc.health, self.pc.max_health), (maximum, maximum))
+
+    def test_the_variant_stays(self):
+        variant, foreign = (
+            self.pc.charactertemplate_set.create(template=obj)
+            for obj in (
+                self.variant,
+                template(
+                    "Elf blood",
+                    self.category,
+                    self.world,
+                    cost=0,
+                    variant_of=Lineage.objects.create(name_en="Elf"),
+                ),
+            )
+        )
+        path = f"{self.base}/{variant.pk}.md"
+        reason = "belongs to the character for good and can't be removed"
+        doc = self.call("read", path=path)
+        self.assertIn(reason, doc)
+        self.assertIn("editable: false", doc)
+        self.assertIn(
+            "House spirit is its variant and can't be removed",
+            self.call("read", path=f"{self.base}/index.md"),
+        )
+        self.assertIn(reason, self.call("delete", expect_error=True, path=path))
+        self.assertIn(
+            reason, self.call("write", expect_error=True, path=path, fields={"a": 1})
+        )
+        self.call("delete", path=f"{self.base}/{foreign.pk}.md")
+        self.assertEqual(self.pc.charactertemplate_set.get(), variant)
 
     def test_add_refuses_out_of_scope_owned_and_unaffordable_ids(self):
         index_path = f"{self.base}/index.md"

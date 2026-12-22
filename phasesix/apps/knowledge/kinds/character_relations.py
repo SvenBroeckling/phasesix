@@ -52,6 +52,7 @@ in ``catalog()``:
     update(character, row, fields) default: ``assign`` the row fields, save;
                                    override it for FK/M2M fields (ids)
     remove(character, row)         default: ``row.delete()``
+    kept(row)                      why ``row`` can't be removed, or ``None``
     rows(character)                default: the model's rows of the character
     is_owned(character, pk)        catalog ids the character may not add again
     create_hints(character)        ``{name: hint}`` when adding (default
@@ -180,6 +181,10 @@ class Relation:
 
     def remove(self, character, row):
         row.delete()
+
+    def kept(self, row):
+        """Why ``row`` can't be removed from the character, or ``None``."""
+        return None
 
     def row_title(self, row):
         if self.has_catalog:
@@ -482,15 +487,18 @@ class RelationRow(Doc):
         relation = self.relation.for_user(self.user)
         character = readable_character(self.user, self.character)
         row = self.get_row(character)
-        editable = character.may_edit(self.user)
+        hints = relation.field_hints(row)
+        kept = relation.kept(row)
+        # A row that can neither change nor go has nothing to edit.
+        editable = character.may_edit(self.user) and bool(hints or not kept)
         return document(
             f"character-{relation.singular}",
             relation.row_title(row),
-            relation.row_body(row),
+            "\n\n".join(filter(None, (kept, relation.row_body(row)))),
             description=relation.describe_row(row),
             resource=character.get_absolute_url(),
             editable=editable,
-            fields=relation.field_hints(row) if editable else {},
+            fields=hints if editable else {},
             character=link("character", slug=character.slug),
             list=relation.index_link(character),
             catalog_id=relation.catalog_object(row).pk
@@ -508,6 +516,8 @@ class RelationRow(Doc):
         row = self.get_row(character)
         hints = relation.field_hints(row)
         if not hints:
+            if kept := relation.kept(row):
+                raise ValidationError(kept)
             raise ValidationError(
                 f"A {relation.singular} has no writable fields; delete this "
                 f"document to remove it."
@@ -525,6 +535,8 @@ class RelationRow(Doc):
                 f"{relation.title} cannot be removed; write this document to "
                 f"change the {relation.singular}."
             )
+        if kept := relation.kept(row):
+            raise ValidationError(kept)
         relation.remove(character, row)
 
 
