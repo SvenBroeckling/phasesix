@@ -2598,8 +2598,10 @@ class PlotKickoffTests(OwnPlotTestCase):
             template=scales, aspect="base_max_health", aspect_modifier=1
         )
         lizard = Lineage.objects.create(
-            name_en="Lizard Folk", npc_only=True, base_max_health=10, template=scales
+            name_en="Lizard Folk", npc_only=True, base_max_health=10
         )
+        scales.variant_of = lizard
+        scales.save()
         elf = Lineage.objects.create(name_en="Elf")
         for lineage in (lizard, elf):
             lineage.extensions.add(self.world)

@@ -42,12 +42,11 @@ class MasterFoeLoreBackfillTests(TestCase):
             name_de="Moorland", identifier="backfill-world", type="w"
         )
         cls.pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
-        cls.lineage = Lineage.objects.create(
+        cls.lineage = Lineage.objects.create(name_de="Mensch")
+        Template.objects.create(
             name_de="Mensch",
-            template=Template.objects.create(
-                name_de="Mensch",
-                category=TemplateCategory.objects.create(name_de="Abstammung"),
-            ),
+            category=TemplateCategory.objects.create(name_de="Abstammung"),
+            variant_of=cls.lineage,
         )
         cls.campaign = cls.create_campaign("Source")
         cls.campaign_plot = cls.campaign.get_or_create_plot()

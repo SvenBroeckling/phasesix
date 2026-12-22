@@ -95,6 +95,12 @@ class SearchVisibilityTests(TestCase):
             Template.objects.create(name_de=name, category=category).extensions.add(
                 core
             )
+        # A variant comes with its lineage, whatever its category allows.
+        Template.objects.create(
+            name_de="Drachenmodell",
+            category=TemplateCategory.objects.create(name_de="Drachenmodelle"),
+            variant_of=Lineage.objects.create(name_de="Android"),
+        ).extensions.add(core)
 
         spell_type = SpellType.objects.create(
             name_de="Hexerei",

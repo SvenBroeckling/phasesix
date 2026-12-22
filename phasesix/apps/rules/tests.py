@@ -203,6 +203,95 @@ class NpcOnlyQuerySetTests(TestCase):
             lineages.choosable_for(self.npc), [self.human, self.lizard]
         )
 
+    def test_variants_on_offer_fit_the_character(self):
+        from apps.campaigns.models import Campaign
+
+        world = Extension.objects.get(identifier="no-w")
+        other = Extension.objects.get(identifier="no-e")
+        core = Extension.objects.create(
+            name_de="Core", identifier="no-core", is_mandatory=True
+        )
+        campaign = Campaign(pk=1)
+        category = TemplateCategory.objects.create(name_de="Modelle")
+
+        def variant(name, extension=world, lineage=self.human, **fields):
+            template = Template.objects.create(
+                name_de=name, category=category, variant_of=lineage, **fields
+            )
+            template.extensions.add(extension)
+            return template
+
+        variant("B")
+        variant("A", core).extensions.add(world)
+        variant("Elsewhere", other)
+        variant("Lizard", lineage=self.lizard)
+        variant("Npc", npc_only=True)
+        variant("Brewed", is_homebrew=True, homebrew_character=self.pc)
+        extensions = Extension.objects.filter(pk=world.pk)
+        for options, names in (
+            ({}, ["B", "A"]),
+            ({"for_npc": True}, ["B", "A", "Npc"]),
+            ({"character": self.pc}, ["B", "A", "Brewed"]),
+            ({"character": self.npc, "campaign": campaign}, ["B", "A"]),
+            # None fits: all of them, as if the extensions did not matter.
+            ({"of": "no-e", "lineage": self.lizard}, ["Lizard"]),
+        ):
+            with self.subTest(options=options):
+                options = dict(options)
+                lineage = options.pop("lineage", self.human)
+                chosen = extensions
+                if "of" in options:
+                    chosen = Extension.objects.filter(identifier=options.pop("of"))
+                on_offer = lineage.variants_on_offer(chosen, **options)
+                self.assertEqual([t.name_de for t in on_offer], names)
+
+        # Hidden in the world: not on offer, not even where none is left.
+        Template.objects.get(name_de="A").hidden_in_worlds.add(world)
+        lizard = Template.objects.get(name_de="Lizard")
+        self.assertEqual(list(self.lizard.variants_on_offer(extensions)), [lizard])
+        lizard.hidden_in_worlds.add(world)
+        self.assertEqual(
+            [t.name_de for t in self.human.variants_on_offer(extensions)], ["B"]
+        )
+        self.assertFalse(self.lizard.variants_on_offer(extensions).exists())
+
+    def test_a_canon_variant_needs_a_canon_lineage(self):
+        category = TemplateCategory.objects.create(name_de="Modelle")
+        variant = Template.objects.create(
+            name_de="Hausgeist", category=category, variant_of=self.human
+        )
+        variant.clean()
+        self.human.clean()
+        self.human.is_homebrew = True
+        with self.assertRaises(ValidationError):
+            self.human.clean()
+        variant.variant_of = Lineage.objects.create(name_de="Moorvolk", is_homebrew=1)
+        with self.assertRaises(ValidationError):
+            variant.clean()
+        variant.is_homebrew = True
+        variant.clean()
+
+    def test_the_admin_sets_and_lists_variants(self):
+        from django.contrib.auth.models import User
+
+        category = TemplateCategory.objects.create(name_de="Modelle")
+        template = Template.objects.create(name_de="Hausgeist", category=category)
+        world = Extension.objects.get(identifier="no-w")
+        template.extensions.add(world)
+        self.client.force_login(User.objects.create_superuser("variant-admin"))
+        url = reverse("admin:rules_template_change", args=[template.pk])
+        data = admin_change_form_data(self.client.get(url))
+        self.client.post(
+            url, data | {"variant_of": self.human.pk, "hidden_in_worlds": [world.pk]}
+        )
+        template.refresh_from_db()
+        self.assertEqual(template.variant_of, self.human)
+        self.assertEqual(list(template.hidden_in_worlds.all()), [world])
+        response = self.client.get(
+            reverse("admin:rules_lineage_change", args=[self.human.pk])
+        )
+        self.assertContains(response, url)
+
     def test_no_lizard_folk_without_the_tirakan_extension(self):
         # The data migration ran on the empty test database.
         self.assertFalse(Lineage.objects.filter(name_de="Echsen").exists())

@@ -711,10 +711,8 @@ class DumpApiViewRulesExportTests(TestCase):
     def test_a_lineage_template_carries_its_lineage_base_values(self):
         lineages = TemplateCategory.objects.create(name_en="Lineage")
         talents = TemplateCategory.objects.create(name_en="Talents")
-        android = self.template("Android", lineages, cost=0)
-        Lineage.objects.create(
+        lineage = Lineage.objects.create(
             name_en="Android",
-            template=android,
             base_max_health=6,
             base_max_stress=10,
             base_base_stress=1,
@@ -726,8 +724,10 @@ class DumpApiViewRulesExportTests(TestCase):
             template_points=15,
             base_sockets_head=3,
         )
-        # A homebrew lineage on the same template is not the canon one.
-        Lineage.objects.create(name_en="Odd", template=android, is_homebrew=True)
+        brewed = Lineage.objects.create(name_en="Odd", is_homebrew=True)
+        self.template("Android", lineages, cost=0, variant_of=lineage)
+        self.template("House spirit", lineages, variant_of=lineage)
+        self.template("Odd", lineages, variant_of=brewed)
         self.template("Tough", talents)
 
         templates = self.dump("templates")
@@ -764,7 +764,21 @@ class DumpApiViewRulesExportTests(TestCase):
                 },
             },
         )
-        self.assertIsNone(templates["Tough"]["lineage"])
+        for name in ("Android", "House spirit"):
+            self.assertEqual(
+                templates[name]["variant_of"], {"id": lineage.pk, "name": "Android"}
+            )
+        self.assertEqual(
+            templates["House spirit"]["lineage"], templates["Android"]["lineage"]
+        )
+        for name in ("Odd", "Tough"):
+            self.assertIsNone(templates[name]["lineage"])
+            self.assertIsNone(templates[name]["variant_of"])
+
+        # The lineages come with the templates.
+        with CaptureQueriesContext(connection) as queries:
+            self.dump("templates")
+        self.assertFalse([q for q in queries if 'FROM "rules_lineage"' in q["sql"]])
 
     def test_knowledge_modifiers_name_the_knowledges_skill(self):
         talents = TemplateCategory.objects.create(name_en="Talents")

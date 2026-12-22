@@ -1069,6 +1069,43 @@ class Character(
     def templates_with_combat_rules(self):
         return self.charactertemplate_set.filter(template__show_rules_in_combat=True)
 
+    @property
+    def variant(self):
+        """The variant of its lineage the character has (a ``Template`` whose
+        ``variant_of`` is the lineage), or None. No query when the modifier
+        ledger or the templates (prefetched) are loaded already."""
+        ledger = self.__dict__.get("_modifier_ledger")
+        if ledger is not None:
+            rows = ledger.templates.values()
+        elif "charactertemplate_set" in getattr(self, "_prefetched_objects_cache", {}):
+            rows = self.charactertemplate_set.all()
+        else:
+            rows = self.charactertemplate_set.select_related("template").filter(
+                template__variant_of=self.lineage_id
+            )
+        rows = [row for row in rows if row.template.variant_of_id == self.lineage_id]
+        return min(rows, key=lambda row: row.pk).template if rows else None
+
+    @property
+    def may_choose_variant(self):
+        """Whether whoever edits the character may still choose its variant: only
+        while it has none. The one place for that rule; creation, where the
+        choice is open until the end, does not ask."""
+        return self.variant is None
+
+    @transaction.atomic
+    def set_variant(self, template):
+        """Give the character ``template``, a variant of its lineage, in place
+        of the one it has; health and arcana follow their max. The caller
+        checks that it is on offer (``Lineage.variants_on_offer``)."""
+        if template.variant_of_id != self.lineage_id:
+            raise ValueError(f"{template} is no variant of {self.lineage}")
+        with self.counters_following_max():
+            self.charactertemplate_set.filter(
+                template__variant_of=self.lineage_id
+            ).exclude(template=template).delete()
+            self.charactertemplate_set.get_or_create(template=template)
+
     @contextmanager
     def counters_following_max(self):
         """Change the character's templates (or whatever else moves its max

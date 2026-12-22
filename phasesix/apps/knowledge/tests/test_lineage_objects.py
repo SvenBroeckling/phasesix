@@ -60,7 +60,7 @@ class LineageDocumentsTest(RulesObjectTestCase):
             self.assertIn(text, intro)
         saved = self.write(
             self.list_,
-            {"name": "Echsen", "description": "Kalt.", "template": self.template.pk},
+            {"name": "Echsen", "description": "Kalt.", "variants": [self.template.pk]},
             token=self.admin_token,
             lang="de",
         )
@@ -68,8 +68,8 @@ class LineageDocumentsTest(RulesObjectTestCase):
         lineage = Lineage.objects.get(name_de="Echsen")
         self.assertEqual(path, f"/lineages/{lineage.pk}.md")
         self.assertEqual(
-            (lineage.is_homebrew, lineage.template, set(lineage.extensions.all())),
-            (False, self.template, {self.core}),
+            (lineage.is_homebrew, lineage.variants.get(), lineage.extensions.get()),
+            (False, self.template, self.core),
         )
         new = Lineage()
         for name in LINEAGE.ranges:
@@ -92,19 +92,14 @@ class LineageDocumentsTest(RulesObjectTestCase):
             ("Echsen", "Lizards", True),
         )
         doc = self.read(path, token=self.admin_token)
-        self.assertEqual(doc["template"], f"/templates/{self.template.pk}.md")
+        self.assertEqual(doc["variants"], [f"/templates/{self.template.pk}.md"])
         self.assertIn("every existing character", doc["note"])
         self.assertNotIn("untranslated", doc)
-
-        self.write(path, {"template": None}, token=self.admin_token)
-        lineage.refresh_from_db()
-        self.assertIsNone(lineage.template)
-        self.assertNotIn("template", self.read(path, token=self.admin_token))
 
         for fields, message in (
             ({"base_minimum_roll": 7}, "base_minimum_roll: must be from 2 to 6"),
             ({"base_evasion": "1"}, "base_evasion: expected"),
-            ({"template": self.brewed_template.pk}, "template: no choice"),
+            ({"template": self.template.pk}, "write variants, a list"),
             ({"is_homebrew": True}, "unknown field 'is_homebrew'"),
         ):
             with self.subTest(fields=fields):
@@ -142,18 +137,14 @@ class LineageDocumentsTest(RulesObjectTestCase):
         self.assertFalse(self.lineage.npc_only)
 
     def test_homebrew_follows_the_rules_of_its_campaign(self):
-        lineage, path = self.brew(
-            template=self.brewed_template, visible_to_players=False
-        )
+        lineage, path = self.brew(visible_to_players=False)
         self.read(path, expect_error=True)
         self.assertNotIn(path, self.call("search", query="Moorvolk", lang="de"))
         found = self.call("search", query="Moorvolk", token=self.gm_token, lang="de")
         self.assertIn(path, found)
-        # Its campaign's homebrew may be its template.
-        self.write(path, {"template": None}, token=self.gm_token)
-        self.write(path, {"template": self.brewed_template.pk}, token=self.gm_token)
-        lineage.refresh_from_db()
-        self.assertEqual(lineage.template, self.brewed_template)
+        # Its campaign's homebrew may be its variant.
+        self.write(path, {"variants": [self.brewed_template.pk]}, token=self.gm_token)
+        self.assertEqual(lineage.variants.get(), self.brewed_template)
 
         # A template the reader may not see is not named.
         Template.objects.filter(pk=self.brewed_template.pk).update(
@@ -162,9 +153,117 @@ class LineageDocumentsTest(RulesObjectTestCase):
         self.write(path, {"visible_to_players": True}, token=self.gm_token)
         doc = self.read(path)
         self.assertFalse(doc["editable"])
-        self.assertNotIn("template", doc)
+        self.assertFalse(doc.get("variants"))
         self.assertNotIn("Flink", doc["text"])
         self.assertIn(path, self.call("search", query="Moorvolk", lang="de"))
+
+    def test_variants_are_a_list_of_templates(self):
+        def make(name, **fields):
+            template = Template.objects.create(
+                name_de=name, category=self.talents, **fields
+            )
+            template.extensions.add(self.core)
+            return template
+
+        ghost, guard = make("Hausgeist"), make("Wache")
+        free = make("Android")
+        other = Lineage.objects.create(name_de="Echsen")
+        taken = make("Natter", variant_of=other)
+        brewed = make(
+            "Eigenbau",
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            variant_of=self.lineage,
+        )
+
+        def write(fields, expect_error=False, path=self.path_, token=None):
+            return self.write(
+                path, fields, token or self.admin_token, expect_error, lang="de"
+            )
+
+        def variants():
+            return set(self.lineage.variants.all())
+
+        write({"variants": [ghost.pk, "Wache", ghost.pk]})
+        self.assertEqual(variants(), {ghost, guard, brewed})
+        doc = self.read(self.path_, token=self.gm_token)
+        paths = [f"/templates/{t.pk}.md" for t in (ghost, guard, brewed)]
+        self.assertEqual(doc["variants"], paths)
+        for path in paths:
+            self.assertIn(path, doc["text"].split("---")[-1])
+        # Homebrew the reader may not see is not listed.
+        doc = self.read(self.path_, token=self.outsider_token)
+        self.assertEqual(doc["variants"], paths[:2])
+
+        doc = self.read(paths[0], token=self.admin_token)
+        self.assertEqual(doc["variant_of"], self.path_)
+        self.assertNotIn("variant_of", doc["fields"])
+        self.assertNotIn(
+            "variant_of",
+            self.read(f"/templates/{free.pk}.md", token=self.admin_token),
+        )
+
+        for fields, message in (
+            ({"variants": [taken.pk]}, "already a variant of another lineage"),
+            ({"variants": [brewed.pk]}, "variants: no choice"),
+            ({"variants": ghost.pk}, "variants: expected a list"),
+            ({"variants": [], "base_actions": 99}, "base_actions: must be"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, write(fields, expect_error=True))
+        self.assertEqual(variants(), {ghost, guard, brewed})
+
+        # A template taken off the list is free again, homebrew stays.
+        write({"variants": [guard.pk]})
+        self.assertEqual(variants(), {guard, brewed})
+        write({"variants": []})
+        self.assertEqual(variants(), {brewed})
+
+        path = write({"name": "Neu", "variants": [guard.pk]}, path=self.list_)
+        guard.refresh_from_db()
+        self.assertEqual(path, f"Saved /lineages/{guard.variant_of_id}.md")
+
+        # A homebrew lineage takes the homebrew of its campaign only.
+        lineage, path = self.brew()
+        own = make("Moorgeist", is_homebrew=True, homebrew_campaign=self.campaign)
+        write({"variants": [own.pk]}, path=path, token=self.gm_token)
+        self.assertEqual(set(lineage.variants.all()), {own})
+        self.assertIn(
+            "variants: no choice",
+            write(
+                {"variants": [ghost.pk]},
+                expect_error=True,
+                path=path,
+                token=self.gm_token,
+            ),
+        )
+
+    def test_only_superusers_hide_a_canon_template_in_worlds(self):
+        world = self.campaign.world_extension
+        path = f"/templates/{self.template.pk}.md"
+
+        def write(value, path=path, token=self.admin_token, expect_error=False):
+            return self.write(path, {"hidden_in_worlds": value}, token, expect_error)
+
+        self.assertIn(
+            "hidden_in_worlds", self.read(path, token=self.admin_token)["fields"]
+        )
+        write([world.identifier])
+        self.assertEqual(self.template.hidden_in_worlds.get(), world)
+        doc = self.read(path, token=self.admin_token)
+        self.assertEqual(doc["hidden_in_worlds"], [world.identifier])
+        self.assertNotIn("hidden_in_worlds", self.read(path, token=self.gm_token))
+        brewed = f"/templates/{self.brewed_template.pk}.md"
+        for options in (
+            {"value": [self.core.identifier]},
+            {"value": world.identifier},
+            {"value": [], "path": brewed},
+            {"value": [], "path": brewed, "token": self.gm_token},
+        ):
+            with self.subTest(options=options):
+                self.assertIn("hidden_in_worlds: ", write(**options, expect_error=True))
+        write([])
+        self.assertFalse(self.template.hidden_in_worlds.exists())
 
     def test_a_lineage_cannot_be_deleted(self):
         """``Character.lineage`` cascades: its characters would go too."""

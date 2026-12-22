@@ -2,7 +2,11 @@
 homebrew lists (``/campaigns/<slug>/templates/``,
 ``/characters/<slug>/homebrew-templates/``, ``/plots/<id>/templates/``), on
 the shared ``rules_objects`` spec: their rules, cost, category and modifiers.
+A lineage's variant names its lineage (``variant_of``), which the lineage's
+document sets (``lineage_objects.py``).
 """
+
+from django.core.exceptions import PermissionDenied, ValidationError
 
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
@@ -11,16 +15,72 @@ from apps.knowledge.kinds.rules_objects import (
     everything,
     homebrew_list_patterns,
     modifier_rows,
+    object_link,
     object_patterns,
     object_searcher,
+    visible_objects,
 )
 from apps.rules.models import (
+    Extension,
+    Lineage,
     Template,
     TemplateCategory,
     TemplateModifier,
 )
 
-TEMPLATE = ObjectSpec(
+HIDDEN_HINT = (
+    "The identifiers of the worlds (from /extensions/index.md) that leave the "
+    "template out of their lists, pickers and rulebook, though its extensions, "
+    "say their epoch, include them; new characters there do not get it as a "
+    "lineage's variant either. A list replacing the current ones, [] for none. "
+    "Characters that have the template keep it."
+)
+
+
+class TemplateSpec(ObjectSpec):
+    """``hidden_in_worlds`` is writable where ``extensions`` are: for superusers,
+    on canon."""
+
+    def field_hints(self, user, obj=None):
+        hints = super().field_hints(user, obj)
+        if self.writes_extensions(obj, user):
+            hints["hidden_in_worlds"] = HIDDEN_HINT
+        return hints
+
+    def assign(self, obj, fields, user):
+        fields = dict(fields)
+        if "hidden_in_worlds" not in fields:
+            return super().assign(obj, fields, user)
+        worlds = self.worlds(obj, fields.pop("hidden_in_worlds"), user)
+        write_later = super().assign(obj, fields, user)
+
+        def write_worlds(saved):
+            write_later(saved)
+            saved.hidden_in_worlds.set(worlds)
+
+        return write_worlds
+
+    def worlds(self, obj, value, user):
+        if not self.writes_extensions(obj, user):
+            raise PermissionDenied(
+                "hidden_in_worlds: only a superuser sets it, on core content."
+            )
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise ValidationError(
+                "hidden_in_worlds: expected a list of world identifiers"
+            )
+        worlds = Extension.objects.filter(type=Extension.TYPE_WORLD)
+        found = {world.identifier: world for world in worlds}
+        for identifier in value:
+            if identifier not in found:
+                raise ValidationError(
+                    f"hidden_in_worlds: no world '{identifier}'; see "
+                    "/extensions/index.md"
+                )
+        return [found[identifier] for identifier in value]
+
+
+TEMPLATE = TemplateSpec(
     key="template",
     segment="templates",
     model=Template,
@@ -56,12 +116,30 @@ TEMPLATE = ObjectSpec(
         "quote": template.quote or None,
         "quote author": template.quote_author or None,
     },
-    related=("category",),
+    related=("category", "variant_of"),
 )
 
 
 class TemplateDoc(ObjectDoc):
     spec = TEMPLATE
+
+    def extra(self, obj):
+        """The lineage the template is a variant of, if the reader may read it,
+        and for whoever may change them the worlds it is hidden in."""
+        lines, values = [], {}
+        lineage = obj.variant_of
+        if (
+            lineage is not None
+            and visible_objects(Lineage, self.user).filter(pk=lineage.pk).exists()
+        ):
+            path = object_link(lineage)
+            lines.append(f"* variant of: [{lineage.name}]({path})")
+            values["variant_of"] = path
+        if self.spec.writes_extensions(obj, self.user):
+            values["hidden_in_worlds"] = [
+                world.identifier for world in obj.hidden_in_worlds.order_by("pk")
+            ]
+        return lines, values
 
 
 search_templates = object_searcher(TEMPLATE)

@@ -9,7 +9,7 @@ Every entry has
 
 - ``kind``: one of ``KINDS``: ``base`` (a system base such as an attribute's
   1), ``lineage`` (a flat ``Lineage.base_*`` field), ``lineage_template`` (the
-  character's template that is its lineage's template), ``template``,
+  character's template that is a variant of its lineage), ``template``,
   ``riot_gear``, ``quirk``, ``body_modification``, ``attribute`` (a term taken
   from an attribute's value), ``skill`` (a term taken from a skill's value),
   ``manual`` (a value stored on the sheet), ``encumbrance``, ``other``;
@@ -228,13 +228,13 @@ class ModifierLedger:
         templates = _with_modifiers(
             character.charactertemplate_set.select_related("template"),
             "template__templatemodifier",
-        ).annotate(m_lineage_template=F("character__lineage__template"))
+        )
         for row in templates:
             self.templates.setdefault(row.pk, row)
             if row.m_id is not None:
                 kind = (
                     LINEAGE_TEMPLATE
-                    if row.template_id == row.m_lineage_template
+                    if row.template.variant_of_id == character.lineage_id
                     else TEMPLATE
                 )
                 yield entry(kind, row, row.template.name), row

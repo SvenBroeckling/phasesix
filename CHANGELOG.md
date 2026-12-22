@@ -6,6 +6,21 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- A lineage can have several variants, for example the models of an android. A character has one of
+  them, and a lineage with a single variant works as before. Until creation offers the choice, a new
+  character gets the first variant that fits its world.
+- The admin sets the lineage on the template's page instead of the template on the lineage's page.
+  The lineage's page lists its variants, and no template list offers them.
+- The admin can hide a template in worlds, as it can hide foes.
+
+### MCP
+- On a lineage document, the list `variants` replaces `template`. A template document links the
+  lineage it is a variant of, and superusers set `hidden_in_worlds` on core templates.
+
+### API
+- The rulebook export has `variant_of` on every template: the lineage's id and name, or null.
+
 ## [0.20.0] - 2026-12-22
 
 ### MCP

@@ -108,8 +108,8 @@ ingredients, a vehicle's protection, mounts and stations) as lists in the frontm
 them. A recipe also says in which worlds it can be brewed and which \
 ingredients are missing elsewhere; /worlds/<slug>/recipes/index.md lists a \
 world's recipes that way. A lineage holds the base values of its characters, \
-read live, and links the template a new character gets; modifiers and rules \
-text belong to that template. A list you write replaces the whole list. Search finds them; a \
+read live, and lists its variants, the templates of which each of its \
+characters has exactly one; modifiers and rules text belong to those templates. A list you write replaces the whole list. Search finds them; a \
 character's available.md links them. Core content is changed by superusers \
 only; homebrew by its campaign's game master, staff, and its creator while \
 they may still edit the character it was made for. Superusers create core \

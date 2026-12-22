@@ -62,6 +62,9 @@ class TemplatesRelationTest(DataTestCase):
             is_homebrew=True,
             homebrew_campaign=cls.other_campaign,
         )
+        cls.variant = template(
+            "House spirit", cls.category, cls.world, cost=0, variant_of=cls.pc.lineage
+        )
         cls.base = f"/characters/{cls.pc.slug}/templates"
 
     def test_add_read_and_remove_a_template(self):
@@ -115,7 +118,13 @@ class TemplatesRelationTest(DataTestCase):
 
     def test_add_refuses_out_of_scope_owned_and_unaffordable_ids(self):
         index_path = f"{self.base}/index.md"
-        for obj in (self.foreign, self.origin, self.other_homebrew, self.scales):
+        for obj in (
+            self.foreign,
+            self.origin,
+            self.other_homebrew,
+            self.scales,
+            self.variant,
+        ):
             text = self.call(
                 "write", expect_error=True, path=index_path, fields={"id": obj.pk}
             )
