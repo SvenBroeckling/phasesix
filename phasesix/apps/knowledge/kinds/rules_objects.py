@@ -1,5 +1,5 @@
 """Rules objects as documents: items, weapons, riot gear, spells, templates,
-body modifications and vehicles, described once per type by an :class:`ObjectSpec`.
+body modifications, vehicles and lineages, described once per type by an :class:`ObjectSpec`.
 
 A spec names the model, its writable fields with their hints, the translated
 ones, the choices of its foreign keys and coded fields, its many-to-many
@@ -25,8 +25,8 @@ modifiers). Everything else is shared here:
 A type's module defines its spec, ``ObjectDoc`` subclass, ``patterns`` and
 searcher: ``items.py``, ``armory_objects.py`` (weapons, riot gear),
 ``spell_objects.py``, ``template_objects.py``,
-``body_modification_objects.py`` and ``vehicle_objects.py`` (vehicles, vehicle
-types, vehicle machinery).
+``body_modification_objects.py``, ``vehicle_objects.py`` (vehicles, vehicle
+types, vehicle machinery) and ``lineage_objects.py``.
 """
 
 import math
@@ -100,13 +100,16 @@ spells (/spells/<id>.md), templates (/templates/<id>.md), body \
 modifications (/body-modifications/<id>.md), potion recipes \
 (/recipes/<id>.md), vehicles and drones (/vehicles/<id>.md, extension \
 vehicles) with their types (/vehicle-types/<id>.md) and the machinery for \
-their mounts (/vehicle-machinery/<id>.md) have documents like items: values, \
+their mounts (/vehicle-machinery/<id>.md) and lineages (/lineages/<id>.md) \
+have documents like items: values, \
 child rows (a weapon's keywords, a template's modifiers, \
 riot gear's protection, a body modification's socket locations, a recipe's \
 ingredients, a vehicle's protection, mounts and stations) as lists in the frontmatter, and `fields` when you may change \
 them. A recipe also says in which worlds it can be brewed and which \
 ingredients are missing elsewhere; /worlds/<slug>/recipes/index.md lists a \
-world's recipes that way. A list you write replaces the whole list. Search finds them; a \
+world's recipes that way. A lineage holds the base values of its characters, \
+read live, and links the template a new character gets; modifiers and rules \
+text belong to that template. A list you write replaces the whole list. Search finds them; a \
 character's available.md links them. Core content is changed by superusers \
 only; homebrew by its campaign's game master, staff, and its creator while \
 they may still edit the character it was made for. Superusers create core \
@@ -451,7 +454,9 @@ class ObjectSpec:
     object is added through (``/characters/<slug>/<relation>/``), ``lore``
     whether master plots have them as plot lore. ``after_create`` is called
     as ``after_create(obj, fields, user)`` once a new object and its rows are
-    saved (a weapon's default attack modes).
+    saved (a weapon's default attack modes). ``note`` closes the lists' hint on
+    creating one with what a writer has to know about the type.
+    ``canon_author`` is whether new canon keeps who created it (``created_by``).
     """
 
     key: str
@@ -477,6 +482,8 @@ class ObjectSpec:
     relation: str = None
     lore: bool = True
     after_create: object = None
+    note: str = ""
+    canon_author: bool = True
 
     @property
     def plural_name(self):
@@ -648,15 +655,12 @@ def object_link(obj):
 
 
 def object_entry(spec, obj):
-    category = spec.category_of(obj)
     text = getattr(obj, spec.text, "") if spec.text else ""
+    parts = (spec.category_of(obj), _short(text, 120) if text else "")
     return Entry(
         link(spec.key, id=obj.pk),
         obj.name,
-        _with_visibility(
-            obj,
-            f"{category}" + (f": {_short(text, 120)}" if text else ""),
-        ),
+        _with_visibility(obj, ": ".join(part for part in parts if part)),
     )
 
 
@@ -713,7 +717,8 @@ def create_object(
     # Types (vehicle types) have no author.
     author = (
         {"created_by": user}
-        if any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
+        if (is_homebrew or spec.canon_author)
+        and any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
         else {}
     )
     obj = spec.model(
@@ -905,6 +910,7 @@ def create_hint(spec, where, user, kind="homebrew"):
         f"fields of {article} {spec.singular} document ({', '.join(spec.fields)}; "
         f"required: {', '.join(required)}{choices}). The result is its path: "
         f"write it again with the other language{image}.{adding}"
+        + (f" {spec.note}" if spec.note else "")
     )
 
 

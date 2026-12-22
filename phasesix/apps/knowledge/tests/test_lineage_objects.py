@@ -1,0 +1,180 @@
+"""The lineage documents (``kinds/lineage_objects.py``)."""
+
+from apps.characters.models import Character
+from apps.knowledge.kinds.lineage_objects import LINEAGE
+from apps.knowledge.models import AccessToken
+from apps.knowledge.tests.test_rules_objects import RulesObjectTestCase
+from apps.knowledge.tests.utils import create_user
+from apps.rules.admin import LineageAdmin
+from apps.rules.models import Lineage, Template
+
+
+class LineageDocumentsTest(RulesObjectTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.template, cls.brewed_template = cls.objects["templates"]
+        cls.lineage = cls.pc.lineage
+        cls.lineage.extensions.add(cls.core)
+        cls.path_ = f"/lineages/{cls.lineage.pk}.md"
+        cls.list_ = f"/extensions/{cls.core.identifier}/lineages/index.md"
+
+    def brew(self, **fields):
+        lineage = Lineage.objects.create(
+            name_de="Moorvolk",
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            created_by=self.gm,
+            **fields,
+        )
+        return lineage, f"/lineages/{lineage.pk}.md"
+
+    def test_every_field_of_the_admin_is_writable(self):
+        """All but the homebrew block, and every ``base_*`` field of the
+        model, so one added later is not forgotten."""
+        admin_fields = set()
+        for _title, options in LineageAdmin.fieldsets:
+            if "is_homebrew" in str(options["fields"]):
+                continue
+            for row in options["fields"]:
+                admin_fields.update([row] if isinstance(row, str) else row)
+        admin_fields = {
+            name.removesuffix("_de").removesuffix("_en") for name in admin_fields
+        }
+        self.assertEqual({*LINEAGE.fields, "extensions"}, admin_fields)
+        integers = {
+            field.name
+            for field in Lineage._meta.concrete_fields
+            if field.name.startswith("base_")
+        }
+        self.assertLessEqual(integers, set(LINEAGE.ranges))
+        for name, (minimum, maximum) in LINEAGE.ranges.items():
+            default = Lineage._meta.get_field(name).default
+            with self.subTest(name=name):
+                self.assertTrue(minimum <= default <= maximum)
+                self.assertIn(f"starts with {default}.", LINEAGE.fields[name])
+
+    def test_a_superuser_creates_and_changes_canon_in_both_languages(self):
+        intro = self.call("read", path=self.list_, token=self.admin_token)
+        for text in ("create a canon lineage", "read live", self.path_):
+            self.assertIn(text, intro)
+        saved = self.write(
+            self.list_,
+            {"name": "Echsen", "description": "Kalt.", "template": self.template.pk},
+            token=self.admin_token,
+            lang="de",
+        )
+        path = saved.removeprefix("Saved ")
+        lineage = Lineage.objects.get(name_de="Echsen")
+        self.assertEqual(path, f"/lineages/{lineage.pk}.md")
+        self.assertEqual(
+            (lineage.is_homebrew, lineage.template, set(lineage.extensions.all())),
+            (False, self.template, {self.core}),
+        )
+        new = Lineage()
+        for name in LINEAGE.ranges:
+            self.assertEqual(getattr(lineage, name), getattr(new, name), name)
+
+        # A different value for every number, within its range.
+        numbers = {
+            name: maximum if getattr(new, name) != maximum else minimum
+            for name, (minimum, maximum) in LINEAGE.ranges.items()
+        }
+        self.write(
+            path,
+            {"name": "Lizards", "description": "Cold.", "npc_only": True, **numbers},
+            token=self.admin_token,
+        )
+        lineage.refresh_from_db()
+        self.assertEqual({n: getattr(lineage, n) for n in numbers}, numbers)
+        self.assertEqual(
+            (lineage.name_de, lineage.name_en, lineage.npc_only),
+            ("Echsen", "Lizards", True),
+        )
+        doc = self.read(path, token=self.admin_token)
+        self.assertEqual(doc["template"], f"/templates/{self.template.pk}.md")
+        self.assertIn("every existing character", doc["note"])
+        self.assertNotIn("untranslated", doc)
+
+        self.write(path, {"template": None}, token=self.admin_token)
+        lineage.refresh_from_db()
+        self.assertIsNone(lineage.template)
+        self.assertNotIn("template", self.read(path, token=self.admin_token))
+
+        for fields, message in (
+            ({"base_minimum_roll": 7}, "base_minimum_roll: must be from 2 to 6"),
+            ({"base_evasion": "1"}, "base_evasion: expected"),
+            ({"template": self.brewed_template.pk}, "template: no choice"),
+            ({"is_homebrew": True}, "unknown field 'is_homebrew'"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(
+                    message,
+                    self.write(path, fields, token=self.admin_token, expect_error=True),
+                )
+
+    def test_canon_and_its_characters_survive_their_creators_account(self):
+        """``Lineage.created_by`` cascades, so canon does not name its creator."""
+        creator = create_user("creator", is_superuser=True)
+        self.write(
+            self.list_, {"name": "Echsen"}, token=AccessToken.issue(creator), lang="de"
+        )
+        lineage = Lineage.objects.get(name_de="Echsen")
+        self.assertIsNone(lineage.created_by)
+        Character.objects.filter(pk=self.pc.pk).update(lineage=lineage)
+        creator.delete()
+        self.assertEqual(Character.objects.get(pk=self.pc.pk).lineage, lineage)
+
+    def test_only_superusers_change_canon_and_see_its_list(self):
+        for who, token in (
+            ("staff", self.staff_token),
+            ("game master", self.gm_token),
+            ("player", None),
+        ):
+            with self.subTest(who=who):
+                doc = self.read(self.path_, token=token)
+                self.assertFalse(doc["editable"])
+                self.assertNotIn("note", doc)
+                self.write(self.path_, {"npc_only": True}, token, expect_error=True)
+                self.read(self.list_, token=token, expect_error=True)
+                self.write(self.list_, {"name": "X"}, token, expect_error=True)
+        self.lineage.refresh_from_db()
+        self.assertFalse(self.lineage.npc_only)
+
+    def test_homebrew_follows_the_rules_of_its_campaign(self):
+        lineage, path = self.brew(
+            template=self.brewed_template, visible_to_players=False
+        )
+        self.read(path, expect_error=True)
+        self.assertNotIn(path, self.call("search", query="Moorvolk", lang="de"))
+        found = self.call("search", query="Moorvolk", token=self.gm_token, lang="de")
+        self.assertIn(path, found)
+        # Its campaign's homebrew may be its template.
+        self.write(path, {"template": None}, token=self.gm_token)
+        self.write(path, {"template": self.brewed_template.pk}, token=self.gm_token)
+        lineage.refresh_from_db()
+        self.assertEqual(lineage.template, self.brewed_template)
+
+        # A template the reader may not see is not named.
+        Template.objects.filter(pk=self.brewed_template.pk).update(
+            homebrew_character=None, created_by=self.gm, visible_to_players=False
+        )
+        self.write(path, {"visible_to_players": True}, token=self.gm_token)
+        doc = self.read(path)
+        self.assertFalse(doc["editable"])
+        self.assertNotIn("template", doc)
+        self.assertNotIn("Flink", doc["text"])
+        self.assertIn(path, self.call("search", query="Moorvolk", lang="de"))
+
+    def test_a_lineage_cannot_be_deleted(self):
+        """``Character.lineage`` cascades: its characters would go too."""
+        characters = Character.objects.filter(lineage=self.lineage).count()
+        self.assertTrue(characters)
+        text = self.call(
+            "delete", path=self.path_, token=self.admin_token, expect_error=True
+        )
+        self.assertIn("cannot be deleted", text)
+        self.assertTrue(Lineage.objects.filter(pk=self.lineage.pk).exists())
+        self.assertEqual(
+            Character.objects.filter(lineage=self.lineage).count(), characters
+        )
