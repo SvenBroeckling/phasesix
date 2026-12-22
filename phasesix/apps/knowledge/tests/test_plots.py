@@ -18,7 +18,7 @@ from apps.plots.models import Handout, Plot, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Lineage, Template, TemplateCategory
-from apps.worlds.models import Language, LanguageGroup
+from apps.worlds.models import Language, LanguageGroup, World
 
 
 class PlotDocsTest(KnowledgeTestCase):
@@ -125,6 +125,25 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertIn("npcs: []", chapter)
         npcs = self.as_user(self.player, "read", path=self.path("/npcs/index.md"))
         self.assertNotIn("/characters/", npcs)
+
+    def test_a_private_world_is_named_only_to_those_who_may_see_it(self):
+        world = World.objects.create(
+            name_de="Geheimwelt",
+            slug="secret",
+            extension=self.master.world_extension,
+            visibility=World.Visibility.PRIVATE,
+        )
+        path = f"/plots/{self.master.pk}.md"
+        superuser = create_user("root", is_staff=True, is_superuser=True)
+        self.tokens = self.tokens | {superuser: AccessToken.issue(superuser)}
+        # Staff read every master plot, but not every world.
+        for user, plot in ((self.staff, path), (self.gm, self.path(".md"))):
+            text = self.as_user(user, "read", path=plot)
+            self.assertNotIn("Geheimwelt", text)
+            self.assertNotIn("/worlds/secret", text)
+        for slug, named in (("secret", "/worlds/secret.md"), (None, "Geheimwelt")):
+            World.objects.filter(pk=world.pk).update(slug=slug)
+            self.assertIn(named, self.as_user(superuser, "read", path=path))
 
     def test_a_plots_scope_is_written_range_checked_and_read(self):
         path = f"/plots/{self.master.pk}.md"

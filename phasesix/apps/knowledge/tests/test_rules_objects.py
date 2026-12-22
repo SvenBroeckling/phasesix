@@ -32,6 +32,7 @@ from apps.potions.models import (
 )
 from apps.rules.models import Attribute, Extension, Template, TemplateCategory
 from apps.vehicles.models import Vehicle, VehicleType
+from apps.worlds.models import World
 
 
 class RulesObjectTestCase(DataTestCase):
@@ -195,6 +196,44 @@ class RulesObjectPermissionTest(RulesObjectTestCase):
                             token=token,
                             expect_error=who not in editors,
                         )
+
+    def test_a_private_world_is_named_only_to_those_who_may_see_it(self):
+        """The ``extensions`` of canon leave out the world for everyone else,
+        and nobody else can write the list back without it."""
+        secret, public = (
+            Extension.objects.create(name_de=name, identifier=name, type="w")
+            for name in ("secret-world", "public-world")
+        )
+        author = create_user("author")
+        for extension, visibility in (
+            (secret, World.Visibility.PRIVATE),
+            (public, World.Visibility.PUBLIC),
+        ):
+            World.objects.create(
+                name_de=extension.identifier,
+                slug=extension.identifier,
+                extension=extension,
+                visibility=visibility,
+                created_by=author,
+            )
+        for segment, (core, _brewed) in self.objects.items():
+            core.extensions.add(secret, public)
+            path = self.path(segment, "core")
+            for who, token, sees in (
+                ("outsider", self.outsider_token, False),
+                ("game master", self.gm_token, False),
+                ("staff", self.staff_token, False),
+                ("author", AccessToken.issue(author), True),
+                ("superuser", self.admin_token, True),
+            ):
+                with self.subTest(segment=segment, who=who):
+                    doc = self.read(path, token=token)
+                    expected = {"rules-core", "public-world"}
+                    if sees:
+                        expected.add("secret-world")
+                    self.assertCountEqual(doc["extensions"], expected)
+                    self.assertEqual("secret-world" in doc["text"], sees)
+                    self.assertEqual("extensions" in doc["fields"], who == "superuser")
 
     def test_the_creator_loses_the_homebrew_with_the_character(self):
         path = self.path("templates")

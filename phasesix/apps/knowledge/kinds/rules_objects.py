@@ -82,7 +82,7 @@ from apps.knowledge.kinds.foes import (
     visibility_fields,
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
-from apps.knowledge.kinds.world import matching, untranslated
+from apps.knowledge.kinds.world import matching, readable_extensions, untranslated
 from apps.rules.models import CHARACTER_ASPECT_CHOICES
 
 #: ``{model: route name}`` of the object documents, for :func:`object_link`.
@@ -791,9 +791,9 @@ class ObjectDoc(Doc):
             resource=site_url(obj, self.user),
             editable=bool(fields),
             fields=fields,
-            extensions=[extension.identifier for extension in extensions]
-            if not obj.is_homebrew
-            else None,
+            extensions=None
+            if obj.is_homebrew
+            else self.readable_identifiers(extensions),
             image=image_url(obj.image) if spec.has_image else None,
             image_slots=self.image_slots(obj) if editable and spec.has_image else None,
             lang=self.ctx.lang,
@@ -811,6 +811,18 @@ class ObjectDoc(Doc):
             **visibility_values(obj, self.user),
             **extra_values,
         )
+
+    def readable_identifiers(self, extensions):
+        """The identifiers of those ``extensions`` the reader may see, as in
+        /extensions/index.md: a private world is not even named to others."""
+        readable = set(
+            readable_extensions(self.user)
+            .filter(pk__in=[extension.pk for extension in extensions])
+            .values_list("pk", flat=True)
+        )
+        return [
+            extension.identifier for extension in extensions if extension.pk in readable
+        ]
 
     def further_sections(self, obj):
         """Sections with their headings after those of ``spec.sections``: text that

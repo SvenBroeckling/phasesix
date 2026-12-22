@@ -1383,11 +1383,12 @@ def may_match(query):
 
 
 def plot_world(plot, user):
-    """The path of ``plot``'s world if ``user`` may read it, else its name or None."""
+    """The path of ``plot``'s world, its name if it has no path; None if ``user``
+    may not read it, as a private world is not even named to others."""
     world = resolve.plot_world(plot)
-    if world and world.slug and readable_worlds(user).filter(pk=world.pk).exists():
-        return link("world", world=world.slug)
-    return world.name if world else None
+    if world is None or not readable_worlds(user).filter(pk=world.pk).exists():
+        return None
+    return link("world", world=world.slug) if world.slug else world.name
 
 
 @searcher
