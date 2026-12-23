@@ -464,6 +464,8 @@ class WeaponModificationType(models.Model, metaclass=TransMeta):
 
 class WeaponModification(PhaseSixModel, metaclass=TransMeta):
     objects = ExtensionSelectQuerySet.as_manager()
+    #: There are no homebrew weapon modifications, all of them are canon.
+    is_homebrew = False
 
     extensions = models.ManyToManyField("rules.Extension")
     available_for_weapon_types = models.ManyToManyField(WeaponType)

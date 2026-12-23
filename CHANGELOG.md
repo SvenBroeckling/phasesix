@@ -6,6 +6,13 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### MCP
+- Weapon modifications have documents of their own at `/weapon-modifications/<id>.md`, with their
+  name, description and rules in German and English, their type, price and keywords, and the weapon
+  types they fit. Superusers can change them and create new ones in
+  `/extensions/<identifier>/weapon-modifications/index.md`. The weapons of a character link to
+  them, and the search finds them.
+
 ## [0.26.0] - 2026-12-23
 
 ### Homebrew

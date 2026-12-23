@@ -73,6 +73,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     plot-items   /plots/<int:plot>/items/index.md                 rules_objects
     item         /items/<int:id>.md                               items
     weapon       /weapons/<int:id>.md                             armory_objects
+    weapon-modification /weapon-modifications/<int:id>.md         weapon_modification_objects
     riot-gear    /riot-gear/<int:id>.md                           armory_objects
     spell        /spells/<int:id>.md                              spell_objects
     spell-template /spell-templates/<int:id>.md                   spell_template_objects

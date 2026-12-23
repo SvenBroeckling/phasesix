@@ -62,6 +62,10 @@ list offers them; homebrew items are listed per campaign \
 spells and spell-templates lists offer them, and search finds them. \
 Superusers create spell templates in \
 /extensions/<identifier>/spell-templates/index.md.
+- Weapon modifications (/weapon-modifications/<id>.md) are what characters \
+fit to their weapons. The document of a character's weapon offers and links \
+them, and search finds them. Superusers create them in \
+/extensions/<identifier>/weapon-modifications/index.md.
 - A virtual table (/tables/<id>.md) is where the group plays: \
 {api.docs.TABLE_HOLDS}; a battlemap's fog of war can hide what the party \
 hasn't explored yet. Only the game master reads and builds it; the \

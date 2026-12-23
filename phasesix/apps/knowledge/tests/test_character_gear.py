@@ -18,6 +18,7 @@ from apps.body_modifications.models import (
 )
 from apps.knowledge.tests.test_data import DataTestCase
 from apps.rules.models import Extension
+from apps.worlds.models import World
 
 
 class GearTestCase(DataTestCase):
@@ -138,7 +139,24 @@ class WeaponsTest(GearTestCase):
         self.assertEqual(set(row.modifications.all()), {self.edge, self.rune})
         self.call("write", path=path, fields={"modifications": [self.mark.pk]})
         self.assertEqual(list(row.modifications.all()), [self.mark])
-        self.assertIn('modifications: ["Mark"]', self.call("read", path=path))
+        # The gear's world has no page yet, so its documents are closed.
+        document = f"/weapon-modifications/{self.mark.pk}.md"
+        text = self.call("read", path=path)
+        self.assertIn('modifications: ["Mark"]', text)
+        self.assertIn("\n* Mark\n", text)
+        self.assertNotIn("/weapon-modifications/", text)
+        setting = World.objects.create(
+            name_de="Welt",
+            slug="gear-world",
+            extension=self.mark.extensions.get(),
+            visibility=World.Visibility.PUBLIC,
+        )
+        text = self.call("read", path=path)
+        self.assertIn(f"\n* [Mark]({document})\n", text)
+        self.assertIn(f"price 5.00): {document}", text)
+        setting.visibility = World.Visibility.PRIVATE
+        setting.save()
+        self.assertNotIn("/weapon-modifications/", self.call("read", path=path))
 
         text = self.refused(path, {"modifications": [self.rune.pk, self.mark.pk]})
         self.assertIn("only one modification of the type Sight", text)
