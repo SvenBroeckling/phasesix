@@ -6,6 +6,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### MCP
+- Staff users can send any number of requests. Everyone else can still send 120 per minute.
+
 ## [0.27.0] - 2026-12-23
 
 ### MCP

@@ -66,7 +66,7 @@ from apps.knowledge.images import (
     too_large,
     unsign_upload,
 )
-from apps.knowledge.models import AccessToken
+from apps.knowledge.models import AccessToken, token_digest
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
 from apps.table_phasesix import docs as table_docs
@@ -570,7 +570,12 @@ def accepted_languages(request):
 
 
 def user_ratelimited(request, user):
-    """Count the request against ``user``'s ``RATE``, whichever token it used."""
+    """Count the request against ``user``'s ``RATE``, whichever token it used.
+
+    Staff have no limit and are not counted.
+    """
+    if user.is_staff:
+        return False
     return is_ratelimited(
         request,
         group="knowledge",
@@ -580,6 +585,17 @@ def user_ratelimited(request, user):
     )
 
 
+def is_staff_token(token):
+    """Whether ``token`` is an active staff user's.
+
+    One query that leaves ``last_used_at`` alone, unlike
+    ``AccessToken.authenticate``: a refused request does not use the token.
+    """
+    return AccessToken.objects.filter(
+        digest=token_digest(token), user__is_active=True, user__is_staff=True
+    ).exists()
+
+
 class TokenAuthMixin:
     """Bearer token, ``may_use_ai`` and the rate limit, before any handler."""
 
@@ -587,15 +603,19 @@ class TokenAuthMixin:
         scheme, _, token = request.headers.get("Authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not token.strip():
             return self.unauthorized()
-        if is_ratelimited(
+        token = token.strip()
+        # Counted before the token is looked up, so invalid ones are limited
+        # too. Only above the limit does it matter whether it is staff's.
+        limited = is_ratelimited(
             request,
             group="knowledge",
             key="header:authorization",
             rate=RATE,
             increment=True,
-        ):
+        )
+        if limited and not is_staff_token(token):
             return HttpResponse("Too many requests.", status=429)
-        access_token = AccessToken.authenticate(token.strip())
+        access_token = AccessToken.authenticate(token)
         if access_token is None:
             return self.unauthorized()
         user = access_token.user
