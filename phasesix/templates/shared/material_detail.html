@@ -10,7 +10,7 @@
   - material_sigil: Game Icon <i> shown instead of the artwork when there is no image
   - material_meta: header chips for categorical values, <span><i aria-hidden="true"></i>text</span>
   - material_stats: game-value tiles, see shared/_material_stat.html
-  - material_main: description column (default: object.description)
+  - material_main: description column (default: object.description, then object.rules)
   - material_cards: one <section class="material-detail-card"> per topic, see shared/_material_card_title.html
   material_visual, material_related and opengraph can be replaced as a whole.
 {% endcomment %}
@@ -73,6 +73,12 @@
       {% block material_main %}
         {% if object.description %}
           <div class="material-detail-description">{% wiki_markup object.description object %}</div>
+        {% endif %}
+        {% if object.rules %}
+          <section class="material-detail-rules">
+            <h2>{% trans "Rules" %}</h2>
+            {% wiki_markup object.rules object %}
+          </section>
         {% endif %}
       {% endblock %}
     </div>

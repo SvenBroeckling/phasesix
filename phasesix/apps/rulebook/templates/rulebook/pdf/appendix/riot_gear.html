@@ -13,6 +13,7 @@
       <p>
         {{ riot_gear.description|phasesix_markup }}
       </p>
+      {% if riot_gear.rules %}<div>{% wiki_markup riot_gear.rules riot_gear %}</div>{% endif %}
       <i class="fas fa-running fa-fw"></i> {% trans 'Encumbrance' %}: {% color_value_span riot_gear.encumbrance 3 %}<br>
       <i class="fas fa-balance-scale fa-fw"></i> {% trans 'Weight' %}:
       {% color_value_span riot_gear.weight 100 invert=True %}<br>

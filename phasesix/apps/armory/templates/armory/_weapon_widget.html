@@ -26,6 +26,7 @@
   <div class="catalog-card-body">
     {% include "homebrew/_made_by_label.html" with creator=weapon.created_by extra_class="mb-2" %}
     <div class="catalog-card-description">{{ weapon.description|phasesix_markup }}</div>
+    {% if weapon.rules %}<div class="catalog-card-rules">{% wiki_markup weapon.rules weapon %}</div>{% endif %}
     <div class="catalog-card-meta">
       <span><i class="fas fa-weight-hanging" aria-hidden="true"></i>{{ weapon.weight|floatformat:-2 }}</span>
       <span><i class="fas fa-coins" aria-hidden="true"></i>{{ weapon.price|floatformat:0 }}</span>

@@ -34,6 +34,7 @@
         <div class="row">
           <div class="col-12">
             <div class="catalog-card-description">{{ character_weapon.weapon.description|phasesix_markup }}</div>
+            {% if character_weapon.weapon.rules %}<div class="catalog-card-rules">{% wiki_markup character_weapon.weapon.rules character_weapon.weapon %}</div>{% endif %}
 
             {% for identifier, kw in character_weapon.modified_keywords.items %}
               <span class="fw-bold {% if kw.is_rare %}text-primary{% endif %}">{{ kw.name }}</span>

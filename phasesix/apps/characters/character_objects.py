@@ -808,6 +808,7 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     search_fields = (
         "name",
         "description",
+        "rules",
         "type__name",
         "weaponkeyword__keyword__name",
         "attack_modes__name",
@@ -838,7 +839,7 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "item"
     model = ItemType
     child_model = Item
-    search_fields = ("name", "description", "type__name")
+    search_fields = ("name", "description", "rules", "type__name")
     homebrew_form_class = CreateItemForm
 
     def prefetch_cards(self, qs):
@@ -875,7 +876,7 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "riot_gear"
     model = RiotGearType
     child_model = RiotGear
-    search_fields = ("name", "description", "type__name")
+    search_fields = ("name", "description", "rules", "type__name")
     modifier_model = RiotGearModifier
     modifier_owner = "riot_gear"
     homebrew_form_class = CreateRiotGearForm

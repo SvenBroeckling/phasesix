@@ -33,6 +33,7 @@
   <div class="catalog-card-body">
     {% include "homebrew/_made_by_label.html" with creator=riot_gear.created_by extra_class="mb-2" %}
     <div class="catalog-card-description">{{ riot_gear.description|phasesix_markup }}</div>
+    {% if riot_gear.rules %}<div class="catalog-card-rules">{% wiki_markup riot_gear.rules riot_gear %}</div>{% endif %}
 
     <div class="catalog-card-meta">
       <span title="{% trans 'Encumbrance' %}">

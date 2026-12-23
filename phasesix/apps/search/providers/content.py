@@ -155,6 +155,7 @@ class ItemProvider(MaterialProvider):
     label = _("Item")
     label_plural = _("Items")
     icon = "gi-delapouite-holy-hand-grenade"
+    text_fields = ("description", "rules")
 
 
 @register
@@ -164,6 +165,7 @@ class WeaponProvider(MaterialProvider):
     label = _("Weapon")
     label_plural = _("Weapons")
     icon = "gi-delapouite-axe-sword"
+    text_fields = ("description", "rules")
 
 
 @register
@@ -173,6 +175,7 @@ class ArmorProvider(MaterialProvider):
     label = _("Armor")
     label_plural = _("Armor")
     icon = "gi-lorc-checked-shield"
+    text_fields = ("description", "rules")
 
 
 @register

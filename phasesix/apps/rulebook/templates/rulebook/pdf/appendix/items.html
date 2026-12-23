@@ -13,6 +13,7 @@
       <p>
         {{ item.description|phasesix_markup }}
       </p>
+      {% if item.rules %}<div>{% wiki_markup item.rules item %}</div>{% endif %}
 
       <i class="fas fa-balance-scale fa-fw"></i> {% trans 'Weight' %}:
       {% color_value_span item.weight 100 invert=True %}<br>

@@ -71,6 +71,8 @@ WEAPON = ObjectSpec(
     fields={
         "name": "The weapon's name.",
         "description": "What the weapon is, as Markdown.",
+        "rules": "What the weapon does in the rules, beyond its values and "
+        "keywords, as Markdown.",
         "type": "The weapon type, by name or id.",
         "is_hand_to_hand_weapon": "true for a weapon of close combat.",
         "is_throwing_weapon": "true for a weapon that is thrown.",
@@ -82,7 +84,8 @@ WEAPON = ObjectSpec(
         "Hand to Hand, Throwing, or Burst mode and Single shot.",
         "keywords": "",
     },
-    translated=("name", "description"),
+    translated=("name", "description", "rules"),
+    sections=("rules",),
     choices={"type": everything(WeaponType)},
     codes={"rarity": RARITY_CHOICES},
     many={"attack_modes": everything(AttackMode)},
@@ -126,6 +129,8 @@ RIOT_GEAR = ObjectSpec(
     fields={
         "name": "The armor's name.",
         "description": "What the armor is, as Markdown.",
+        "rules": "What the armor does in the rules, beyond its protection and "
+        "modifiers, as Markdown.",
         "type": "The armor type, by name or id.",
         "encumbrance": "How much it hinders, 0 to 100.",
         "concealment": "How well it can be hidden, 0 to 100.",
@@ -135,7 +140,8 @@ RIOT_GEAR = ObjectSpec(
         "protection": "",
         "modifiers": "",
     },
-    translated=("name", "description"),
+    translated=("name", "description", "rules"),
+    sections=("rules",),
     choices={"type": everything(RiotGearType)},
     ranges={"encumbrance": (0, 100), "concealment": (0, 100), "shield_cover": (0, 100)},
     rows=(

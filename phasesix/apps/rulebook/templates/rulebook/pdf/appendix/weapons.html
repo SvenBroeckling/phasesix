@@ -14,6 +14,7 @@
         <p>
           {{ weapon.description|phasesix_markup }}
         </p>
+        {% if weapon.rules %}<div>{% wiki_markup weapon.rules weapon %}</div>{% endif %}
         {% for keyword in weapon.weaponkeyword_set.all %}
           {{ keyword.keyword }}: {{ keyword.value }}<br>
         {% endfor %}

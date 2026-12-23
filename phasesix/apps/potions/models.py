@@ -245,6 +245,7 @@ class RecipeIngredient(models.Model):
             "ingredient": self.ingredient.name,
             "ingredient_type": self.ingredient.type.name,
             "ingredient_description": self.ingredient.description,
+            "ingredient_rules": self.ingredient.rules,
             "quantity": self.quantity,
             "unit": self.unit.name if self.unit else None,
         }

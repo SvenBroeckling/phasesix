@@ -24,6 +24,7 @@
       <div class="mb-3">
         {{ r.riot_gear.description|phasesix_markup }}
       </div>
+      {% if r.riot_gear.rules %}<div class="catalog-card-rules">{% wiki_markup r.riot_gear.rules r.riot_gear %}</div>{% endif %}
 
       {% if r.riot_gear.riotgearmodifier_set.exists %}
         <div class="mb-3">

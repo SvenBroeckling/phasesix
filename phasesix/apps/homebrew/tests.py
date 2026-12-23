@@ -287,6 +287,7 @@ class CreateHomebrewChildRowsTests(TestCase):
     def test_other_types_still_save_their_one_formset(self):
         fields = {
             "name_de": "Kettenhemd",
+            "rules_de": "Klirrt beim Schleichen.",
             "type": self.armour_type.pk,
             "encumbrance": 1,
             "weight": 5,
@@ -308,6 +309,7 @@ class CreateHomebrewChildRowsTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         armour = RiotGear.objects.get(name_de="Kettenhemd")
+        self.assertEqual(armour.rules_de, "Klirrt beim Schleichen.")
         self.assertEqual(
             [(p.protection_type, p.value) for p in armour.riotgearprotection_set.all()],
             [(self.normal, 3)],

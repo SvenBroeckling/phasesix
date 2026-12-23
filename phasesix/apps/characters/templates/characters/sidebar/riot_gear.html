@@ -62,6 +62,13 @@
     </div>
   {% endif %}
 
+  {% if object.riot_gear.rules %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Rules" %}</h3>
+      <div class="sidebar-prose">{% wiki_markup object.riot_gear.rules object.riot_gear %}</div>
+    </section>
+  {% endif %}
+
   {% object_modifiers object.riot_gear.riotgearmodifier_set.all as modifiers %}
   {% if modifiers %}
     <section class="sidebar-section">

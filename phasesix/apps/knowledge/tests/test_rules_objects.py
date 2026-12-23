@@ -266,8 +266,13 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         reads back in each language."""
         samples = {
             "weapons": (
-                {"name": "Säbel", "description": "Krumm.", "type": "Schwerter"},
-                {"name": "Sabre", "description": "Curved."},
+                {
+                    "name": "Säbel",
+                    "description": "Krumm.",
+                    "rules": "Pariert mit +1.",
+                    "type": "Schwerter",
+                },
+                {"name": "Sabre", "description": "Curved.", "rules": "Parries +1."},
                 {
                     "keywords": [{"keyword": "Sharp", "value": 2}],
                     "attack_modes": ["Hieb", "Thrust"],
@@ -282,8 +287,8 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                 },
             ),
             "riot-gear": (
-                {"name": "Panzerweste", "description": "Schwer."},
-                {"name": "Armored vest", "description": "Heavy."},
+                {"name": "Panzerweste", "description": "Schwer.", "rules": "Hält."},
+                {"name": "Armored vest", "description": "Heavy.", "rules": "Holds."},
                 {
                     "protection": [{"protection_type": "Ballistic", "value": 3}],
                     "modifiers": [{"attribute": "Quickness", "attribute_modifier": -1}],
@@ -353,6 +358,7 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                 for name in ("description", "rules"):
                     if name in german:
                         self.assertIn(german[name], de["text"])
+                        self.assertIn(english[name], en["text"])
 
         weapon = Weapon.objects.get(pk=self.objects["weapons"][0].pk)
         self.assertEqual(
@@ -518,6 +524,18 @@ class RulesObjectLinkTest(RulesObjectTestCase):
             f"/spells/{self.objects['spells'][0].pk}.md",
             self.call("search", query="Brennt", lang="de"),
         )
+        core, brewed = self.objects["weapons"]
+        for weapon in (core, brewed):
+            weapon.rules_de = "Zerteilt Spinnweben."
+            weapon.save()
+        text = self.call("search", query="Spinnweben", lang="de")
+        self.assertIn(f"/weapons/{core.pk}.md", text)
+        self.assertIn(f"/weapons/{brewed.pk}.md", text)
+        hidden = self.call(
+            "search", query="Spinnweben", token=self.outsider_token, lang="de"
+        )
+        self.assertIn(f"/weapons/{core.pk}.md", hidden)
+        self.assertNotIn(f"/weapons/{brewed.pk}.md", hidden)
 
 
 class RulesObjectCreateTestCase(RulesObjectTestCase):
@@ -527,7 +545,12 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
     #: and what its document then lists (in English).
     SAMPLES = {
         "items": (
-            {"name": "Fackel", "description": "Brennt hell.", "type": "Werkzeuge"},
+            {
+                "name": "Fackel",
+                "description": "Brennt hell.",
+                "rules": "Leuchtet 10 m weit.",
+                "type": "Werkzeuge",
+            },
             "Torch",
             {"item_type": "Tools"},
         ),
@@ -535,6 +558,7 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
             {
                 "name": "Säbel",
                 "description": "Krumm.",
+                "rules": "Pariert mit +1.",
                 "type": "Schwerter",
                 "is_hand_to_hand_weapon": True,
                 "keywords": [{"keyword": "Scharf", "value": 2}],
@@ -550,6 +574,7 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
         "riot-gear": (
             {
                 "name": "Lederweste",
+                "rules": "Knarzt beim Schleichen.",
                 "type": "Westen",
                 "protection": [{"protection_type": "Ballistisch", "value": 2}],
             },
@@ -681,9 +706,10 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
         obj = self.created(segment, self.write(where, german, token=token, lang="de"))
         path = f"/{segment}/{obj.pk}.md"
         self.write(path, {"name": english}, token=token)
-        self.assertEqual(
-            self.read(path, token=token, lang="de")["title"], german["name"]
-        )
+        de = self.read(path, token=token, lang="de")
+        self.assertEqual(de["title"], german["name"])
+        if "rules" in german:
+            self.assertIn(german["rules"], de["text"])
         en = self.read(path, token=token)
         self.assertEqual(en["title"], english)
         for name, value in expected.items():

@@ -85,7 +85,12 @@ class SearchVisibilityTests(TestCase):
             ("Drachenei", core, True),
         ]:
             Item.objects.create(
-                name_de=name, type=item_type, is_homebrew=homebrew, weight=1, price=1
+                name_de=name,
+                rules_de="Funkelt im Mondlicht.",
+                type=item_type,
+                is_homebrew=homebrew,
+                weight=1,
+                price=1,
             ).extensions.add(extension)
 
         for name, listed in [("Drachentöter", True), ("Drachenblut", False)]:
@@ -189,6 +194,11 @@ class SearchVisibilityTests(TestCase):
                 # entities of inactive pages; the foe and the entity of a found
                 # page show as that page.
                 self.assertEqual(found("drach", user, world=world), expected)
+                # The rules of an item are found where its name is.
+                self.assertEqual(
+                    found("mondlicht", user, world=world),
+                    {hit for hit in expected if hit[0] == "item"},
+                )
 
     def test_a_foe_or_entity_shows_as_its_wiki_page_unless_filtered_by_kind(self):
         results = search("drach", user=AnonymousUser())

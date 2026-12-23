@@ -16,7 +16,7 @@ from apps.armory.models import (
     WeaponType,
 )
 from apps.rules.models import Extension
-from apps.worlds.models import World
+from apps.worlds.models import WikiPage, World
 
 WORLD_HOST = "material.example.org"
 
@@ -62,7 +62,7 @@ class MaterialWorldMixin:
         )
 
     def get_world(self, url):
-        return self.client.get(url, HTTP_HOST=WORLD_HOST)
+        return self.client.get(url, headers={"host": WORLD_HOST})
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
@@ -116,6 +116,26 @@ class WeaponDetailTests(MaterialWorldMixin, TestCase):
         self.assertIn("Testdurchschlag", tiles)
         self.assertNotIn("Testblutung", tiles)
         self.assertContains(response, "Testblutung")
+
+    def test_rules_show_with_wiki_links_and_only_when_there_are_some(self):
+        page = WikiPage.objects.create(
+            name_de="Sternenstahl", slug="sternenstahl", world=self.world, text_de="."
+        )
+        urls = [self.weapon.get_absolute_url(), reverse("armory:weapon_list")]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.get_world(url)
+                self.assertNotContains(response, "material-detail-rules")
+                self.assertNotContains(response, "catalog-card-rules")
+
+        self.weapon.rules_de = "Bricht nie, dank [[sternenstahl|Sternenstahl]]."
+        self.weapon.save()
+
+        for url in urls:
+            with self.subTest(url=url, rules=True):
+                response = self.get_world(url)
+                self.assertContains(response, "Bricht nie, dank")
+                self.assertContains(response, page.get_absolute_url())
 
     def test_detail_page_lists_compatible_modifications(self):
         modification = WeaponModification.objects.create(
@@ -182,6 +202,7 @@ class MaterialListQueryTests(MaterialWorldMixin, TestCase):
         obj = model.objects.create(
             name_de=f"{category} {model.__name__}",
             type=category_model.objects.get_or_create(name_de=category)[0],
+            rules_de="Hält in der [[festung|Festung]].",
             weight=1,
             price=1,
             **fields,

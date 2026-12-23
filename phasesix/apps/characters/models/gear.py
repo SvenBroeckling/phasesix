@@ -123,6 +123,8 @@ class CharacterWeaponQuerySet(models.QuerySet):
             "weapon", "weapon__type", "weapon__created_by__profile"
         ).prefetch_related(
             "weapon__attack_modes",
+            # The worlds whose wikis the rules link to (``wiki_markup``).
+            "weapon__extensions",
             "weapon__weaponkeyword_set__keyword",
             "modifications__weaponmodificationkeyword_set__keyword",
         )
@@ -260,7 +262,7 @@ class CharacterRiotGearQuerySet(models.QuerySet):
         sheet shows all three."""
         return self.select_related(
             "riot_gear", "riot_gear__type", "riot_gear__created_by__profile"
-        )
+        ).prefetch_related("riot_gear__extensions")
 
     def shields(self):
         return self.filter(riot_gear__type__is_shield=True)
