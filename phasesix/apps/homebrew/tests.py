@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ from apps.armory.models import (
     RiotGear,
     RiotGearType,
     Weapon,
+    WeaponType,
 )
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
@@ -255,8 +257,6 @@ class CreateHomebrewChildRowsTests(TestCase):
     def test_a_refused_foe_from_the_campaign_page_keeps_its_list_omitted(self):
         # The campaign's "new foe" modal opens the picker without its card
         # list; a refused create answers with a form that posts the same way.
-        import re
-
         url = reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"})
         response = self.client.post(
             f"{url}?campaign_pk={self.campaign.pk}&omit_category_list=true",
@@ -314,6 +314,100 @@ class CreateHomebrewChildRowsTests(TestCase):
             [(p.protection_type, p.value) for p in armour.riotgearprotection_set.all()],
             [(self.normal, 3)],
         )
+
+    def test_every_gear_form_says_what_belongs_in_description_and_rules(self):
+        # Creating for the campaign or a character, editing in the campaign,
+        # as plot lore of a master and on the curators desk.
+        curator = User.objects.create_superuser("rows-curator")
+        self.campaign.created_by = curator
+        self.campaign.save()
+        character = Character.objects.create(
+            name="Brewer",
+            created_by=curator,
+            campaign=self.campaign,
+            pronoun=Pronoun.objects.create(nominative_de="sie", dative_de="ihr"),
+            lineage=Lineage.objects.create(name_de="Mensch"),
+            currency_map=self.campaign.currency_map,
+        )
+        master = Plot.objects.create(
+            name="Master",
+            created_by=curator,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+        )
+        self.client.force_login(curator)
+        fields = {"weight": 1, "price": 1, "is_homebrew": True}
+        types = {
+            "weapon": (Weapon, WeaponType.objects.create(name_de="Klinge")),
+            "riot_gear": (RiotGear, self.armour_type),
+            "item": (Item, ItemType.objects.create(name_de="Werkzeug")),
+        }
+        for object_type, (model, gear_type) in types.items():
+            brewed = model.objects.create(
+                name_de="Gebraut",
+                type=gear_type,
+                homebrew_campaign=self.campaign,
+                **fields,
+            )
+            lore = model.objects.create(
+                name_de="Sage", type=gear_type, homebrew_plot=master, **fields
+            )
+            create = reverse(
+                "characters:xhr_character_objects", kwargs={"object_type": object_type}
+            )
+            review = reverse("curators_desk:update_homebrew")
+            urls = {
+                "campaign": f"{create}?campaign_pk={self.campaign.pk}",
+                "character": reverse(
+                    "characters:xhr_character_objects",
+                    kwargs={"pk": character.pk, "object_type": object_type},
+                ),
+                "campaign edit": reverse(
+                    "campaigns:xhr_update_homebrew",
+                    kwargs={
+                        "pk": self.campaign.pk,
+                        "object_type": object_type,
+                        "homebrew_pk": brewed.pk,
+                    },
+                ),
+                "plot lore": reverse(
+                    "curators_desk:update_master_plot_lore",
+                    kwargs={
+                        "pk": master.pk,
+                        "object_type": object_type,
+                        "lore_pk": lore.pk,
+                    },
+                ),
+                "review": f"{review}?model_name={model.__name__}&object_id={brewed.pk}",
+            }
+            for place, url in urls.items():
+                with self.subTest(object_type=object_type, place=place):
+                    response = self.client.get(url, headers={"accept-language": "en"})
+                    html = response.content.decode()
+                    both = place not in ("campaign", "character")
+                    # The rules come right after the description.
+                    names = re.findall(r'<textarea[^>]*\bname="([^"]+)"', html)
+                    names = [name.rpartition("-")[2] for name in names]
+                    expected = ["description_de", "rules_de"]
+                    if both:
+                        expected = [
+                            "description_de",
+                            "description_en",
+                            "rules_de",
+                            "rules_en",
+                        ]
+                    self.assertEqual(names, expected)
+                    # Each field names its hint for screen readers.
+                    for name in expected:
+                        tag = re.search(
+                            rf'<textarea[^>]*\bname="(?:[^"]*-)?{name}"[^>]*>', html
+                        )[0]
+                        hint_id = re.search(r'aria-describedby="([^"]+)"', tag)[1]
+                        hint = re.search(rf'id="{hint_id}"[^>]*>([^<]+)<', html)[1]
+                        start = "What it looks like"
+                        if name.startswith("rules"):
+                            start = "What it does in play"
+                        self.assertTrue(hint.startswith(start), hint)
 
 
 class PromoteTests(TestCase):

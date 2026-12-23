@@ -117,6 +117,9 @@ def get_homebrew_review_form_class(model):
     labels = getattr(create_form_class._meta, "labels", None)
     if labels:
         meta_kwargs["labels"] = labels
+    widgets = getattr(create_form_class._meta, "widgets", None)
+    if widgets:
+        meta_kwargs["widgets"] = widgets
     form_class = forms.modelform_factory(model, **meta_kwargs)
     HOME_BREW_REVIEW_FORM_CACHE[model] = form_class
     return form_class
