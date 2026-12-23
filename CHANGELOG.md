@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-23
+
 ### Rules
 - The English names of the values a template, quirk, body modification or riot gear changes start
   with a capital, as attributes and skills do: "Rerolls", "Max arcana", "Bonus dice". So do
@@ -463,7 +465,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.24.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.25.0...main
+[0.25.0]: https://lorebase.eu/sven/phasesix/compare/0.24.1...0.25.0
 [0.24.1]: https://lorebase.eu/sven/phasesix/compare/0.24.0...0.24.1
 [0.24.0]: https://lorebase.eu/sven/phasesix/compare/0.23.0...0.24.0
 [0.23.0]: https://lorebase.eu/sven/phasesix/compare/0.22.0...0.23.0
