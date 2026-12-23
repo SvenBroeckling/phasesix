@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-23
+
 ### Homebrew
 - The forms for homebrew weapons, riot gear and items say what belongs in the description (looks,
   origin, story) and what in the rules (what it does in play, such as tests, bonus dice or
@@ -488,7 +490,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.25.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.26.0...main
+[0.26.0]: https://lorebase.eu/sven/phasesix/compare/0.25.0...0.26.0
 [0.25.0]: https://lorebase.eu/sven/phasesix/compare/0.24.1...0.25.0
 [0.24.1]: https://lorebase.eu/sven/phasesix/compare/0.24.0...0.24.1
 [0.24.0]: https://lorebase.eu/sven/phasesix/compare/0.23.0...0.24.0
