@@ -35,7 +35,7 @@
 
         {% trans "Instant" as t_duration %}
         <i class="fas fa-hourglass fa-fw" aria-hidden="true"></i> {% trans 'Duration' %}:
-        {{ s.duration|default:t_duration }} {% if s.duration %}{{ s.get_duration_unit_display }}{% endif %}
+        {{ s.duration|default:t_duration }} {% if s.duration %}{{ s.duration_unit_name }}{% endif %}
         {% if s.needs_concentration %}
           <small><i>({% trans "Needs concentration" %})</i></small>{% endif %}<br>
 

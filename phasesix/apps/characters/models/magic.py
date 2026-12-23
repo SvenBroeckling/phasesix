@@ -168,8 +168,8 @@ class CharacterSpell(models.Model):
         return self.spell.duration_unit
 
     @property
-    def get_duration_unit_display(self):
-        return self.spell.get_duration_unit_display()
+    def duration_unit_name(self):
+        return self.spell.duration_unit_name
 
     @property
     def range(self):

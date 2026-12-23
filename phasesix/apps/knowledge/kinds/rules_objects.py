@@ -1,5 +1,6 @@
-"""Rules objects as documents: items, weapons, riot gear, spells, templates,
-body modifications, vehicles and lineages, described once per type by an :class:`ObjectSpec`.
+"""Rules objects as documents: items, weapons, riot gear, spells, spell
+templates, templates, body modifications, vehicles and lineages, described once
+per type by an :class:`ObjectSpec`.
 
 A spec names the model, its writable fields with their hints, the translated
 ones, the choices of its foreign keys and coded fields, its many-to-many
@@ -8,7 +9,8 @@ modifiers). Everything else is shared here:
 
 * who reads an object (:func:`visible_objects`: canon, the homebrew of
   participated campaigns as the reader sees it, of listed characters, the
-  plot lore of editable master plots, own) and who changes it
+  plot lore of editable master plots, own; a model without homebrew by its
+  worlds, :func:`canon_of_readable_worlds`) and who changes it
   (:func:`may_write`: a superuser canon; homebrew as on the site, the
   campaign's game master and staff, its creator only while they may still
   edit its character; plot lore whoever may edit the master plot),
@@ -24,7 +26,7 @@ modifiers). Everything else is shared here:
 
 A type's module defines its spec, ``ObjectDoc`` subclass, ``patterns`` and
 searcher: ``items.py``, ``armory_objects.py`` (weapons, riot gear),
-``spell_objects.py``, ``template_objects.py``,
+``spell_objects.py``, ``spell_template_objects.py``, ``template_objects.py``,
 ``body_modification_objects.py``, ``vehicle_objects.py`` (vehicles, vehicle
 types, vehicle machinery) and ``lineage_objects.py``.
 """
@@ -41,7 +43,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils import translation
 
-from apps.homebrew.models import make_lore
+from apps.homebrew.models import HomebrewModel, exclude_homebrew, make_lore
 from apps.homebrew.pages import site_url
 from apps.homebrew.visibility import may_write_homebrew
 from apps.knowledge.docs import (
@@ -83,7 +85,7 @@ from apps.knowledge.kinds.foes import (
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import matching, readable_extensions, untranslated
-from apps.rules.models import CHARACTER_ASPECT_CHOICES
+from apps.rules.models import CHARACTER_ASPECT_CHOICES, Extension
 
 #: ``{model: route name}`` of the object documents, for :func:`object_link`.
 OBJECT_ROUTES = {}
@@ -96,13 +98,15 @@ EXTENSIONS_HINT = (
 
 PROMPT_NOTES = """\
 Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
-spells (/spells/<id>.md), templates (/templates/<id>.md), body \
+spells (/spells/<id>.md), spell templates (/spell-templates/<id>.md: the \
+modifications a character adds to its spells, such as another shape or more \
+range; canon only), templates (/templates/<id>.md), body \
 modifications (/body-modifications/<id>.md), potion recipes \
 (/recipes/<id>.md), vehicles and drones (/vehicles/<id>.md, extension \
 vehicles) with their types (/vehicle-types/<id>.md) and the machinery for \
 their mounts (/vehicle-machinery/<id>.md) and lineages (/lineages/<id>.md) \
 have documents like items: values, \
-child rows (a weapon's keywords, a template's modifiers, \
+child rows (a weapon's keywords, the modifiers of a template or spell template, \
 riot gear's protection, a body modification's socket locations, a recipe's \
 ingredients, a vehicle's protection, mounts and stations) as lists in the frontmatter, and `fields` when you may change \
 them. A recipe also says in which worlds it can be brewed and which \
@@ -150,11 +154,12 @@ def code_names(choices):
     return ", ".join(f"{code} ({label})" for code, label in choices)
 
 
-def code_choice(name, value, choices):
-    """The code of ``value``: a code, or a label in any language."""
+def code_choice(name, value, choices, synonyms=()):
+    """The code of ``value``: a code, or a label in any language.
+    ``synonyms`` are further ``(code, label)`` pairs, taken but not listed."""
     if isinstance(value, str):
         text = value.strip().lower()
-        for code, label in choices:
+        for code, label in (*choices, *synonyms):
             names = {str(code).lower()}
             for lang in LANGUAGES:
                 with translation.override(lang):
@@ -217,8 +222,6 @@ def extension_list(value, obj, user):
     """The extensions ``value`` names by identifier, if ``user`` may set
     ``obj``'s: a superuser, on canon (a homebrew object takes those of its
     campaign, character or master plot)."""
-    from apps.rules.models import Extension
-
     if not user.is_superuser:
         raise PermissionDenied("extensions: only a superuser sets the extensions.")
     if obj is not None and obj.is_homebrew:
@@ -440,7 +443,8 @@ class ObjectSpec:
     the path (``/weapons/<id>.md``). ``fields`` are the writable fields with
     their hints: translated ones (``translated``) in the call's language,
     foreign keys through ``choices`` (a :class:`Choice` each), coded fields
-    through ``codes`` (``(code, label)`` pairs), decimal amounts from 0 to
+    through ``codes`` (``(code, label)`` pairs, further names a write may use
+    in ``code_synonyms``), decimal amounts from 0 to
     what the column holds, integers within ``ranges``, many-to-many fields
     through ``many`` (a :class:`Choice` each, written as a list) and child
     rows through ``rows`` (a :class:`RowList` each). ``required`` names what
@@ -468,6 +472,7 @@ class ObjectSpec:
     translated: tuple = ()
     choices: dict = field(default_factory=dict)
     codes: dict = field(default_factory=dict)
+    code_synonyms: dict = field(default_factory=dict)
     ranges: dict = field(default_factory=dict)
     many: dict = field(default_factory=dict)
     rows: tuple = ()
@@ -505,6 +510,10 @@ class ObjectSpec:
     @property
     def image_slots(self):
         return ["main"] if self.has_image else []
+
+    @property
+    def has_homebrew(self):
+        return issubclass(self.model, HomebrewModel)
 
     @property
     def has_extensions(self):
@@ -571,7 +580,9 @@ class ObjectSpec:
                     name, value, self.choices[name], model_field, user, obj
                 )
             elif name in self.codes and value is not None:
-                value = code_choice(name, value, self.codes[name])
+                value = code_choice(
+                    name, value, self.codes[name], self.code_synonyms.get(name, ())
+                )
             elif isinstance(model_field, models.DecimalField):
                 value = amount(name, value, model_field)
             else:
@@ -604,13 +615,35 @@ class ObjectSpec:
 # Who reads and writes
 
 
+def canon_of_readable_worlds(model, user):
+    """The ``model`` objects for ``user``, of a model without homebrew: all but
+    those that belong only to worlds ``user`` may not see."""
+    if user.is_superuser:
+        return model.objects.all()
+    hidden = Extension.objects.filter(type=Extension.TYPE_WORLD).exclude(
+        pk__in=readable_extensions(user).values("pk")
+    )
+    shown = Extension.objects.exclude(pk__in=hidden.values("pk"))
+    return model.objects.filter(
+        Q(extensions__isnull=True)
+        | Q(
+            pk__in=model.extensions.through.objects.filter(extension__in=shown).values(
+                model.extensions.field.m2m_field_name()
+            )
+        )
+    ).distinct()
+
+
 def visible_objects(model, user):
     """The ``model`` objects ``user`` reads: canon, homebrew of participated
     campaigns as ``user`` sees it (``campaign_homebrew_q``: nothing hidden
     for a player), the homebrew of listed characters (a campaign's only as
     its players see it, unless ``user`` runs it), the plot lore of the master
     plots ``user`` may edit, own. Staff read all of it, as on the curators
-    desk, since they may change any homebrew (:func:`may_write`)."""
+    desk, since they may change any homebrew (:func:`may_write`). Of a model
+    without homebrew: :func:`canon_of_readable_worlds`."""
+    if not issubclass(model, HomebrewModel):
+        return canon_of_readable_worlds(model, user)
     if user.is_staff:
         return model.objects.all()
     lore = model.objects.lore().filter(homebrew_plot__in=editable_plots(user))
@@ -722,14 +755,17 @@ def create_object(
         and any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
         else {}
     )
-    obj = spec.model(
-        **author,
-        is_homebrew=is_homebrew,
-        homebrew_campaign=campaign,
-        homebrew_character=character,
-        visible_to_players=visible,
-        **spec.defaults,
+    ownership = (
+        {
+            "is_homebrew": is_homebrew,
+            "homebrew_campaign": campaign,
+            "homebrew_character": character,
+            "visible_to_players": visible,
+        }
+        if spec.has_homebrew
+        else {}
     )
+    obj = spec.model(**author, **ownership, **spec.defaults)
     if plot is not None:
         make_lore(obj, plot, save=False)
     write_later = spec.assign(obj, fields, user)
@@ -1156,7 +1192,7 @@ class ExtensionObjectsIndex(Doc):
     def read(self):
         spec = self.spec
         extension = self.get_extension()
-        objects = spec.model.objects.filter(is_homebrew=False)
+        objects = exclude_homebrew(spec.model.objects.all())
         if spec.has_extensions:
             objects = objects.filter(extensions=extension)
         objects = spec.with_category(objects)

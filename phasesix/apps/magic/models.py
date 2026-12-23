@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from transmeta import TransMeta
 
 from apps.armory.mixins import SearchableCardListMixin
@@ -131,6 +132,19 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
         ("months", _("months")),
         ("years", _("years")),
     )
+    #: The names of the same units for a duration of 1 ("1 hour").
+    DURATION_UNITS_SINGULAR = (
+        ("actions", pgettext_lazy("spell duration", "action")),
+        ("rounds", pgettext_lazy("spell duration", "round")),
+        ("seconds", pgettext_lazy("spell duration", "second")),
+        ("minutes", pgettext_lazy("spell duration", "minute")),
+        ("hours", pgettext_lazy("spell duration", "hour")),
+        ("days", pgettext_lazy("spell duration", "day")),
+        ("nights", pgettext_lazy("spell duration", "night")),
+        ("weeks", pgettext_lazy("spell duration", "week")),
+        ("months", pgettext_lazy("spell duration", "month")),
+        ("years", pgettext_lazy("spell duration", "year")),
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -196,6 +210,17 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
     def __str__(self):
         return self.name
 
+    @property
+    def duration_unit_name(self):
+        """The unit as it reads after ``duration`` in the active language: "hour"
+        after exactly 1, else "hours" (also after "1-3" or "1D6"). Show this
+        instead of ``get_duration_unit_display``."""
+        if (self.duration or "").strip() == "1":
+            singular = dict(self.DURATION_UNITS_SINGULAR)
+            if self.duration_unit in singular:
+                return str(singular[self.duration_unit])
+        return self.get_duration_unit_display()
+
     def as_dict(self):
         return {
             "extensions": extension_dicts(self),
@@ -206,7 +231,7 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
             "range": self.range,
             "actions": self.actions,
             "duration": self.duration,
-            "duration_unit": self.get_duration_unit_display(),
+            "duration_unit": self.duration_unit_name,
             "needs_concentration": self.needs_concentration,
             "is_ritual": self.is_ritual,
             "type": {
@@ -291,6 +316,8 @@ class SpellTemplateQuerySet(ExtensionSelectQuerySet):
 
 class SpellTemplate(PhaseSixModel, metaclass=TransMeta):
     objects = SpellTemplateQuerySet.as_manager()
+    #: There are no homebrew spell templates, all of them are canon.
+    is_homebrew = False
 
     name = models.CharField(_("name"), max_length=120)
     category = models.ForeignKey(SpellTemplateCategory, on_delete=models.CASCADE)

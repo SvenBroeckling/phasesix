@@ -33,7 +33,7 @@
       <span title="{% trans 'Actions' %}"><i class="fas fa-hourglass" aria-hidden="true"></i>{{ basespell.actions }}</span>
       <span title="{% trans 'Duration' %}">
         <i class="far fa-clock" aria-hidden="true"></i>{{ basespell.duration|default:t_duration }}
-        {% if basespell.duration %}{{ basespell.get_duration_unit_display }}{% endif %}
+        {% if basespell.duration %}{{ basespell.duration_unit_name }}{% endif %}
       </span>
       <span title="{% trans 'Spell Point Cost' %}"><i class="gi gi-delapouite-book-cover"></i>{{ basespell.spell_point_cost }}</span>
       {% if basespell.is_ritual %}<span><i class="fas fa-book-open" aria-hidden="true"></i>{% trans 'Ritual' %}</span>{% endif %}
