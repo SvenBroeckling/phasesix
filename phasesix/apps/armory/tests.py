@@ -186,6 +186,15 @@ class RiotGearDetailTests(MaterialWorldMixin, TestCase):
             '<meta property="og:description" content="Klirrende Ringe."/>',
             html=False,
         )
+        # Without a description its rules describe the page.
+        self.riot_gear.description_de = ""
+        self.riot_gear.rules_de = "Klirrt beim **Schleichen**."
+        self.riot_gear.save()
+        self.assertContains(
+            self.get_world(self.riot_gear.get_absolute_url()),
+            '<meta property="og:description" content="Klirrt beim',
+            html=False,
+        )
 
     def test_list_page_links_cards_to_detail_pages(self):
         response = self.get_world(reverse("armory:riot_gear_list"))

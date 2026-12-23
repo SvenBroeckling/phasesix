@@ -19,7 +19,10 @@
 
 {% block opengraph %}
   {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
+  {# Not every type has rules: a missing one is empty here, but an error as a filter's argument. #}
+  {% with rules=object.rules %}
+    {% include "shared/opengraph.html" with og_title=object og_description=object.description|default:rules|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
+  {% endwith %}
 {% endblock %}
 
 {% block header %}

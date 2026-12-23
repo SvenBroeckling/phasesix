@@ -27,6 +27,9 @@
     {% if object.description %}
       <div class="item-card-description">{{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
     {% endif %}
+    {% if object.rules %}
+      <div class="catalog-card-rules">{{ object.rules|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+    {% endif %}
     <div class="item-card-meta">
       <span title="{% trans 'Rarity' %}">
         <i class="gi gi-lorc-gem-pendant" aria-hidden="true"></i>

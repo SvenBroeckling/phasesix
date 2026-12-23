@@ -145,7 +145,8 @@ class CampaignCreationTileTests(TestCase):
 
     def get(self, name, **kwargs):
         return self.client.get(
-            reverse(f"campaigns:{name}", kwargs=kwargs), HTTP_ACCEPT_LANGUAGE="en"
+            reverse(f"campaigns:{name}", kwargs=kwargs),
+            headers={"accept-language": "en"},
         )
 
     def test_plot_without_image_gets_a_sigil_tile(self):
@@ -303,6 +304,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
         fields = {"type": ItemType.objects.create(name_de="Relic"), "weight": 1}
         item = Item.objects.create(
             name_de="Bell clapper",
+            rules_de="Rings at the [[abbey|Abbey]].",
             price=3,
             is_homebrew=True,
             homebrew_campaign=self.campaign,
@@ -328,6 +330,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
         response = sidebar(item.pk)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["object"], item)
+        self.assertContains(response, "Rings at the Abbey.")
         for other in (foreign, canon):
             self.assertEqual(sidebar(other.pk).status_code, 404)
         # The items are the game master's: the player preview has none, and
@@ -3067,7 +3070,9 @@ class CampaignDeletionTests(TestCase):
         self.assertTrue(Character.objects.filter(pk=self.npc.pk).exists())
 
         response = self.client.post(
-            self.url, {"name": f" {self.campaign.name} "}, HTTP_HX_REQUEST="true"
+            self.url,
+            {"name": f" {self.campaign.name} "},
+            headers={"hx-request": "true"},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -3483,7 +3488,7 @@ class CampaignPlotContentEntryPointTests(TestCase):
                 "campaigns:xhr_add_foe",
                 kwargs={"pk": self.campaign.pk, "foe_pk": self.wolf.pk},
             ),
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
 
         self.assertTemplateUsed(response, "campaigns/modals/_foe_campaign_row.html")
@@ -4871,7 +4876,7 @@ class CampaignHomebrewTabTests(TestCase):
 
         response = self.client.get(
             self.homebrew_url("xhr_delete_homebrew", template, "template"),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
         self.assertEqual(
             response.context["effects"],
@@ -4890,7 +4895,7 @@ class CampaignHomebrewTabTests(TestCase):
         make_token(table, "Brewed foe 2", foe=foe)
         response = self.client.get(
             self.homebrew_url("xhr_delete_homebrew", foe, "foe"),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
         self.assertIn(
             "2 table tokens are no longer linked to it.", response.context["effects"]
@@ -5148,7 +5153,7 @@ class PlotRegisterGettingStartedTests(TestCase):
                     "fragment_template": "dramaturgy",
                 },
             ),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
     def invite_url(self):
@@ -5161,7 +5166,7 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.client.force_login(self.gm)
         return self.client.get(
             reverse("campaigns:xhr_getting_started", kwargs={"pk": self.campaign.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
     def test_after_the_first_chapter_the_checklist_ticks_off_its_steps(self):
@@ -5374,7 +5379,7 @@ class PlotMasterScopeTests(TestCase):
                 "campaigns:xhr_assign_plot_table",
                 kwargs={"pk": self.campaign.pk, "plot_pk": plot.pk},
             ),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
     def test_plot_scope_ignores_the_core_and_keeps_the_worlds_fixed_rules(self):
@@ -5397,7 +5402,7 @@ class PlotMasterScopeTests(TestCase):
                 "campaigns:xhr_campaign_fragment",
                 kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
             ),
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"accept-language": "en"},
         )
 
         self.assertCountEqual(
