@@ -373,8 +373,56 @@ class AuthTest(KnowledgeTestCase):
             self.assertEqual(self.mirror("index.md", token=second).status_code, 429)
         self.assertIsNotNone(self.user.access_tokens.get(name="").last_used_at)
 
-    def rpc_status(self):
-        return self.post_rpc({"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code
+    def test_a_refused_request_does_not_use_the_token(self):
+        with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
+            self.assertEqual(self.mirror("index.md").status_code, 200)
+            self.user.access_tokens.update(last_used_at=None)
+            with self.assertNumQueries(1):
+                self.assertEqual(self.mirror("index.md").status_code, 429)
+        self.assertIsNone(self.user.access_tokens.get().last_used_at)
+
+    def test_invalid_tokens_are_rate_limited(self):
+        with mock.patch("apps.knowledge.mcp.RATE", "2/m"):
+            for status in (401, 401, 429):
+                response = self.mirror("index.md", token="p6_wrong")
+                self.assertEqual(response.status_code, status)
+
+    def test_staff_are_not_rate_limited(self):
+        staff = create_user("staff", is_staff=True)
+        tokens = [AccessToken.issue(staff), AccessToken.issue(staff, "Codex")]
+        with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
+            for token in tokens * 3:
+                self.assertEqual(self.mirror("index.md", token=token).status_code, 200)
+                self.assertEqual(self.rpc_status(token), 200)
+            # Without the status the limit holds at once.
+            staff.is_staff = False
+            staff.save()
+            self.assertEqual(self.mirror("index.md", token=tokens[0]).status_code, 429)
+            self.assertEqual(self.rpc_status(tokens[1]), 429)
+
+    def test_staff_above_the_limit_still_need_access(self):
+        staff = create_user("staff", is_staff=True)
+        token = AccessToken.issue(staff)
+        with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
+            for _ in range(2):
+                self.assertEqual(self.mirror("index.md", token=token).status_code, 200)
+            staff.profile.may_use_ai = False
+            staff.profile.save()
+            self.assertEqual(self.mirror("index.md", token=token).status_code, 403)
+            staff.profile.may_use_ai = True
+            staff.profile.save()
+            staff.is_active = False
+            staff.save()
+            self.assertEqual(self.mirror("index.md", token=token).status_code, 429)
+            staff.is_active = True
+            staff.save()
+            self.assertEqual(self.mirror("index.md", token=token).status_code, 200)
+            staff.access_tokens.all().delete()
+            self.assertEqual(self.mirror("index.md", token=token).status_code, 429)
+
+    def rpc_status(self, token=None):
+        message = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        return self.post_rpc(message, token).status_code
 
 
 @TEST_PATHS
@@ -794,6 +842,14 @@ class UploadUrlTest(KnowledgeTestCase):
         with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
             self.assertEqual(self.put(first).status_code, 200)
             self.assertEqual(self.put(second).status_code, 429)
+
+    def test_upload_urls_of_staff_are_not_rate_limited(self):
+        self.user.is_staff = True
+        self.user.save()
+        urls = [self.upload_url() for _ in range(3)]
+        with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
+            for url in urls:
+                self.assertEqual(self.put(url).status_code, 200)
 
 
 class SaveImageTest(KnowledgeTestCase):
