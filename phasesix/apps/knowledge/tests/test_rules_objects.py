@@ -12,6 +12,8 @@ from apps.armory.models import (
     RiotGear,
     RiotGearType,
     Weapon,
+    WeaponModification,
+    WeaponModificationType,
     WeaponType,
 )
 from apps.body_modifications.models import (
@@ -698,6 +700,187 @@ class SpellTemplateDocumentTest(RulesObjectTestCase):
                 self.read(self.wide_path, token=token, expect_error=not sees)
                 found = self.call("search", query="Weit", token=token, lang="de")
                 self.assertEqual(self.wide_path in found, sees)
+
+
+class WeaponModificationDocumentTest(RulesObjectTestCase):
+    """Weapon modifications have no homebrew either and follow the same rules
+    as spell templates."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.sights = WeaponModificationType.objects.create(
+            name_de="Visiere", name_en="Sights", unique_equip=True
+        )
+        cls.bows = WeaponType.objects.create(name_de="Bögen", name_en="Bows")
+        cls.precise = Keyword.objects.create(
+            identifier="rules-precise", name_de="Präzise", name_en="Precise"
+        )
+        cls.scope = WeaponModification.objects.create(
+            name_de="Fernrohr", rules_de="Sieht weit.", type=cls.sights, price=5
+        )
+        cls.scope.extensions.add(cls.core)
+        cls.scope.available_for_weapon_types.add(cls.bows)
+        cls.scope.weaponmodificationkeyword_set.create(keyword=cls.precise, value=1)
+        cls.scope_path = f"/weapon-modifications/{cls.scope.pk}.md"
+        cls.where = f"/extensions/{cls.core.identifier}/weapon-modifications/"
+        cls.sample = {
+            "name": "Kimme",
+            "description": "Aus Messing.",
+            "rules": "Hilft beim Zielen.",
+            "type": "Visiere",
+            "price": 12.5,
+            "available_for_weapon_types": ["Bögen", "Schwerter"],
+            "keywords": [
+                {"keyword": "Präzise", "value": 2},
+                {"keyword": "Scharf", "value": -1},
+            ],
+        }
+
+    def test_a_superuser_creates_and_writes_all_fields_in_both_languages(self):
+        listed = self.call("read", path=self.where, token=self.admin_token)
+        self.assertIn("Write here to create a canon weapon modification", listed)
+        self.assertIn("available_for_weapon_types: Bows, Swords", listed)
+        path = self.write(
+            self.where, self.sample, token=self.admin_token, lang="de"
+        ).removeprefix("Saved ")
+        self.assertRegex(path, r"^/weapon-modifications/\d+\.md$")
+        english = {
+            "name": "Iron sight",
+            "description": "Made of brass.",
+            "rules": "Helps with aiming.",
+        }
+        self.write(path, english, token=self.admin_token)
+        for lang, texts, kind, types, keywords in (
+            (
+                "de",
+                self.sample,
+                "Visiere",
+                ["Bögen", "Schwerter"],
+                ("Präzise", "Scharf"),
+            ),
+            ("en", english, "Sights", ["Bows", "Swords"], ("Precise", "Sharp")),
+        ):
+            with self.subTest(lang=lang):
+                doc = self.read(path, token=self.admin_token, lang=lang)
+                self.assertEqual(
+                    (doc["title"], doc["weapon_modification_type"], doc["extensions"]),
+                    (texts["name"], kind, ["rules-core"]),
+                )
+                self.assertCountEqual(doc["available_for_weapon_types"], types)
+                self.assertEqual(
+                    doc["keywords"],
+                    [
+                        {"keyword": keywords[0], "value": 2},
+                        {"keyword": keywords[1], "value": -1},
+                    ],
+                )
+                for text in (texts["description"], texts["rules"], "price: 12.50"):
+                    self.assertIn(text, doc["text"])
+                self.assertNotIn("image_slots", doc)
+                # What it reads can be written back as it is.
+                back = ("keywords", "available_for_weapon_types", "extensions")
+                self.write(
+                    path,
+                    {name: doc[name] for name in back},
+                    token=self.admin_token,
+                    lang=lang,
+                )
+        listed = self.call("read", path=self.where, token=self.admin_token)
+        self.assertIn(f"]({path})", listed)
+
+    def test_only_superusers_write_and_nobody_deletes(self):
+        for who, token in (
+            ("staff", self.staff_token),
+            ("game master", self.gm_token),
+            ("player", None),
+            ("outsider", self.outsider_token),
+        ):
+            with self.subTest(who=who):
+                self.assertFalse(self.read(self.scope_path, token=token)["editable"])
+                self.write(
+                    self.scope_path, {"price": 3}, token=token, expect_error=True
+                )
+                self.read(f"{self.where}index.md", token=token, expect_error=True)
+                self.write(self.where, self.sample, token=token, expect_error=True)
+        self.call(
+            "delete", path=self.scope_path, token=self.admin_token, expect_error=True
+        )
+        self.assertEqual(WeaponModification.objects.get().price, 5)
+
+    def test_an_invalid_part_changes_nothing(self):
+        for fields, message in (
+            ({"keywords": {}}, "keywords: expected a list of objects"),
+            ({"keywords": [{"value": 1}]}, "keywords[1].keyword: required"),
+            ({"keywords": [{"keyword": "Nope"}]}, "keyword: no choice 'Nope'"),
+            (
+                {"keywords": [{"keyword": "Sharp"}, {"keyword": "Scharf"}]},
+                "is listed twice",
+            ),
+            (
+                {"keywords": [{"keyword": "Sharp", "value": 5000}]},
+                "value: must be from -1000 to 1000",
+            ),
+            ({"available_for_weapon_types": []}, "needs at least one weapon type"),
+            ({"available_for_weapon_types": "Bows"}, "expected a list of names"),
+            ({"available_for_weapon_types": ["Bows", "Nope"]}, "no choice 'Nope'"),
+            ({"price": 10000}, "price: must be from 0 to 9999.99"),
+            ({"price": None}, "price: expected a number"),
+            ({"type": "Nope"}, "type: no choice 'Nope'"),
+            ({"name": "x" * 41}, "40"),
+            ({"extensions": ["nope"]}, "no extension 'nope'"),
+            ({"rarity": "c"}, "unknown field 'rarity'"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.write(
+                    self.scope_path,
+                    {"name": "Changed", "keywords": [], "rules": "Changed"} | fields,
+                    token=self.admin_token,
+                    expect_error=True,
+                    lang="de",
+                )
+                self.assertIn(message, text)
+        for name in ("type", "price", "available_for_weapon_types"):
+            with self.subTest(missing=name):
+                fields = {k: v for k, v in self.sample.items() if k != name}
+                text = self.write(
+                    self.where, fields, token=self.admin_token, expect_error=True
+                )
+                self.assertIn(f"{name}: required", text)
+        scope = WeaponModification.objects.get()
+        self.assertEqual((scope.name_de, scope.rules_de), ("Fernrohr", "Sieht weit."))
+        self.assertEqual(scope.weaponmodificationkeyword_set.get().value, 1)
+        self.assertEqual(scope.available_for_weapon_types.get(), self.bows)
+
+    def test_a_modification_of_a_private_world_is_hidden_from_others(self):
+        author = create_user("author")
+        secret = Extension.objects.create(
+            name_de="Geheim", identifier="secret-world", type="w"
+        )
+        World.objects.create(
+            name_de="Geheim",
+            slug="secret-world",
+            extension=secret,
+            visibility=World.Visibility.PRIVATE,
+            created_by=author,
+        )
+        for who, token, sees in (
+            ("outsider", self.outsider_token, False),
+            ("game master", self.gm_token, False),
+            ("staff", self.staff_token, False),
+            ("author", AccessToken.issue(author), True),
+            ("superuser", self.admin_token, True),
+        ):
+            with self.subTest(who=who):
+                self.scope.extensions.set([self.core, secret])
+                doc = self.read(self.scope_path, token=token)
+                self.assertEqual("secret-world" in doc["extensions"], sees)
+                self.assertEqual("secret-world" in doc["text"], sees)
+                self.scope.extensions.set([secret])
+                self.read(self.scope_path, token=token, expect_error=not sees)
+                for query in ("Fernrohr", "Sieht weit"):
+                    found = self.call("search", query=query, token=token, lang="de")
+                    self.assertEqual(self.scope_path in found, sees)
 
 
 class RulesObjectLinkTest(RulesObjectTestCase):

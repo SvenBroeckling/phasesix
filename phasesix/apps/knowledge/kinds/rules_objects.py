@@ -26,6 +26,7 @@ modifiers). Everything else is shared here:
 
 A type's module defines its spec, ``ObjectDoc`` subclass, ``patterns`` and
 searcher: ``items.py``, ``armory_objects.py`` (weapons, riot gear),
+``weapon_modification_objects.py``,
 ``spell_objects.py``, ``spell_template_objects.py``, ``template_objects.py``,
 ``body_modification_objects.py``, ``vehicle_objects.py`` (vehicles, vehicle
 types, vehicle machinery) and ``lineage_objects.py``.
@@ -97,7 +98,9 @@ EXTENSIONS_HINT = (
 )
 
 PROMPT_NOTES = """\
-Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
+Rules objects: weapons (/weapons/<id>.md), weapon modifications \
+(/weapon-modifications/<id>.md: what a character fits to a weapon, such as a \
+scope; canon only), riot gear (/riot-gear/<id>.md), \
 spells (/spells/<id>.md), spell templates (/spell-templates/<id>.md: the \
 modifications a character adds to its spells, such as another shape or more \
 range; canon only), templates (/templates/<id>.md), body \
@@ -106,7 +109,7 @@ modifications (/body-modifications/<id>.md), potion recipes \
 vehicles) with their types (/vehicle-types/<id>.md) and the machinery for \
 their mounts (/vehicle-machinery/<id>.md) and lineages (/lineages/<id>.md) \
 have documents like items: values, \
-child rows (a weapon's keywords, the modifiers of a template or spell template, \
+child rows (the keywords of a weapon or weapon modification, the modifiers of a template or spell template, \
 riot gear's protection, a body modification's socket locations, a recipe's \
 ingredients, a vehicle's protection, mounts and stations) as lists in the frontmatter, and `fields` when you may change \
 them. A recipe also says in which worlds it can be brewed and which \
@@ -663,6 +666,12 @@ def visible_objects(model, user):
     ).distinct()
 
 
+def readable_ids(model, user):
+    """The ids of the ``model`` objects ``user`` reads, for lists that link
+    only the documents open to the reader."""
+    return set(visible_objects(model, user).values_list("pk", flat=True))
+
+
 #: Whether ``user`` may change ``obj``, its child rows and its image
 #: (``homebrew.visibility.may_write_homebrew``, the rule foes use too).
 may_write = may_write_homebrew
@@ -744,8 +753,8 @@ def create_object(
     for name in spec.required:
         if name == "name" or fields.get(name) is not None:
             continue
-        if name in spec.choices:
-            choices = _names(spec.choices[name].objects(user))
+        if name in (choosable := {**spec.choices, **spec.many}):
+            choices = _names(choosable[name].objects(user))
             raise ValidationError(f"{name}: required; use a name or id of: {choices}")
         raise ValidationError(f"{name}: required")
     # Types (vehicle types) have no author.
@@ -953,10 +962,11 @@ def create_hint(spec, where, user, kind="homebrew"):
     """What an editor writes to a list of ``spec`` ``where`` (``"for the
     campaign"``) to create a ``kind`` one (homebrew or canon)."""
     required = list(spec.required)
+    choosable = {**spec.choices, **spec.many}
     choices = "".join(
-        f"; {name}: {_names(spec.choices[name].objects(user))}"
+        f"; {name}: {_names(choosable[name].objects(user))}"
         for name in required
-        if name in spec.choices and spec.choices[name].listed
+        if name in choosable and choosable[name].listed
     )
     choices += "".join(
         f"; {name}: {code_names(codes)}" for name, codes in spec.codes.items()

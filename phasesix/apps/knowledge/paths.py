@@ -24,6 +24,7 @@ from apps.knowledge.kinds import (
     spell_template_objects,
     template_objects,
     vehicle_objects,
+    weapon_modification_objects,
     world,
 )
 from apps.table_phasesix import docs as table_docs
@@ -43,6 +44,7 @@ urlpatterns = [
     *extensions.patterns,
     *items.patterns,
     *armory_objects.patterns,
+    *weapon_modification_objects.patterns,
     *spell_objects.patterns,
     *spell_template_objects.patterns,
     *template_objects.patterns,

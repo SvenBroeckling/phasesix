@@ -13,6 +13,8 @@ results, spent protection) and its installed machinery are its row's fields,
 as the sheet has no vehicle controls yet (VH3).
 """
 
+from functools import cached_property
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import get_language
@@ -51,7 +53,12 @@ from apps.knowledge.kinds.character_relations import (
     catalog_object,
     relation_patterns,
 )
-from apps.knowledge.kinds.rules_objects import Choice, RowList
+from apps.knowledge.kinds.rules_objects import (
+    Choice,
+    RowList,
+    object_link,
+    readable_ids,
+)
 from apps.rules.models import filter_for_extensions
 from apps.vehicles.models import VehicleMount
 from apps.vehicles.rules import uses_fuel
@@ -110,6 +117,15 @@ class WeaponsRelation(GearRelation):
     def rows(self, character):
         return super().rows(character).with_weapon()
 
+    @cached_property
+    def readable_modifications(self):
+        """The ids of the modifications whose documents ``user`` may read."""
+        return readable_ids(WeaponModification, self.user)
+
+    def modification_link(self, mod):
+        """The path of ``mod``'s document, None if it is closed to the reader."""
+        return object_link(mod) if mod.pk in self.readable_modifications else None
+
     def modification_choices(self, row):
         """The modifications of the sheet's modal for ``row``'s weapon."""
         return (
@@ -127,6 +143,7 @@ class WeaponsRelation(GearRelation):
             f"{mod.pk} ({mod}, {mod.type}"
             + (", one per weapon" if mod.type.unique_equip else "")
             + f", {price_text(mod)})"
+            + (f": {path}" if (path := self.modification_link(mod)) else "")
             for mod in self.modification_choices(row)
         )
         return {
@@ -171,6 +188,16 @@ class WeaponsRelation(GearRelation):
             "condition": row.condition,
             "modifications": [str(mod) for mod in row.modifications.all()],
         }
+
+    def row_body(self, row):
+        """The weapon's modifications, linked where the reader may read them."""
+        lines = [
+            f"* [{mod}]({path})"
+            if (path := self.modification_link(mod))
+            else f"* {mod}"
+            for mod in row.modifications.all()
+        ]
+        return "## Modifications\n\n" + "\n".join(lines) if lines else ""
 
 
 class ArmorRelation(GearRelation):

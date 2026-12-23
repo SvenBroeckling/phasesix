@@ -23,7 +23,7 @@ from apps.knowledge.kinds.character_relations import (
     catalog_object,
     relation_patterns,
 )
-from apps.knowledge.kinds.rules_objects import visible_objects
+from apps.knowledge.kinds.rules_objects import readable_ids
 from apps.magic.models import SpellTemplate
 
 
@@ -95,8 +95,7 @@ class SpellTemplatesRelation(Relation):
     @cached_property
     def readable_ids(self):
         """The ids of the templates whose documents ``user`` may read."""
-        templates = visible_objects(SpellTemplate, self.user)
-        return set(templates.values_list("pk", flat=True))
+        return readable_ids(SpellTemplate, self.user)
 
     def catalog_link(self, obj):
         """None for a template of a world the reader may not see: a character's
