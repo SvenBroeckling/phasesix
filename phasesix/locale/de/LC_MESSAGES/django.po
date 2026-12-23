@@ -3233,6 +3233,19 @@ msgstr ""
 "Der Gegner konnte nicht hinzugefügt werden. Lade die Seite neu und versuche "
 "es noch einmal."
 
+#: apps/homebrew/forms.py
+msgid "What it looks like, where it comes from and what story it has."
+msgstr "Wie es aussieht, woher es kommt und welche Geschichte es hat."
+
+#: apps/homebrew/forms.py
+msgid ""
+"What it does in play that its values don't already say, such as tests, bonus "
+"dice, conditions or how long an effect lasts. May stay empty."
+msgstr ""
+"Was es im Spiel bewirkt, soweit es nicht schon in seinen Werten steht, zum "
+"Beispiel Proben, Bonuswürfel, Zustände oder wie lange eine Wirkung anhält. "
+"Das Feld darf leer bleiben."
+
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:19
 #: apps/characters/templates/characters/_actions.html:9
 #: apps/characters/templates/characters/_actions.html:11

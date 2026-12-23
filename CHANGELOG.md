@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Homebrew
+- The forms for homebrew weapons, riot gear and items say what belongs in the description (looks,
+  origin, story) and what in the rules (what it does in play, such as tests, bonus dice or
+  conditions). This holds for new homebrew, for editing it in the campaign, for the plot lore of a
+  master plot and for the review on the curators desk.
+
 ### Rules
 - A spell that lasts exactly 1 shows its unit in the singular, such as "1 hour" instead of
   "1 hours". This holds on the cards, the detail page, the character sheet and its PDF, and in the

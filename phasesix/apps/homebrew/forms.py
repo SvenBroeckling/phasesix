@@ -34,6 +34,24 @@ from apps.worlds.models import Language
 #: plot (the register, a scene's foe picker), so new homebrew starts hidden.
 PLACE_PLOT = "plot"
 
+#: What belongs in the description and what in the rules of a weapon, riot gear
+#: or an item. By form field, the English ones for the forms built from these
+#: (``get_homebrew_review_form_class``).
+GEAR_DESCRIPTION_HELP_TEXT = _(
+    "What it looks like, where it comes from and what story it has."
+)
+GEAR_RULES_HELP_TEXT = _(
+    "What it does in play that its values don't already say, such as tests, "
+    "bonus dice, conditions or how long an effect lasts. May stay empty."
+)
+GEAR_HELP_TEXTS = {
+    "description_de": GEAR_DESCRIPTION_HELP_TEXT,
+    "description_en": GEAR_DESCRIPTION_HELP_TEXT,
+    "rules_de": GEAR_RULES_HELP_TEXT,
+    "rules_en": GEAR_RULES_HELP_TEXT,
+}
+GEAR_WIDGETS = {name: forms.Textarea(attrs={"rows": 4}) for name in GEAR_HELP_TEXTS}
+
 
 class CreateHomebrewForm(forms.ModelForm):
     """Create homebrew for a character, or for a campaign without one.
@@ -161,9 +179,11 @@ class CreateItemForm(CreateHomebrewForm):
             "image",
         ]
         help_texts = {
+            **GEAR_HELP_TEXTS,
             "charges": _("Leave blank for non-chargeable items"),
             "is_container": _("Check if this item can hold other items"),
         }
+        widgets = GEAR_WIDGETS
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -204,6 +224,8 @@ class CreateRiotGearForm(CreateHomebrewForm):
             "concealment",
             "image",
         ]
+        help_texts = GEAR_HELP_TEXTS
+        widgets = GEAR_WIDGETS
 
     def save(self, commit=True):
         riot_gear = super().save(commit=commit)
@@ -239,6 +261,8 @@ class CreateWeaponForm(CreateHomebrewForm):
             "price",
             "image",
         ]
+        help_texts = GEAR_HELP_TEXTS
+        widgets = GEAR_WIDGETS
 
     def save(self, commit=True):
         weapon = super().save(commit=commit)
