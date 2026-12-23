@@ -71,6 +71,7 @@ class WeaponAdmin(ModelAdmin):
                         "description_de",
                         "description_en",
                     ),
+                    ("rules_de", "rules_en"),
                     ("image", "image_copyright", "image_copyright_url"),
                 )
             },
@@ -172,6 +173,7 @@ class RiotGearAdmin(ModelAdmin):
                     ("shield_cover",),
                     ("concealment", "encumbrance"),
                     ("description_de", "description_en"),
+                    ("rules_de", "rules_en"),
                     ("image", "image_copyright", "image_copyright_url"),
                 )
             },
@@ -316,7 +318,14 @@ class ItemAdmin(ModelAdmin):
         "extensions",
     )
     filter_horizontal = ("extensions", "brewing_effects")
-    search_fields = ("name_de", "name_en", "description_de", "description_en")
+    search_fields = (
+        "name_de",
+        "name_en",
+        "description_de",
+        "description_en",
+        "rules_de",
+        "rules_en",
+    )
     fieldsets = [
         (
             None,
@@ -328,6 +337,7 @@ class ItemAdmin(ModelAdmin):
                     ("usable_in_combat", "is_container"),
                     "extensions",
                     ("description_en", "description_de"),
+                    ("rules_en", "rules_de"),
                     ("skill", "attribute", "knowledge"),
                     "brewing_effects",
                     "dice_roll_string",

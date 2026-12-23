@@ -150,6 +150,7 @@ class CreateItemForm(CreateHomebrewForm):
         fields = [
             "name_de",
             "description_de",
+            "rules_de",
             "rarity",
             "type",
             "weight",
@@ -196,6 +197,7 @@ class CreateRiotGearForm(CreateHomebrewForm):
             "name_de",
             "type",
             "description_de",
+            "rules_de",
             "encumbrance",
             "weight",
             "price",
@@ -229,6 +231,7 @@ class CreateWeaponForm(CreateHomebrewForm):
         fields = [
             "name_de",
             "description_de",
+            "rules_de",
             "type",
             "is_hand_to_hand_weapon",
             "is_throwing_weapon",

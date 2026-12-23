@@ -115,6 +115,8 @@ class PlotLoreTestCase(TestCase):
         cls.item = make_lore(
             Item.objects.create(
                 name_de="Moorlaterne",
+                rules_de="Zeigt Geister.",
+                rules_en="Shows ghosts.",
                 type=ItemType.objects.create(name_de="Werkzeug"),
                 weight=1,
                 price=1,
@@ -286,6 +288,9 @@ class AdoptLoreTests(PlotLoreTestCase):
         self.assertEqual(template.variant_of, lineage)
         self.assertEqual(lineage.rules_de, "Atmet nicht.")
         item = Item.objects.get(homebrew_campaign=campaign)
+        self.assertEqual(
+            (item.rules_de, item.rules_en), ("Zeigt Geister.", "Shows ghosts.")
+        )
         recipe = Recipe.objects.get(homebrew_campaign=campaign)
         self.assertEqual(recipe.recipeingredient_set.get().ingredient, item)
         # Lore child rows are not copied twice.

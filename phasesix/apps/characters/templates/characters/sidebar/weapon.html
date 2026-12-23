@@ -76,6 +76,13 @@
     </div>
   {% endif %}
 
+  {% if object.weapon.rules %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Rules" %}</h3>
+      <div class="sidebar-prose">{% wiki_markup object.weapon.rules object.weapon %}</div>
+    </section>
+  {% endif %}
+
   {% if object.modified_keywords %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Keywords" %}</h3>

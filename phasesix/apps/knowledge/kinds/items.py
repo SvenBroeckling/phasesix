@@ -32,22 +32,23 @@ from apps.knowledge.kinds.rules_objects import (
 )
 
 PROMPT_NOTES = """\
-Items: an item document (/items/<id>.md) has a name and a description in \
-German and English, game values and an image in slot `main`. Create a \
+Items: an item document (/items/<id>.md) has a name, a description and \
+rules in German and English, game values and an image in slot `main`. Create a \
 homebrew item as game master for your campaign by writing to \
 /campaigns/<slug>/items/, or for a character you may edit by writing to \
 /characters/<slug>/homebrew-items/ (it also belongs to the character's \
 campaign). A master plot's own items are its plot lore: create them by \
 writing to /plots/<id>/items/. Search for an existing item before you create \
 one. Write the \
-name and description with lang="de", then write the item's path again \
+name, description and rules with lang="de", then write the item's path again \
 with lang="en", and upload its image. A new item is not given to anyone: \
 add it to a character by writing {"id": <item id>} to the character's \
 items list. A homebrew item is changed by the campaign's game master, and by its creator while they may still edit the character it was made for."""
 
 ITEM_FIELDS = {
     "name": "The item's name.",
-    "description": "What the item is and does, as Markdown.",
+    "description": "What the item is, as Markdown.",
+    "rules": "What the item does in the rules, beyond its values, as Markdown.",
     "type": "The item type, by name or id.",
     "rarity": "The rarity, by code or name.",
     "weight": "Weight in kg, 0 to 9999.99.",
@@ -56,7 +57,7 @@ ITEM_FIELDS = {
     "charges": "Charges of a chargeable item, 0 to 1000, or null.",
     "is_container": "true if the item can hold other items.",
 }
-ITEM_TRANSLATED = ("name", "description")
+ITEM_TRANSLATED = ("name", "description", "rules")
 ITEM_RANGES = {"concealment": (0, 100), "charges": (0, 1000)}
 
 
@@ -78,6 +79,7 @@ ITEM = ObjectSpec(
     singular="item",
     fields=ITEM_FIELDS,
     translated=ITEM_TRANSLATED,
+    sections=("rules",),
     choices={"type": everything(ItemType)},
     codes={"rarity": RARITY_CHOICES},
     ranges=ITEM_RANGES,

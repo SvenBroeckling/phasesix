@@ -110,6 +110,13 @@
     </div>
   {% endif %}
 
+  {% if object.item.rules %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Rules" %}</h3>
+      <div class="sidebar-prose">{% wiki_markup object.item.rules object.item %}</div>
+    </section>
+  {% endif %}
+
   <dl class="sidebar-facts">
     <div class="sidebar-fact">
       <dt><i class="fas fa-angle-double-right fa-fw" aria-hidden="true"></i> {% trans 'Type' %}</dt>

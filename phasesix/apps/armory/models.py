@@ -31,6 +31,11 @@ RARITY_CHOICES = (
     ("l", _("Legendary")),
 )
 
+#: Help of the field ``rules`` of weapons, riot gear and items.
+RULES_HELP_TEXT = _(
+    "What it does in the rules, apart from its values. Leave blank if there is nothing."
+)
+
 
 class ItemTypeQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
@@ -102,6 +107,9 @@ class Item(
 
     name = models.CharField(_("name"), max_length=256)
     description = models.TextField(_("description"), blank=True, null=True)
+    rules = models.TextField(
+        _("rules"), help_text=RULES_HELP_TEXT, blank=True, null=True
+    )
 
     type = models.ForeignKey(ItemType, verbose_name=_("type"), on_delete=models.CASCADE)
     is_container = models.BooleanField(_("is container"), default=False)
@@ -159,7 +167,7 @@ class Item(
     )
 
     class Meta:
-        translate = ("name", "description")
+        translate = ("name", "description", "rules")
         verbose_name = _("item")
         verbose_name_plural = _("items")
 
@@ -174,6 +182,7 @@ class Item(
             ],
             "name": self.name,
             "description": self.description,
+            "rules": self.rules,
             "type": self.type.name,
             "is_container": self.is_container,
             "weight": self.weight,
@@ -299,6 +308,9 @@ class Weapon(
 
     name = models.CharField(_("name"), max_length=256)
     description = models.TextField(_("description"), blank=True, null=True)
+    rules = models.TextField(
+        _("rules"), help_text=RULES_HELP_TEXT, blank=True, null=True
+    )
 
     attack_modes = models.ManyToManyField(AttackMode, verbose_name=_("attack modes"))
 
@@ -321,7 +333,7 @@ class Weapon(
     )
 
     class Meta:
-        translate = ("name", "description")
+        translate = ("name", "description", "rules")
         verbose_name = _("weapon")
         verbose_name_plural = _("weapons")
 
@@ -338,6 +350,7 @@ class Weapon(
             "is_throwing_weapon": self.is_throwing_weapon,
             "name": self.name,
             "description": self.description,
+            "rules": self.rules,
             "attack_modes": [a.name for a in self.attack_modes.all()],
             # The modes with their rules (RB4): name, extra dice, capacity, crits.
             "attack_mode_details": [
@@ -606,6 +619,9 @@ class RiotGear(
     )
     name = models.CharField(_("name"), max_length=256)
     description = models.TextField(_("description"), blank=True, null=True)
+    rules = models.TextField(
+        _("rules"), help_text=RULES_HELP_TEXT, blank=True, null=True
+    )
 
     type = models.ForeignKey(
         RiotGearType, verbose_name=_("type"), on_delete=models.CASCADE
@@ -619,7 +635,7 @@ class RiotGear(
     price = models.DecimalField(_("price"), decimal_places=2, max_digits=8)
 
     class Meta:
-        translate = ("name", "description")
+        translate = ("name", "description", "rules")
         verbose_name = _("riot gear")
         verbose_name_plural = _("riot gear")
 
@@ -650,6 +666,7 @@ class RiotGear(
             ],
             "name": self.name,
             "description": self.description,
+            "rules": self.rules,
             "type": self.type.name,
             "shield_cover": self.shield_cover,
             "encumbrance": self.encumbrance,

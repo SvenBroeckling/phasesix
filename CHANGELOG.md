@@ -10,11 +10,18 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The English names of the values a template, quirk, body modification or riot gear changes start
   with a capital, as attributes and skills do: "Rerolls", "Max arcana", "Bonus dice". So do
   "Active" and "Passive" for body modifications.
+- Weapons, armour and items have a field for their rules, apart from the description. The rules
+  show wherever the description does: on the cards, the detail pages, the character sheet and its
+  sidebars. The search finds them, and the homebrew forms have a field for them.
 
 ### MCP
 - Modifiers are listed with these names. The lower-case ones still work when written.
+- The documents of weapons, riot gear and items have a writable field `rules` in German and
+  English. It is shown as a section of its own below the description.
 
 ### API
+- The rulebook export has `rules` beside `description` for weapons, riot gear and items, and
+  `ingredient_rules` beside `ingredient_description` for the ingredients of a recipe.
 - The rulebook export gives the names of these values in `modifiers` and the `activation` of a body
   modification with a capital in English.
 

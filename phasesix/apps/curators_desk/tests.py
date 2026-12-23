@@ -859,6 +859,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.master_element = self.master.plotelement_set.get()
         self.lore_item = Item.objects.create(
             name_de="Manor key",
+            rules_de="Opens the [[manor|Manor]].",
             type=ItemType.objects.create(name_de="Keys"),
             weight=0,
             price=0,
@@ -941,9 +942,19 @@ class MasterPlotCuratorsDeskTests(TestCase):
                     kwargs={"pk": npc.pk, "fragment_template": fragment},
                 )
                 self.assertEqual(self.client.get(url).status_code, 200)
-        # The item sidebar opens the master's own lore only.
+        # The item sidebar shows the item's rules and opens the master's own
+        # lore only.
         from apps.armory.models import Item
 
+        url = reverse(
+            "plots:xhr_master_plot_sidebar",
+            kwargs={
+                "plot_pk": self.master.pk,
+                "kind": "item",
+                "pk": self.lore_item.pk,
+            },
+        )
+        self.assertContains(self.client.get(url), "Opens the Manor.")
         foreign = Item.objects.create(
             name_de="Campaign key",
             type=self.lore_item.type,

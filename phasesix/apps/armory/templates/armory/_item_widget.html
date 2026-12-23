@@ -30,6 +30,7 @@
     <div class="item-card-description">
       {% wiki_markup item.description|to_first_linebreak item %}
     </div>
+    {% if item.rules %}<div class="catalog-card-rules">{% wiki_markup item.rules item %}</div>{% endif %}
     {% include "homebrew/_made_by_label.html" with creator=item.created_by extra_class="mt-2" %}
 
     <div class="item-card-meta">

@@ -111,6 +111,7 @@ class DumpApiViewRecipeTests(TestCase):
             name_en="Moon herb",
             description_de="Silbrige Blätter",
             description_en="Silver leaves",
+            rules_en="Heals one wound.",
             type=item_type,
             weight=Decimal("0.10"),
             price=Decimal("3.00"),
@@ -185,6 +186,7 @@ class DumpApiViewRecipeTests(TestCase):
                                     "ingredient": "Moon herb",
                                     "ingredient_type": "Herb",
                                     "ingredient_description": "Silver leaves",
+                                    "ingredient_rules": "Heals one wound.",
                                     "quantity": 3,
                                     "unit": "Pinch",
                                 }
@@ -1074,7 +1076,14 @@ class DumpApiViewRulesExportTests(TestCase):
         from apps.armory.models import AttackMode
 
         rifles = WeaponType.objects.create(name_en="Rifles")
-        rifle = Weapon.objects.create(name_en="Rifle", type=rifles, weight=4, price=5)
+        rifle = Weapon.objects.create(
+            name_en="Rifle",
+            description_en="Long barrel.",
+            rules_en="Jams on a critical failure.",
+            type=rifles,
+            weight=4,
+            price=5,
+        )
         rifle.extensions.add(self.core)
         rifle.attack_modes.add(
             AttackMode.objects.create(
@@ -1083,7 +1092,12 @@ class DumpApiViewRulesExportTests(TestCase):
             AttackMode.objects.create(name_en="Single shot", dice_bonus=0),
         )
 
-        details = self.dump("weapons")["Rifle"]["attack_mode_details"]
+        dumped = self.dump("weapons")["Rifle"]
+        self.assertEqual(
+            (dumped["description"], dumped["rules"]),
+            ("Long barrel.", "Jams on a critical failure."),
+        )
+        details = dumped["attack_mode_details"]
 
         self.assertEqual(
             sorted(details, key=lambda mode: mode["name"]),

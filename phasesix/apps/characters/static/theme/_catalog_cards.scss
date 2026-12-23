@@ -148,6 +148,21 @@
   }
 }
 
+// The rules of a weapon, armour or item on its card, apart from the description.
+.catalog-card-rules {
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.5);
+  background: rgba(var(--bs-primary-rgb), 0.045);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
 .catalog-card-meta {
   display: flex;
   flex-wrap: wrap;
