@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.utils import translation
 
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
 from apps.rules.models import (
@@ -8,6 +9,47 @@ from apps.rules.models import (
     TemplateCategory,
     TemplateModifier,
 )
+
+
+class SpellDurationUnitTests(TestCase):
+    def test_the_unit_is_singular_after_exactly_one(self):
+        names = {
+            "actions": ("action", "actions", "Aktion", "Aktionen"),
+            "rounds": ("round", "rounds", "Runde", "Runden"),
+            "seconds": ("second", "seconds", "Sekunde", "Sekunden"),
+            "minutes": ("minute", "minutes", "Minute", "Minuten"),
+            "hours": ("hour", "hours", "Stunde", "Stunden"),
+            "days": ("day", "days", "Tag", "Tage"),
+            "nights": ("night", "nights", "Nacht", "Nächte"),
+            "weeks": ("week", "weeks", "Woche", "Wochen"),
+            "months": ("month", "months", "Monat", "Monate"),
+            "years": ("year", "years", "Jahr", "Jahre"),
+        }
+        self.assertEqual(list(names), [code for code, _ in BaseSpell.DURATION_UNITS])
+        for code, (one, many, eine, viele) in names.items():
+            for duration, en, de in (
+                ("1", one, eine),
+                (" 1 ", one, eine),
+                ("1-3", many, viele),
+                ("1W6", many, viele),
+                ("10", many, viele),
+            ):
+                spell = BaseSpell(
+                    duration_de=duration, duration_en=duration, duration_unit=code
+                )
+                for lang, name in (("en", en), ("de", de)):
+                    with (
+                        self.subTest(code=code, duration=duration, lang=lang),
+                        translation.override(lang),
+                    ):
+                        self.assertEqual(spell.duration_unit_name, name)
+
+        # The duration is translated: the one of the active language counts.
+        spell = BaseSpell(duration_de="1", duration_en="1D6", duration_unit="hours")
+        for lang, name in (("en", "hours"), ("de", "Stunde")):
+            with self.subTest(lang=lang), translation.override(lang):
+                self.assertEqual(spell.duration_unit_name, name)
+        self.assertIsNone(BaseSpell(duration_de="1").duration_unit_name)
 
 
 class BaseSpellDetailViewTests(TestCase):

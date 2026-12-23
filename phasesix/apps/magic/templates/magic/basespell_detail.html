@@ -53,7 +53,7 @@
   <div class="material-detail-stat">
     <span class="material-detail-stat-label"><i class="far fa-clock" aria-hidden="true"></i>{% trans "Duration" %}</span>
     <span class="material-detail-stat-value">
-      {% if object.duration %}{{ object.duration }} <small>{{ object.get_duration_unit_display }}</small>{% else %}{% trans "Instant" %}{% endif %}
+      {% if object.duration %}{{ object.duration }} <small>{{ object.duration_unit_name }}</small>{% else %}{% trans "Instant" %}{% endif %}
     </span>
   </div>
   <div class="material-detail-stat">

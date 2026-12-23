@@ -6,6 +6,8 @@ spell points. A spell template is added to one of the character's spells,
 like the spell sidebar's "Add Modification"; the sheet cannot remove one.
 """
 
+from functools import cached_property
+
 from django.core.exceptions import ValidationError
 from django.utils.translation import get_language
 
@@ -21,6 +23,7 @@ from apps.knowledge.kinds.character_relations import (
     catalog_object,
     relation_patterns,
 )
+from apps.knowledge.kinds.rules_objects import visible_objects
 from apps.magic.models import SpellTemplate
 
 
@@ -89,6 +92,17 @@ class SpellTemplatesRelation(Relation):
     model = CharacterSpellTemplate
     catalog_field = "spell_template"
 
+    @cached_property
+    def readable_ids(self):
+        """The ids of the templates whose documents ``user`` may read."""
+        templates = visible_objects(SpellTemplate, self.user)
+        return set(templates.values_list("pk", flat=True))
+
+    def catalog_link(self, obj):
+        """None for a template of a world the reader may not see: a character's
+        sheet names it, but its document is closed to them."""
+        return super().catalog_link(obj) if obj.pk in self.readable_ids else None
+
     def spells_link(self, character):
         return SpellsRelation().index_link(character)
 
@@ -153,7 +167,10 @@ class SpellTemplatesRelation(Relation):
         return f"spell points {obj.spell_point_cost}"
 
     def describe_row(self, row):
-        return f"on {row.character_spell.name}"
+        path = self.catalog_link(row.spell_template)
+        return f"on {row.character_spell.name}" + (
+            f"; document: {path}" if path else ""
+        )
 
     def row_values(self, row):
         return {

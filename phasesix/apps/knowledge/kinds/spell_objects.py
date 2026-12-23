@@ -37,7 +37,10 @@ SPELL = ObjectSpec(
         "arcana_cost": "Arcana to cast it, 0 to 10000.",
         "range": "Range in meters, 0 to 100000.",
         "actions": "Actions to cast it, 0 to 10000.",
-        "duration": "How long it lasts, as text (e.g. a number).",
+        "duration": (
+            "How long it lasts, as text (e.g. a number); with exactly 1 the unit "
+            "is shown in the singular."
+        ),
         "duration_unit": "The unit of the duration, by code or name, or null.",
         "needs_concentration": "true if it needs concentration.",
         "is_ritual": "true for a ritual.",
@@ -52,6 +55,7 @@ SPELL = ObjectSpec(
         "shape": everything(SpellShape),
     },
     codes={"duration_unit": BaseSpell._meta.get_field("duration_unit").choices},
+    code_synonyms={"duration_unit": BaseSpell.DURATION_UNITS_SINGULAR},
     ranges={
         "spell_point_cost": (0, 1000),
         "arcana_cost": (0, 10000),
@@ -72,9 +76,7 @@ SPELL = ObjectSpec(
         "range": spell.range,
         "actions": spell.actions,
         "duration": " ".join(
-            str(part)
-            for part in (spell.duration, spell.get_duration_unit_display())
-            if part
+            str(part) for part in (spell.duration, spell.duration_unit_name) if part
         )
         or None,
         "concentration": "yes" if spell.needs_concentration else None,

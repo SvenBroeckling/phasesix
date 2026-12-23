@@ -11037,6 +11037,56 @@ msgstr "Monate"
 msgid "years"
 msgstr "Jahre"
 
+#: apps/magic/models.py:137
+msgctxt "spell duration"
+msgid "action"
+msgstr "Aktion"
+
+#: apps/magic/models.py:138
+msgctxt "spell duration"
+msgid "round"
+msgstr "Runde"
+
+#: apps/magic/models.py:139
+msgctxt "spell duration"
+msgid "second"
+msgstr "Sekunde"
+
+#: apps/magic/models.py:140
+msgctxt "spell duration"
+msgid "minute"
+msgstr "Minute"
+
+#: apps/magic/models.py:141
+msgctxt "spell duration"
+msgid "hour"
+msgstr "Stunde"
+
+#: apps/magic/models.py:142
+msgctxt "spell duration"
+msgid "day"
+msgstr "Tag"
+
+#: apps/magic/models.py:143
+msgctxt "spell duration"
+msgid "night"
+msgstr "Nacht"
+
+#: apps/magic/models.py:144
+msgctxt "spell duration"
+msgid "week"
+msgstr "Woche"
+
+#: apps/magic/models.py:145
+msgctxt "spell duration"
+msgid "month"
+msgstr "Monat"
+
+#: apps/magic/models.py:146
+msgctxt "spell duration"
+msgid "year"
+msgstr "Jahr"
+
 #: apps/magic/models.py:144 apps/magic/models.py:300
 msgid "spell point cost"
 msgstr "Zauberpunkte Kosten"

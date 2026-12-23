@@ -284,7 +284,7 @@ def _extension_values(character):
                     spell.power,
                     spell.range,
                     spell.actions,
-                    _join([spell.duration, spell.get_duration_unit_display], " "),
+                    _join([spell.duration, spell.duration_unit_name], " "),
                     "x" if spell.needs_concentration else "",
                     _join(st for st in spell.characterspelltemplate_set.all()),
                 ]

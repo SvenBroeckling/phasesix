@@ -220,7 +220,7 @@ class Relation:
 
     def catalog_link(self, obj):
         """The path of ``obj``'s own document (``rules_objects.object_link``:
-        items, weapons, riot gear, spells, templates, body modifications), or
+        items, weapons, riot gear, spells, spell templates, templates, body modifications), or
         ``None`` without one."""
         from apps.knowledge.kinds.rules_objects import object_link
 

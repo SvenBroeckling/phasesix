@@ -447,7 +447,11 @@ class DumpApiViewWorldScopingTests(TestCase):
         category = SpellTemplateCategory.objects.create(name_en="Form")
         for name, extension in (("Lizard bolt", self.tirakan), ("Dread", self.horror)):
             BaseSpell.objects.create(
-                name_en=name, rules_en="-", **spell_fields
+                name_en=name,
+                rules_en="-",
+                duration_en="1",
+                duration_unit="hours",
+                **spell_fields,
             ).extensions.add(extension)
             SpellTemplate.objects.create(
                 name_en=f"{name} form", category=category
@@ -470,6 +474,8 @@ class DumpApiViewWorldScopingTests(TestCase):
                 self.assertEqual(dumped, templates if spells else {})
         # Spells and spell templates list their extensions, as items do.
         spell = self.dump("tirakan", model="spells").json()[0]["objects"][0]
+        # The unit comes apart from the duration, in its number.
+        self.assertEqual((spell["duration"], spell["duration_unit"]), ("1", "hour"))
         template = self.dump("tirakan", model="spell_templates").json()[0]
         for dumped in (spell, template["objects"][0]):
             self.assertEqual(

@@ -10,6 +10,7 @@ from apps.magic.models import (
 )
 from apps.potions.models import Recipe, RecipeCategory, RecipeDifficulty
 from apps.rules.models import Template, TemplateCategory, TemplateModifier
+from apps.worlds.models import World
 
 
 class SpellsTest(CharacterTestCase):
@@ -93,9 +94,18 @@ class SpellsTest(CharacterTestCase):
     def test_spell_templates_modify_a_spell_of_the_character(self):
         spell = self.pc.characterspell_set.create(spell=self.spark)
         other = self.other_pc.characterspell_set.create(spell=self.spark)
+        setting = World.objects.create(
+            name_de="Welt",
+            slug="magic-world",
+            extension=self.world,
+            visibility=World.Visibility.PUBLIC,
+        )
         index = self.path("spell-templates")
         available = self.call("read", path=self.path("spell-templates", "available.md"))
-        self.assertIn(f"* Wide - id {self.wide.pk}; spell points 1", available)
+        document = f"/spell-templates/{self.wide.pk}.md"
+        self.assertIn(
+            f"* [Wide]({document}) - id {self.wide.pk}; spell points 1", available
+        )
         self.assertNotIn("Alien", available)
 
         for fields, message in (
@@ -109,7 +119,13 @@ class SpellsTest(CharacterTestCase):
         path = self.write(index, {"id": self.wide.pk, "spell": spell.pk})
         row = spell.characterspelltemplate_set.get()
         self.assertEqual(path, self.path("spell-templates", f"{row.pk}.md"))
-        self.assertIn("on Spark", self.call("read", path=index))
+        self.assertIn(f"on Spark; document: {document}", self.call("read", path=index))
+        self.assertIn(f'catalog: "{document}"', self.call("read", path=path))
+        # In a world the reader may not see, the document is closed: no link.
+        setting.visibility = World.Visibility.PRIVATE
+        setting.save()
+        self.assertNotIn("document:", self.call("read", path=index))
+        self.assertNotIn("catalog:", self.call("read", path=path))
         self.assertIn(
             'spell_templates: ["Wide"]',
             self.call("read", path=self.path("spells", f"{spell.pk}.md")),

@@ -57,6 +57,11 @@ list offers them; homebrew items are listed per campaign \
 (/campaigns/<slug>/items/), per character \
 (/characters/<slug>/homebrew-items/) and per master plot \
 (/plots/<id>/items/, its plot lore).
+- Spells (/spells/<id>.md) are what characters cast, spell templates \
+(/spell-templates/<id>.md) the modifications they add to them. A character's \
+spells and spell-templates lists offer them, and search finds them. \
+Superusers create spell templates in \
+/extensions/<identifier>/spell-templates/index.md.
 - A virtual table (/tables/<id>.md) is where the group plays: \
 {api.docs.TABLE_HOLDS}; a battlemap's fog of war can hide what the party \
 hasn't explored yet. Only the game master reads and builds it; the \

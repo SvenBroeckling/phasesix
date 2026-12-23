@@ -73,7 +73,7 @@
         <i class="fas fa-hourglass fa-fw" aria-hidden="true"></i>
         <span class="sidebar-fact-text">{% trans 'Duration' %}{% if object.needs_concentration %}<span class="sidebar-fact-note">{% trans "Needs concentration" %}</span>{% endif %}</span>
       </dt>
-      <dd>{{ object.duration|default:t_duration }}{% if object.duration %} {{ object.get_duration_unit_display }}{% endif %}</dd>
+      <dd>{{ object.duration|default:t_duration }}{% if object.duration %} {{ object.duration_unit_name }}{% endif %}</dd>
     </div>
   </dl>
 

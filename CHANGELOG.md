@@ -6,6 +6,23 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- A spell that lasts exactly 1 shows its unit in the singular, such as "1 hour" instead of
+  "1 hours". This holds on the cards, the detail page, the character sheet and its PDF, and in the
+  rulebook.
+
+### MCP
+- Spell templates, the modifications for spells, have documents of their own at
+  `/spell-templates/<id>.md`, with their rules, spell points, category, quote and modifiers in
+  German and English. Superusers can change them and create new ones in
+  `/extensions/<identifier>/spell-templates/index.md`. The lists on a character link to them, and
+  the search finds them.
+- The unit of a spell's duration can also be written in the singular ("hour", "Stunde").
+
+### API
+- The rulebook export gives `duration_unit` in the singular when `duration` is exactly 1. Both
+  stay separate keys.
+
 ## [0.25.0] - 2026-12-23
 
 ### Rules

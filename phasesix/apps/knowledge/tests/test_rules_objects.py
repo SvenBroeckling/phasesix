@@ -23,7 +23,15 @@ from apps.knowledge.docs import read_frontmatter
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_data import DataTestCase
 from apps.knowledge.tests.utils import create_plot, create_user
-from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
+from apps.magic.models import (
+    BaseSpell,
+    SpellOrigin,
+    SpellShape,
+    SpellTemplate,
+    SpellTemplateCategory,
+    SpellType,
+    SpellVariant,
+)
 from apps.potions.models import (
     Recipe,
     RecipeCategory,
@@ -492,6 +500,204 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         self.assertEqual(response.status_code, 403)
         response = self.upload(self.path("riot-gear", "core"), token=self.admin_token)
         self.assertEqual(response.status_code, 200)
+
+    def test_a_duration_of_one_has_its_unit_in_the_singular(self):
+        path = self.path("spells")
+        spell = self.objects["spells"][1]
+        for unit in ("hours", "hour", "Stunde", "Stunden"):
+            with self.subTest(unit=unit):
+                self.write(path, {"duration": "1", "duration_unit": unit})
+                spell.refresh_from_db()
+                self.assertEqual(spell.duration_unit, "hours")
+        self.write(path, {"duration": "1"}, lang="de")
+        self.assertIn("* duration: 1 hour\n", self.read(path)["text"])
+        self.assertIn("* duration: 1 Stunde\n", self.read(path, lang="de")["text"])
+        self.assertIn("hours (hours)", self.read(path)["fields"]["duration_unit"])
+
+
+class SpellTemplateDocumentTest(RulesObjectTestCase):
+    """Spell templates have no homebrew: superusers write them, everyone reads
+    them except those of worlds they may not see."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.form = SpellTemplateCategory.objects.create(name_de="Form", name_en="Shape")
+        cls.cone = SpellShape.objects.create(name_de="Kegel", name_en="Cone")
+        cls.wide = SpellTemplate.objects.create(name_de="Weit", category=cls.form)
+        cls.wide.extensions.add(cls.core)
+        cls.wide_path = f"/spell-templates/{cls.wide.pk}.md"
+        cls.where = f"/extensions/{cls.core.identifier}/spell-templates/"
+
+    def test_a_superuser_creates_and_writes_all_fields_in_both_languages(self):
+        self.assertIn(
+            "Write here to create a canon spell template",
+            self.call("read", path=self.where, token=self.admin_token),
+        )
+        path = self.write(
+            self.where,
+            {
+                "name": "Kegelform",
+                "rules": "Wirkt als Kegel.",
+                "category": "Form",
+                "spell_point_cost": 2,
+                "quote": "Weg da!",
+                "quote_author": "Ada",
+                "modifiers": [
+                    {"attribute": "Reichweite", "attribute_modifier": -5},
+                    {
+                        "shape_change": "Kegel",
+                        "type_change": "Feuer",
+                        "variant_change": self.bolt.pk,
+                    },
+                ],
+            },
+            token=self.admin_token,
+            lang="de",
+        ).removeprefix("Saved ")
+        self.assertRegex(path, r"^/spell-templates/\d+\.md$")
+        self.write(
+            path,
+            {"name": "Cone form", "rules": "Works as a cone."},
+            token=self.admin_token,
+        )
+        for lang, title, rules, category, change in (
+            (
+                "de",
+                "Kegelform",
+                "Wirkt als Kegel.",
+                "Form",
+                ("Geschoss", "Feuer", "Kegel"),
+            ),
+            ("en", "Cone form", "Works as a cone.", "Shape", ("Bolt", "Fire", "Cone")),
+        ):
+            with self.subTest(lang=lang):
+                doc = self.read(path, token=self.admin_token, lang=lang)
+                self.assertEqual(
+                    (doc["title"], doc["spell_template_category"], doc["extensions"]),
+                    (title, category, ["rules-core"]),
+                )
+                self.assertEqual(
+                    doc["modifiers"],
+                    [
+                        {"attribute": "range", "attribute_modifier": -5},
+                        dict(
+                            zip(
+                                ("variant_change", "type_change", "shape_change"),
+                                change,
+                                strict=True,
+                            )
+                        ),
+                    ],
+                )
+                for text in (rules, "spell points: 2", "Weg da!", "Ada"):
+                    self.assertIn(text, doc["text"])
+                # What it reads can be written back as it is.
+                self.write(
+                    path,
+                    {"modifiers": doc["modifiers"]},
+                    token=self.admin_token,
+                    lang=lang,
+                )
+        self.assertIn(
+            f"]({path})", self.call("read", path=self.where, token=self.admin_token)
+        )
+
+    def test_only_superusers_write_and_nobody_deletes(self):
+        for who, token in (
+            ("staff", self.staff_token),
+            ("game master", self.gm_token),
+            ("player", None),
+            ("outsider", self.outsider_token),
+        ):
+            with self.subTest(who=who):
+                self.assertFalse(self.read(self.wide_path, token=token)["editable"])
+                self.write(
+                    self.wide_path,
+                    {"spell_point_cost": 3},
+                    token=token,
+                    expect_error=True,
+                )
+                self.read(f"{self.where}index.md", token=token, expect_error=True)
+                self.write(
+                    self.where,
+                    {"name": "X", "category": "Form"},
+                    token=token,
+                    expect_error=True,
+                )
+        self.call(
+            "delete", path=self.wide_path, token=self.admin_token, expect_error=True
+        )
+        self.assertEqual(SpellTemplate.objects.get().spell_point_cost, 1)
+
+    def test_an_invalid_part_changes_nothing(self):
+        self.wide.spelltemplatemodifier_set.create(
+            attribute="power", attribute_modifier=1
+        )
+        for fields, message in (
+            ({"modifiers": {}}, "modifiers: expected a list of objects"),
+            ({"modifiers": [{}]}, "modifiers[1]: name an attribute"),
+            ({"modifiers": [{"attribute": "range"}]}, "go together"),
+            ({"modifiers": [{"attribute_modifier": 1}]}, "go together"),
+            (
+                {"modifiers": [{"attribute": "luck", "attribute_modifier": 1}]},
+                "modifiers[1].attribute: no choice 'luck'",
+            ),
+            (
+                {"modifiers": [{"attribute": "range", "attribute_modifier": 5000}]},
+                "attribute_modifier: must be from -1000 to 1000",
+            ),
+            (
+                {"modifiers": [{"shape_change": "Cone"}, {"shape_change": "Cube"}]},
+                "modifiers[2].shape_change: no choice 'Cube'",
+            ),
+            ({"spell_point_cost": -1}, "must be from 0 to 1000"),
+            ({"category": "Nope"}, "category: no choice 'Nope'"),
+            ({"extensions": ["nope"]}, "no extension 'nope'"),
+            ({"is_homebrew": True}, "unknown field 'is_homebrew'"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.write(
+                    self.wide_path,
+                    {"name": "Changed", "rules": "Changed"} | fields,
+                    token=self.admin_token,
+                    expect_error=True,
+                    lang="de",
+                )
+                self.assertIn(message, text)
+        self.wide.refresh_from_db()
+        self.assertEqual((self.wide.name_de, self.wide.rules_de), ("Weit", None))
+        self.assertEqual(self.wide.spelltemplatemodifier_set.get().attribute, "power")
+
+    def test_a_template_of_a_private_world_is_hidden_from_others(self):
+        author = create_user("author")
+        secret = Extension.objects.create(
+            name_de="Geheim", identifier="secret-world", type="w"
+        )
+        World.objects.create(
+            name_de="Geheim",
+            slug="secret-world",
+            extension=secret,
+            visibility=World.Visibility.PRIVATE,
+            created_by=author,
+        )
+        for who, token, sees in (
+            ("outsider", self.outsider_token, False),
+            ("game master", self.gm_token, False),
+            ("staff", self.staff_token, False),
+            ("author", AccessToken.issue(author), True),
+            ("superuser", self.admin_token, True),
+        ):
+            with self.subTest(who=who):
+                # With the core it is everyone's, and only the world goes unnamed.
+                self.wide.extensions.set([self.core, secret])
+                doc = self.read(self.wide_path, token=token)
+                self.assertEqual("secret-world" in doc["extensions"], sees)
+                self.assertEqual("secret-world" in doc["text"], sees)
+                self.wide.extensions.set([secret])
+                self.read(self.wide_path, token=token, expect_error=not sees)
+                found = self.call("search", query="Weit", token=token, lang="de")
+                self.assertEqual(self.wide_path in found, sees)
 
 
 class RulesObjectLinkTest(RulesObjectTestCase):
