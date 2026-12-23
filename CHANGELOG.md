@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-23
+
 ### MCP
 - Staff users can send any number of requests. Everyone else can still send 120 per minute.
 
@@ -502,7 +504,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.27.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.28.0...main
+[0.28.0]: https://lorebase.eu/sven/phasesix/compare/0.27.0...0.28.0
 [0.27.0]: https://lorebase.eu/sven/phasesix/compare/0.26.0...0.27.0
 [0.26.0]: https://lorebase.eu/sven/phasesix/compare/0.25.0...0.26.0
 [0.25.0]: https://lorebase.eu/sven/phasesix/compare/0.24.1...0.25.0
