@@ -58,7 +58,7 @@ jobs:
           for tag in $tags; do
             tag_args="$tag_args --tag $image:$tag"
           done
-          docker build --build-arg "GIT_COMMIT_HASH=$GIT_COMMIT_HASH" $tag_args .
+          docker build --pull --build-arg "GIT_COMMIT_HASH=$GIT_COMMIT_HASH" $tag_args .
           for tag in $tags; do
             docker push "$image:$tag"
           done
