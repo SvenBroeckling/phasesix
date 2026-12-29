@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- A spell with a duration but no unit shows only the duration, without "None" after it. This holds
+  on the cards, the detail page, the character sheet and in the rulebook.
+
 ## [0.28.2] - 2026-12-29
 
 ### Accounts

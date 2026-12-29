@@ -213,8 +213,10 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
     @property
     def duration_unit_name(self):
         """The unit as it reads after ``duration`` in the active language: "hour"
-        after exactly 1, else "hours" (also after "1-3" or "1D6"). Show this
-        instead of ``get_duration_unit_display``."""
+        after exactly 1, else "hours" (also after "1-3" or "1D6"), and "" without
+        a unit. Show this instead of ``get_duration_unit_display``."""
+        if not self.duration_unit:
+            return ""
         if (self.duration or "").strip() == "1":
             singular = dict(self.DURATION_UNITS_SINGULAR)
             if self.duration_unit in singular:
@@ -231,7 +233,7 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
             "range": self.range,
             "actions": self.actions,
             "duration": self.duration,
-            "duration_unit": self.duration_unit_name,
+            "duration_unit": self.duration_unit_name or None,
             "needs_concentration": self.needs_concentration,
             "is_ritual": self.is_ritual,
             "type": {

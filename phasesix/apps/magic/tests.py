@@ -49,7 +49,13 @@ class SpellDurationUnitTests(TestCase):
         for lang, name in (("en", "hours"), ("de", "Stunde")):
             with self.subTest(lang=lang), translation.override(lang):
                 self.assertEqual(spell.duration_unit_name, name)
-        self.assertIsNone(BaseSpell(duration_de="1").duration_unit_name)
+
+    def test_a_duration_without_a_unit_has_an_empty_unit_name(self):
+        for duration in ("1", "Magieniveau Minuten", None):
+            for unit in (None, ""):
+                with self.subTest(duration=duration, unit=unit):
+                    spell = BaseSpell(duration_de=duration, duration_unit=unit)
+                    self.assertEqual(spell.duration_unit_name, "")
 
 
 class BaseSpellDetailViewTests(TestCase):
@@ -127,3 +133,16 @@ class BaseSpellDetailViewTests(TestCase):
             with self.subTest(spell=spell.name):
                 response = self.client.get(spell.get_absolute_url())
                 self.assertEqual(response.status_code, 404)
+
+    def test_a_duration_without_a_unit_stands_alone(self):
+        self.spell.duration_de = "Magieniveau Minuten"
+        self.spell.save()
+
+        response = self.client.get(self.spell.get_absolute_url())
+
+        self.assertContains(response, "Magieniveau Minuten")
+        self.assertNotContains(response, "None")
+        self.assertIsNone(self.spell.as_dict()["duration_unit"])
+
+        self.spell.duration_unit = "hours"
+        self.assertEqual(self.spell.as_dict()["duration_unit"], "Stunden")
