@@ -170,6 +170,10 @@ class UploadRulebooksView(ApiKeyView):
         upload = request.FILES.get("file")
         sections_upload = request.FILES.get("sections")
 
+        if "sections" in request.POST:
+            return JsonResponse(
+                {"error": "'sections' must be a file, not a form field"}, status=400
+            )
         if not world_identifier:
             return JsonResponse(
                 {"error": "Missing field: world_identifier"}, status=400
@@ -265,7 +269,9 @@ class UploadRulebooksView(ApiKeyView):
         if is_online:
             world_book.store_online_pdf(language, upload, pdf_sha256, sections)
         else:
-            getattr(world_book, pdf_field_name).save(upload.name, upload)
+            # Only this field: another upload may run at the same time.
+            getattr(world_book, pdf_field_name).save(upload.name, upload, save=False)
+            world_book.save(update_fields=[pdf_field_name])
 
         if not is_rulebook:
             return JsonResponse(
@@ -281,6 +287,7 @@ class UploadRulebooksView(ApiKeyView):
             pdf_path = getattr(world_book, pdf_field_name).path
             image = convert_from_path(pdf_path, last_page=1, dpi=96)[0]
 
+            preview_fields = []
             for lang_code in [code for code, _ in settings.LANGUAGES]:
                 buf = io.BytesIO()
                 image.save(buf, format="PNG")
@@ -289,7 +296,8 @@ class UploadRulebooksView(ApiKeyView):
                 getattr(world_book, preview_field_name).save(
                     f"{world_book.book_title}_{lang_code}.png", buf, save=False
                 )
-            world_book.save()
+                preview_fields.append(preview_field_name)
+            world_book.save(update_fields=preview_fields)
         except Exception as e:
             return JsonResponse(
                 {

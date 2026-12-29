@@ -126,15 +126,23 @@ class WorldBook(models.Model, metaclass=TransMeta):
     def save(self, *args, **kwargs):
         """Sections belong to one PDF: they go when an online PDF changes."""
         with transaction.atomic():
-            replaced = self._replaced_online_pdfs()
+            replaced = self._replaced_online_pdfs(kwargs.get("update_fields"))
             super().save(*args, **kwargs)
             if replaced:
                 self.sections.filter(language__in=replaced).delete()
 
-    def _replaced_online_pdfs(self):
-        """The languages whose online PDF differs from the stored one."""
-        names = [f"pdf_online_{code}" for code, _name in settings.LANGUAGES]
-        stored = type(self).objects.filter(pk=self.pk).values(*names).first()
+    def _replaced_online_pdfs(self, update_fields=None):
+        """The languages whose online PDF differs from the stored one, among the
+        fields to save. Locks the row until the save is through."""
+        names = [
+            f"pdf_online_{code}"
+            for code, _name in settings.LANGUAGES
+            if update_fields is None or f"pdf_online_{code}" in update_fields
+        ]
+        if not names:
+            return []
+        books = type(self).objects.select_for_update()
+        stored = books.filter(pk=self.pk).values(*names).first()
         if stored is None:
             return []
         return [
@@ -149,13 +157,18 @@ class WorldBook(models.Model, metaclass=TransMeta):
         """Replace the online PDF and its sections, both or neither.
 
         Without ``sections`` (None) the book has none in ``language`` until
-        the next upload."""
+        the next upload. Reads the row again first: another upload may have
+        changed it since this instance was loaded."""
         name = f"pdf_online_{language}"
         old_name = getattr(self, name).name
         try:
             with transaction.atomic():
+                self.refresh_from_db(
+                    from_queryset=WorldBook.objects.select_for_update()
+                )
+                old_name = getattr(self, name).name
                 setattr(self, name, upload)
-                self.save()
+                self.save(update_fields=[name])
                 if sections is not None:
                     self.sections.create(
                         language=language, pdf_sha256=pdf_sha256, sections=sections
@@ -185,9 +198,11 @@ class WorldBook(models.Model, metaclass=TransMeta):
                 image = convert_from_path(pdf.path, last_page=1, dpi=96)[0]
                 image.save(buf, format="PNG")
                 buf.seek(0)
-                getattr(self, f"preview_image_{language_code}").save(
-                    f"{self.book_title}_{language_code}.png", buf
+                name = f"preview_image_{language_code}"
+                getattr(self, name).save(
+                    f"{self.book_title}_{language_code}.png", buf, save=False
                 )
+                self.save(update_fields=[name])
 
 
 class WorldBookSections(models.Model):

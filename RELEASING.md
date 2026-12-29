@@ -37,6 +37,24 @@ PhaseSix is a website, not a library, so the numbers describe what changes for u
    version.
 9. Report the release (number, date and 2-3 lines) to the coordinator.
 
+## Across the release with the rulebook sections
+
+The release that brings the migration `rulebook.0028_world_book_sections` (the first one after
+0.29.1) changes what the search index holds for the rulebooks: each hit belongs to the book of a
+world instead of a chapter, and its address is completed only when it is shown. The code before and
+after cannot use each other's entries. Run this in the web container right after the deploy, and
+right after a rollback to 0.29.1 or older:
+
+```sh
+/app/.venv/bin/python manage.py rebuild_search_index --kind rulebook
+```
+
+It takes a few seconds. Without it rules are missing from the search or open the PDF at the start,
+and after a rollback their links lead nowhere until the nightly rebuild.
+
+An upload through the older code replaces a rulebook PDF but not its sections. If somebody uploads
+rulebooks after a rollback, upload them again with their sections once the newer code is back.
+
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix` and `dystopia-pack` in `apps/table_phasesix/plugins/`)

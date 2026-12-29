@@ -17,7 +17,7 @@ from django.contrib.postgres.search import (
     TrigramSimilarity,
     TrigramWordSimilarity,
 )
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Case, F, FloatField, Q, Value, When
 from django.utils import translation
 
@@ -78,6 +78,15 @@ def _chunks(queryset):
         yield chunk
 
 
+def _lock(provider):
+    """Let one transaction at a time write the documents of a kind: two that
+    reindex the same object at once would collide, and the later data be lost."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))", [f"search:{provider.kind}"]
+        )
+
+
 def sync(provider, ids):
     """Bring the documents of ``provider``'s objects ``ids`` up to date: those
     still in its ``index_queryset`` are (re)written, the others removed."""
@@ -86,6 +95,7 @@ def sync(provider, ids):
         return
     objects = provider.index_queryset().filter(pk__in=ids)
     with transaction.atomic():
+        _lock(provider)
         SearchDocument.objects.filter(kind=provider.kind, object_id__in=ids).delete()
         for chunk in _chunks(objects):
             SearchDocument.objects.bulk_create(
@@ -133,6 +143,7 @@ def rebuild(kinds=None):
             continue
         documents = SearchDocument.objects.filter(kind=provider.kind)
         with transaction.atomic():
+            _lock(provider)
             documents.delete()
             for chunk in _chunks(provider.index_queryset()):
                 SearchDocument.objects.bulk_create(

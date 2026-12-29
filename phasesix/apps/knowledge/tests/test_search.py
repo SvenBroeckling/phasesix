@@ -1,6 +1,8 @@
 """The site search for LLMs: the token's user sees exactly what the site shows
 them, own content first, in the search tool and in GET /llm/search."""
 
+from unittest.mock import patch
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
@@ -213,4 +215,7 @@ class LlmSearchTests(KnowledgeTestCase):
                 text = self.client.get(
                     f"{SEARCH_URL}.md", params, headers=headers
                 ).content.decode()
+                self.assertIn(hit["url"], text)
+                with patch.object(self, "auth", return_value=headers):
+                    text = self.call("search", query="versteinerung", lang="de")
                 self.assertIn(hit["url"], text)

@@ -705,7 +705,10 @@ class McpView(TokenAuthMixin, View):
             if lang is not None and lang not in LANGUAGES:
                 raise ToolError(f"lang must be one of {', '.join(LANGUAGES)}.")
             ctx = Context(
-                self.user, preferred_language(self.user, lang), self.access_token
+                self.user,
+                preferred_language(self.user, lang),
+                self.access_token,
+                self.request.world,
             )
             text, is_error = run_tool(ctx, name, args), False
         except ToolError as error:

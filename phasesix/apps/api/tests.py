@@ -1553,10 +1553,48 @@ class UploadRulebooksViewTests(TestCase):
                 self.world_book.refresh_from_db()
                 self.assertEqual(self.world_book.pdf_online_de.name, before)
                 self.assertEqual(self.world_book.sections.count(), 1)
-        for data in ({"variant": "print"}, {"document": "character_sheet"}):
+        for data in (
+            {"variant": "print"},
+            {"document": "character_sheet"},
+            # A form field instead of a file.
+            {"variant": "online", "sections": "{}"},
+        ):
             with self.subTest(**data):
-                response = self.upload(sections=self.sections_file(), **data)
+                response = self.upload(**{"sections": self.sections_file(), **data})
                 self.assertEqual(response.status_code, 400)
+        self.world_book.refresh_from_db()
+        self.assertEqual(self.world_book.pdf_online_de.name, before)
+        self.assertEqual(self.world_book.sections.count(), 1)
+
+    def test_uploads_at_the_same_time_keep_each_others_files(self):
+        def store_english(*args, **kwargs):
+            WorldBook.objects.get(pk=self.world_book.pk).store_online_pdf(
+                "en", SimpleUploadedFile("en.pdf", b"en"), "0" * 64, []
+            )
+            return [Image.new("RGB", (4, 6))]
+
+        def assert_english(count):
+            self.world_book.refresh_from_db()
+            with self.world_book.pdf_online_en.open("rb") as pdf:
+                self.assertEqual(pdf.read(), b"en")
+            languages = self.world_book.sections.values_list("language", flat=True)
+            self.assertEqual(sorted(languages), ["de", "en"][-count:])
+
+        # Loaded before the English upload, stored after it.
+        stale = WorldBook.objects.get(pk=self.world_book.pk)
+        store_english()
+        stale.store_online_pdf("de", SimpleUploadedFile("de.pdf", b"de"), "0" * 64, [])
+        assert_english(2)
+
+        # The English upload arrives while the preview is being made.
+        for variant, count in (("print", 2), ("online", 1)):
+            with (
+                self.subTest(variant=variant),
+                patch("apps.api.views.convert_from_path", side_effect=store_english),
+            ):
+                WorldBook.objects.update(pdf_online_en="")
+                self.assertEqual(self.upload(variant=variant).status_code, 200)
+                assert_english(count)
 
     def test_a_failure_while_storing_keeps_pdf_and_sections(self):
         self.upload_online(self.sections_file())
