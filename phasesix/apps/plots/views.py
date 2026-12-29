@@ -1610,13 +1610,16 @@ class AddPlotNpcView(PlotElementEditMixin, View):
         plot_element = self.plot_element
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
-        # Only your own characters may be cloned into a plot.
-        if character.created_by_id != request.user.id:
+        # Only your own characters may be cloned into a plot, and the originals
+        # of the wiki pages you may see.
+        if character.created_by_id != request.user.id and not (
+            character.is_original and character.may_view_sheet(request.user)
+        ):
             raise PermissionDenied()
         plot = self.plot
 
         # The copy is an NPC, even of a predefined character.
-        clone = character.clone(plot=plot, is_pregen=False)
+        clone = character.clone(plot=plot, created_by=request.user, is_pregen=False)
         plot_element.npc.add(clone)
         return JsonResponse({"status": "ok"})
 

@@ -36,6 +36,7 @@ class WorldAdmin(ModelAdmin):
     search_fields = ("name_de", "name_en")
     inlines = [WorldLeadImageInline]
     autocomplete_fields = ("members",)
+    raw_id_fields = ("persons_page",)
     list_editable = ("is_active", "ordering")
     fieldsets = [
         (
@@ -48,6 +49,7 @@ class WorldAdmin(ModelAdmin):
                     "extension",
                     ("is_core", "visibility"),
                     ("is_showcase", "is_master_world"),
+                    "persons_page",
                 )
             },
         ),
@@ -145,8 +147,10 @@ class WikiPageAdmin(ModelAdmin):
         "short_name_en",
     )
     save_as = True
+    raw_id_fields = ("character",)
     list_filter = (
         "is_active",
+        "is_person",
         "world",
         "wikipagegamevalues__type",
     )
@@ -174,6 +178,7 @@ class WikiPageAdmin(ModelAdmin):
                     "slug",
                     ("world", "parent"),
                     ("is_active", "ordering"),
+                    ("is_person", "character"),
                 )
             },
         ),

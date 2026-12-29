@@ -203,7 +203,9 @@ class CloneCharacterView(View):
         if not character.may_edit(request.user):
             raise PermissionDenied()
 
-        clone = character.clone()
+        # The copy is its maker's; a visitor's copy of their own character has none.
+        user = request.user if request.user.is_authenticated else None
+        clone = character.clone(created_by=user)
         messages.success(
             request,
             _("Character cloned. You are now viewing the duplicate."),
@@ -639,7 +641,10 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
 
 class ChangeImageView(View):
     def post(self, request, *args, **kwargs):
-        character = Character.objects.get(id=kwargs["pk"])
+        character = get_object_or_404(Character, id=kwargs["pk"])
+        # The way back to the sheet names the character.
+        if not character.may_view_sheet(request.user, request):
+            raise PermissionDenied()
         if not character.may_edit(request.user):
             return HttpResponseRedirect(character.get_absolute_url())
         if not request.user.is_authenticated:  # anonymous users may not upload images

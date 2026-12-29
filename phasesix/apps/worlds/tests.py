@@ -4,6 +4,7 @@ from io import BytesIO
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.templatetags.static import static
@@ -1353,6 +1354,42 @@ class WikiPageCharacterCardTests(TestCase):
                 self.assertContains(
                     response, "<small>Hidden</small>", count=int(hidden), html=True
                 )
+
+
+class PersonLinkTests(TestCase):
+    """A page links only its own original, a world only its own persons page."""
+
+    def test_links_across_pages_and_worlds_are_refused(self):
+        from apps.characters.tests import make_character
+
+        worlds = [
+            World.objects.create(name_de=slug, slug=slug)
+            for slug in ("links-a", "links-b")
+        ]
+        page, other = [
+            WikiPage.objects.create(name_de="Seite", slug=world.slug, world=world)
+            for world in worlds
+        ]
+        author = User.objects.create_user("links-author")
+        for character in (
+            make_character(None, name="Fremd", wiki_page=other),
+            make_character(author, name="Kopie", wiki_page=page),
+            make_character(None, name="Ohne"),
+        ):
+            page.character = character
+            with self.subTest(character=str(character)):
+                self.assertRaises(ValidationError, page.save)
+        page.character = make_character(None, name="Original", wiki_page=page)
+        page.save()
+
+        world = worlds[0]
+        world.persons_page = other
+        self.assertRaises(ValidationError, world.save)
+        world.persons_page = page
+        world.save()
+        # The persons page stays in its world.
+        page.world = worlds[1]
+        self.assertRaises(ValidationError, page.full_clean)
 
 
 class WikiPageContentsTests(TestCase):

@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Characters
+- When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
+  character of a player made a second character for that player.
+
 ## [0.29.0] - 2026-12-29
 
 ### Rules
