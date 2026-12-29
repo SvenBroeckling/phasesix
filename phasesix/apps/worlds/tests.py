@@ -1390,6 +1390,18 @@ class WikiPageContentsTests(TestCase):
                 response = self.client.get(page.get_absolute_url())
                 self.assertContains(response, 'class="wiki-page-index mt-5"', count=1)
 
+        # The world's page does the same with its descriptions, taken together.
+        for texts in (("## Norden", "## Süden"), ("", "")):
+            World.objects.filter(pk=world.pk).update(
+                description_1_de=texts[0], description_2_de=texts[1]
+            )
+            with self.subTest(texts=texts):
+                response = self.client.get(world.get_absolute_url())
+                self.assertContains(response, 'class="wiki-page-index mt-5"', count=1)
+                for anchor in ("section-norden", "section-suden"):
+                    for link in (f'id="{anchor}"', f'href="#{anchor}"'):
+                        self.assertContains(response, link, count=1 if texts[0] else 0)
+
 
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in

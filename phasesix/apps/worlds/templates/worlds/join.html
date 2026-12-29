@@ -7,7 +7,7 @@
 
 {% block content %}
   <div class="world-sheet">
-    <div class="wiki-page atmospheric-world-content text-center">
+    <div class="wiki-page atmospheric-world-content world-invitation text-center text-lg-start">
       <p class="lead">
         {% blocktrans trimmed with creator=world.created_by %}
           {{ creator }} invites you to write the world {{ world }} together.
@@ -16,7 +16,7 @@
       <p class="text-body-secondary">
         {% trans "As an author you edit its description and every page of its wiki, and you can set your campaigns in it." %}
       </p>
-      <form method="post" class="d-flex justify-content-center gap-2">
+      <form method="post" class="d-flex justify-content-center justify-content-lg-start gap-2">
         {% csrf_token %}
         <a class="btn btn-outline-secondary" href="{% url 'index' %}">{% trans "Not now" %}</a>
         <button type="submit" class="btn btn-primary">

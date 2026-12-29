@@ -21,6 +21,10 @@ User-facing changes of PhaseSix, newest first. The format follows
   A page without a text shows its subpages beside the image.
 - A wiki page with two or more headings has a table of contents beside the text on large screens. It
   stays in view and marks the section you are reading. Every heading has an anchor to link to.
+- The page of a world, a chronicle, an adventure in the library and the invitation to write a world
+  are as wide as their header on large screens. A world shows its image and a table of contents
+  beside its description, and a chronicle its contents beside the story.
+- The names of the values of a foe no longer break in the middle of a word beside a wiki page.
 
 ## [0.28.2] - 2026-12-29
 

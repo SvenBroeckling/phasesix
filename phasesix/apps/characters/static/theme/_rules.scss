@@ -196,6 +196,14 @@
   }
 }
 
+// Beside a wiki page's text the columns are too narrow for "Gewandtheit" in the card's spacing.
+@media (max-width: 1199.98px) {
+  .wiki-article-aside .foe-statblock-stats dt {
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
+  }
+}
+
 .foe-statblock-divider {
   margin: 0 0.15em;
   color: var(--bs-secondary-color);

@@ -1,7 +1,7 @@
 // A master plot told as a story to read (plots/_chronicle.html and its partials), on the world's
 // chronicle page and the library page.
 //
-// One reading column at a book's line length, like a story reader; chapters and scenes as prose
+// One reading column, as wide as the text of a wiki page beside the contents; chapters and scenes as prose
 // under titles in the brand's heading font, scenes set apart by a quiet ornament instead of boxes;
 // the GM material sealed right below the passage it belongs to, opening into a boxed aside as wide
 // as the column. Passages without player text keep a tight rhythm. The table of contents stands
@@ -11,7 +11,6 @@
 .story-reader {
   // Below the sticky page toolbar when jumping to a passage or keeping the contents in view.
   --story-sticky-top: 4.5rem;
-  --story-toc-width: 15rem;
   --story-rule: rgba(var(--bs-primary-rgb), 0.3);
 }
 
@@ -384,25 +383,48 @@
 }
 
 @media (min-width: 1200px) {
-  // The reading column (as wide as the prose, --story-measure) and the contents, centred together.
+  // The three columns of a wiki page (_worlds.scss): the story over two, the contents in the third.
+  // Above them the notice takes the first two and the scope tiles the third.
+  .chronicle,
   .story-reader {
     display: grid;
-    grid-template-columns: minmax(0, 64ch) var(--story-toc-width);
-    justify-content: center;
-    column-gap: 3rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 2rem;
     align-items: start;
   }
 
+  .chronicle > * {
+    grid-column: 1 / -1;
+  }
+
+  .chronicle:has(.material-detail-stat) > .chronicle-gm-notice {
+    grid-column: 1 / span 2;
+  }
+
+  .chronicle > .chronicle-facts {
+    grid-column: 3;
+
+    > .material-detail-stats {
+      flex: 1 1 100%;
+    }
+  }
+
   .story {
+    --story-measure: 100%;
+
     grid-row: 1;
-    grid-column: 1;
+    grid-column: 1 / span 2;
+  }
+
+  .story-frontispiece img {
+    max-height: 32rem;
   }
 
   .story-toc {
     position: sticky;
     top: var(--story-sticky-top);
     grid-row: 1;
-    grid-column: 2;
+    grid-column: 3;
     display: flex;
     flex-direction: column;
     max-height: calc(100vh - var(--story-sticky-top) - 1rem);
@@ -461,9 +483,7 @@
   padding: 0;
   list-style: none;
 
-  // Two columns only while the story has the page's full width; beside the contents its
-  // column is as narrow as the prose.
-  @media (min-width: 992px) and (max-width: 1199.98px) {
+  @media (min-width: 992px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

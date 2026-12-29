@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load portal_extras %}
-{% load static i18n characters_extras rules_extras thumbnail world_extras campaign_extras %}
+{% load static i18n characters_extras rules_extras world_extras campaign_extras %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
@@ -18,7 +18,7 @@
 
 {% block content %}
   <div data-app="worlds" class="world-sheet">
-    <div class="wiki-page is-wide atmospheric-world-content">
+    <div class="wiki-page atmospheric-world-content">
       <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
         <ol class="breadcrumb">
           {% breadcrumbs object as crumbs %}
@@ -28,24 +28,13 @@
         </ol>
       </nav>
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
-      {% wiki_article object as article %}
+      {% wiki_article object.world object.text as article %}
       {# Large screens: the text on the left, the picture, a foe's values and the contents on the right. #}
       {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=object.wikipage_set.with_world %}
       <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not article.contents %} has-no-aside{% endif %}">
       <div class="wiki-article-aside">
         {% if img %}
-          {% thumbnail img.image '1024' as im %}
-            {% widthratio im.height im.width 100 as image_ratio %}
-            <figure class="world-article-figure {% if image_ratio|add:0 < 90 %}is-landscape{% elif image_ratio|add:0 > 110 %}is-portrait{% else %}is-square{% endif %}{% if object.has_short_text %} is-beside-short-text{% endif %}">
-              <a class="world-article-frame toggle-lightbox"
-                 href="{{ img.image.url }}"
-                 data-gallery="{{ object.slug }}"
-                 data-caption="{{ object }}">
-                <img class="world-article-image" src="{{ im.url }}" width="{{ im.width }}" height="{{ im.height }}"
-                     alt="{{ object }}"/>
-              </a>
-            </figure>
-          {% endthumbnail %}
+          {% include "worlds/_article_figure.html" with name=object is_beside_short_text=object.has_short_text %}
         {% endif %}
         {% if object.foe %}
           <div class="card world-lore-panel d-none d-lg-block">
@@ -55,16 +44,7 @@
             </div>
           </div>
         {% endif %}
-        {% if article.contents %}
-          <nav class="wiki-article-contents d-none d-lg-block" aria-labelledby="wiki-contents-title">
-            <h2 id="wiki-contents-title" class="wiki-article-contents-title">{% trans "Contents" %}</h2>
-            <div class="list-group atmospheric-navigation" id="wiki-contents" data-chronicle-toc>
-              {% for heading in article.contents %}
-                <a class="list-group-item list-group-item-action{% if heading.is_sub %} is-sub{% endif %}" href="#{{ heading.id }}">{{ heading.title }}</a>
-              {% endfor %}
-            </div>
-          </nav>
-        {% endif %}
+        {% include "worlds/_article_contents.html" %}
       </div>
 
       <div class="wiki-article-body clearfix">

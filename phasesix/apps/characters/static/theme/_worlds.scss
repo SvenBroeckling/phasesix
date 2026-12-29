@@ -210,13 +210,6 @@
 
 /* Long-form world and wiki pages */
 
-/* A chronicle keeps a readable measure in the page center. A wiki page (.is-wide) has the edges of
-   its header. */
-.world-sheet > .wiki-page:not(.is-wide) {
-  max-width: 64rem;
-  margin-inline: auto;
-}
-
 .atmospheric-world-content {
   --world-border: rgba(var(--bs-primary-rgb), 0.24);
   --world-border-strong: rgba(var(--bs-primary-rgb), 0.55);
@@ -236,6 +229,7 @@
   }
 
   > h2,
+  .world-text > h2,
   .world-section-heading {
     position: relative;
     padding-bottom: 0.6rem;
@@ -356,7 +350,7 @@
     --wiki-sticky-top: calc(var(--page-toolbar-height, 0px) + 1.5rem);
 
     .wiki-article,
-    &.is-wide .wiki-page-index-grid {
+    .wiki-page-index-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--wiki-gap);
@@ -392,7 +386,7 @@
     .wiki-article.has-no-aside .wiki-article-body {
       grid-column: 1 / -1;
 
-      .wiki-text.is-long {
+      .is-long {
         columns: 2;
         column-gap: var(--wiki-gap);
       }
@@ -423,7 +417,7 @@
     }
 
     // The spells and characters embedded below take the same columns.
-    &.is-wide > .column-container.column-layout-2 {
+    > .column-container.column-layout-2 {
       column-count: 3;
       column-gap: var(--wiki-gap);
     }
@@ -473,6 +467,17 @@
   hr {
     border-color: var(--world-border);
     opacity: 1;
+  }
+}
+
+/* The invitation to write a world: a few lines, in a frame between the edges of the header. */
+@include media-breakpoint-up(lg) {
+  .wiki-page.world-invitation {
+    padding: 2rem 2.25rem;
+    border: 1px solid var(--world-border);
+    background:
+      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.06), transparent 52%),
+      var(--bs-tertiary-bg);
   }
 }
 
