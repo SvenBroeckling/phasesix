@@ -9,7 +9,8 @@ from collections import defaultdict
 from contextlib import contextmanager
 from decimal import ROUND_FLOOR, Decimal
 
-from django.core.exceptions import PermissionDenied
+from django.apps import apps
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -107,6 +108,16 @@ class Contact(models.Model):
         ordering = ("name",)
         verbose_name = _("Contact")
         verbose_name_plural = _("Contacts")
+
+
+#: What makes a character the original of a person of the wiki
+#: (``Character.is_original``), as a condition for queries.
+IS_ORIGINAL = models.Q(
+    wiki_page__isnull=False,
+    created_by__isnull=True,
+    campaign__isnull=True,
+    plot__isnull=True,
+)
 
 
 class CharacterQuerySet(models.QuerySet):
@@ -214,6 +225,7 @@ class CounterMixin:
         fields = list(fields)
         with transaction.atomic():
             current = type(self).objects.select_for_update(of=("self",)).get(pk=self.pk)
+            current.check_counters()
             result = change(current)
             update_fields = [*fields]
             if any(f.name == "modified_at" for f in self._meta.concrete_fields):
@@ -222,6 +234,9 @@ class CounterMixin:
         for field in update_fields:
             setattr(self, field, getattr(current, field))
         return result
+
+    def check_counters(self):
+        """Raise ``PermissionDenied`` if nobody may change this row's counters."""
 
 
 class HealthTrackMixin(CounterMixin):
@@ -327,6 +342,17 @@ class Character(
         null=True,
         related_name="clones",
     )
+    # The person of the wiki this character is: set on the original
+    # (``is_original``) and kept by its copies.
+    wiki_page = models.ForeignKey(
+        "worlds.WikiPage",
+        verbose_name=_("wiki page"),
+        help_text=_("The wiki page of the person this character is."),
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="linked_characters",
+    )
 
     extensions = models.ManyToManyField(
         "rules.Extension", limit_choices_to={"is_mandatory": False}
@@ -410,13 +436,77 @@ class Character(
             "-is_favorite",
             "-created_at",
         )
+        constraints = [
+            # In play is a copy, and a copy has a creator.
+            models.CheckConstraint(
+                condition=models.Q(wiki_page__isnull=True)
+                | models.Q(created_by__isnull=False)
+                | models.Q(campaign__isnull=True, plot__isnull=True),
+                name="characters_original_not_in_play",
+            ),
+        ]
+
+    #: The fields that make a character an original.
+    ORIGINAL_FIELDS = frozenset({"wiki_page", "created_by", "campaign", "plot"})
 
     def save(self, **kwargs):
         if not self.slug:
             unique_slugify(self, str(self.name))
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or self.ORIGINAL_FIELDS.intersection(update_fields):
+            self.check_original()
         super().save(**kwargs)
 
+    def clean(self):
+        super().clean()
+        self.check_original()
+
+    @property
+    def is_original(self):
+        """The original of a person of the wiki: it has a wiki page, but no
+        creator, campaign or plot. It belongs to the page: who may edit the page
+        edits it, who may view the page's world sees it, and it is never played
+        (``clone`` makes the copy that is)."""
+        return (
+            self.wiki_page_id is not None
+            and self.created_by_id is None
+            and self.campaign_id is None
+            and self.plot_id is None
+        )
+
+    def check_original(self):
+        """Raise ``ValidationError`` if this would bring an original into play,
+        or make the original of a wiki page a character of its own."""
+        if (
+            self.wiki_page_id is not None
+            and self.created_by_id is None
+            and not self.is_original
+        ):
+            raise ValidationError(
+                _("The original of a wiki page can't be played. Use a copy of it.")
+            )
+        if self.pk is None:
+            return
+        pages = apps.get_model("worlds", "WikiPage").objects.filter(character=self.pk)
+        if self.is_original:
+            pages = pages.exclude(pk=self.wiki_page_id)
+        if pages.exists():
+            raise ValidationError(
+                _(
+                    "This character is the original of a wiki page. Choose another "
+                    "original on that page first."
+                )
+            )
+
+    def check_counters(self):
+        if self.is_original:
+            raise PermissionDenied(
+                _("The original of a wiki page can't be played. Use a copy of it.")
+            )
+
     def may_edit(self, user):
+        if self.is_original:
+            return self.wiki_page.may_edit(user)
         if self.created_by == user:
             return True
         if self.pc_or_npc_campaign and self.pc_or_npc_campaign.may_edit(user):
@@ -461,11 +551,14 @@ class Character(
 
     def may_view_sheet(self, user, request=None):
         """Everyone may open a PC's sheet. A plot NPC's sheet is only for its
-        creator, the GM of the plot's campaign and the plot's editors.
+        creator, the GM of the plot's campaign and the plot's editors. The
+        original of a wiki page is for everyone who may view the page's world.
 
         An unclaimed predefined character's sheet is also for whoever may pick
         it (``may_pick``), read only.
         """
+        if self.is_original:
+            return self.wiki_page.world.may_view(user)
         if not self.is_plot_character:
             return True
         if self.may_edit(user) or self.plot.may_edit(user):
@@ -543,7 +636,19 @@ class Character(
         ).url
 
     def clone(self, new_campaign=None, plot=None, created_by=None, is_pregen=None):
-        """Copy the character; ``is_pregen`` defaults to this one's flag."""
+        """Copy the character; ``is_pregen`` defaults to this one's flag.
+
+        The copy belongs to ``created_by``, else to this one's creator, else to
+        the creator of ``plot`` or ``new_campaign``. A copy with a wiki page
+        needs one, because without it the copy would be an original itself;
+        only a visitor's own character stays without."""
+        created_by = (
+            created_by
+            or self.created_by
+            or getattr(plot or new_campaign, "created_by", None)
+        )
+        if created_by is None and self.wiki_page_id is not None:
+            raise ValueError("The copy of a wiki page's character needs a creator.")
         with transaction.atomic():
             clone = Character(
                 name=self.name,
@@ -566,7 +671,7 @@ class Character(
                 backdrop_image_focal_x=self.backdrop_image_focal_x,
                 backdrop_image_focal_y=self.backdrop_image_focal_y,
                 pronoun=self.pronoun,
-                created_by=created_by or self.created_by,
+                created_by=created_by,
                 is_favorite=self.is_favorite,
                 lineage=self.lineage,
                 currency_map=self.currency_map,
@@ -587,6 +692,7 @@ class Character(
                 quirks_gained=self.quirks_gained,
                 quirks_healed=self.quirks_healed,
                 cloned_from=self,
+                wiki_page=self.wiki_page,
             )
 
             # Ensure a fresh slug is generated
@@ -700,7 +806,11 @@ class Character(
                     quantity=currency.quantity,
                 )
 
-            for note in self.characternote_set.all():
+            notes = self.characternote_set.all()
+            if self.is_original:
+                # Its private notes are for the page's editors.
+                notes = notes.filter(is_private=False)
+            for note in notes:
                 clone.characternote_set.create(
                     is_private=note.is_private,
                     subject=note.subject,

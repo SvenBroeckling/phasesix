@@ -203,7 +203,9 @@ class CloneCharacterView(View):
         if not character.may_edit(request.user):
             raise PermissionDenied()
 
-        clone = character.clone()
+        # The copy is its maker's; a visitor's copy of their own character has none.
+        user = request.user if request.user.is_authenticated else None
+        clone = character.clone(created_by=user)
         messages.success(
             request,
             _("Character cloned. You are now viewing the duplicate."),

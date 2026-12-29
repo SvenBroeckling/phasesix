@@ -39,6 +39,8 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
         """Roll the rest, then apply it to the locked row
         (``Character.change_counters``): only the fields a rest changes are
         written, from their current values."""
+        # Before the dice are rolled.
+        character.check_counters()
         minimum_roll = character.rest_minimum_roll
 
         def regained(roll):

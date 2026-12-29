@@ -18,10 +18,12 @@ from uuid import uuid4
 
 import httpx2
 import openai
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
 from django.template import Context
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -1754,6 +1756,14 @@ class DeleteAnonymousCharactersTests(TestCase):
             "wiki embedding": make_character(None, name="Embedded"),
             "table token": make_character(None, name="Token"),
         }
+        page = WikiPage.objects.create(
+            name_de="Person",
+            slug="cleanup-person",
+            world=World.objects.create(name_de="P", slug="cleanup-p"),
+        )
+        kept["original of a wiki page"] = make_character(
+            None, name="Original", wiki_page=page
+        )
         make_token(
             make_table(campaign, "Cleanup table"),
             "Token",
@@ -9527,6 +9537,170 @@ class CivicScoreTests(TestCase):
         self.assertEqual(values["civic-score"], 40)
         self.assertTrue(values["civic-star-2"])
         self.assertFalse(values["civic-star-3"])
+
+
+class WikiOriginalTests(TestCase):
+    """The original of a wiki page's person belongs to the page: its editors
+    edit it, who may view the world sees it, and only copies are played."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+        from apps.worlds.models import WikiPage
+
+        cls.users = {
+            name: User.objects.create_user(f"original-{name}")
+            for name in ("author", "member", "stranger")
+        }
+        cls.users["staff"] = User.objects.create_user("original-staff", is_staff=True)
+        cls.users["anonymous"] = AnonymousUser()
+        cls.world = World.objects.create(
+            name_de="Eigene", slug="original-w", created_by=cls.users["author"]
+        )
+        cls.world.members.add(cls.users["member"])
+        cls.page = WikiPage.objects.create(
+            name_de="Thyria", slug="original-thyria", world=cls.world, is_person=True
+        )
+        cls.original = make_character(None, name="Thyria", wiki_page=cls.page)
+        cls.original.characternote_set.create(
+            subject="Geheim", text="", is_private=True
+        )
+        cls.original.characternote_set.create(
+            subject="Bekannt", text="", is_private=False
+        )
+        cls.page.character = cls.original
+        cls.page.save()
+
+        extensions = {
+            "world_extension": Extension.objects.create(
+                name_de="Welt", identifier="original-w", type="w"
+            ),
+            "epoch_extension": Extension.objects.create(
+                name_de="Epoche", identifier="original-e", type="e"
+            ),
+        }
+        # The sheet's header needs an epoch.
+        cls.original.extensions.add(extensions["epoch_extension"])
+        cls.gm = User.objects.create_user("original-gm")
+        cls.campaign = Campaign.objects.create(
+            name="Runde",
+            created_by=cls.gm,
+            currency_map=CurrencyMap.objects.create(name="Taler"),
+            **extensions,
+        )
+        cls.plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            created_by=cls.gm,
+            campaign=cls.campaign,
+            **extensions,
+        )
+        cls.element = PlotElement.objects.create(plot=cls.plot, name="Szene")
+
+    def publish(self):
+        World.objects.filter(pk=self.world.pk).update(visibility="public")
+
+    def test_the_page_and_its_world_decide_who_edits_and_sees_it(self):
+        def allowed(check):
+            original = Character.objects.get(pk=self.original.pk)
+            return {name for name, user in self.users.items() if check(original, user)}
+
+        authors = {"author", "member"}
+        sheet = self.original.get_absolute_url()
+        for state, change, editors, viewers in (
+            ("private", {}, authors, authors),
+            ("public", {"visibility": "public"}, authors, set(self.users)),
+            ("core", {"is_core": True}, {"staff"}, set(self.users)),
+            (
+                "inactive",
+                {"is_core": False, "is_active": False},
+                authors,
+                authors,
+            ),
+        ):
+            World.objects.filter(pk=self.world.pk).update(**change)
+            with self.subTest(world=state):
+                self.assertEqual(allowed(Character.may_edit), editors)
+                self.assertEqual(allowed(Character.may_view_sheet), viewers)
+                self.client.logout()
+                response = self.client.get(sheet)
+                expected = 200 if "anonymous" in viewers else 403
+                self.assertEqual(response.status_code, expected)
+
+    def test_it_never_enters_play(self):
+        from apps.plots.models import PlotElementNpc
+
+        original = Character.objects.get(pk=self.original.pk)
+        for field, value in (
+            ("plot", self.plot),
+            ("campaign", self.campaign),
+            # Nor does it become a character of its own.
+            ("created_by", self.gm),
+            ("wiki_page", None),
+        ):
+            changed = Character.objects.get(pk=self.original.pk)
+            setattr(changed, field, value)
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                changed.save()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Character.objects.filter(pk=original.pk).update(plot=self.plot)
+        with self.assertRaises(ValidationError):
+            PlotElementNpc(plotelement=self.element, character=original).full_clean()
+
+        with self.assertRaises(PermissionDenied):
+            original.modify_health("wound")
+        self.client.force_login(self.users["author"])
+        response = self.client.post(
+            reverse("characters:xhr_rest", kwargs={"pk": original.pk})
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(original.roll_set.exists())
+        # A copy is played.
+        original.clone(created_by=self.gm).modify_health("wound")
+        self.assertRaises(ProtectedError, original.delete)
+
+    def test_copies_have_a_creator_and_no_private_notes(self):
+        def add_to_plot():
+            return self.client.post(
+                reverse(
+                    "plots:add_plot_npc",
+                    kwargs={
+                        "pk": self.element.pk,
+                        "character_pk": self.original.pk,
+                    },
+                )
+            ).status_code
+
+        with self.assertRaises(ValueError):
+            self.original.clone()
+        self.client.force_login(self.gm)
+        self.assertEqual(add_to_plot(), 403)
+        self.publish()
+        self.assertEqual(add_to_plot(), 200)
+        npc = self.element.npc.get()
+
+        member = self.users["member"]
+        self.client.force_login(member)
+        self.client.post(
+            reverse("characters:clone", kwargs={"slug": self.original.slug})
+        )
+        duplicate = member.character_set.get()
+
+        for copy, creator, plot in (
+            (npc, self.gm, self.plot),
+            (duplicate, member, None),
+        ):
+            with self.subTest(copy=creator.username):
+                self.assertEqual(
+                    (copy.created_by, copy.plot, copy.wiki_page, copy.is_original),
+                    (creator, plot, self.page, False),
+                )
+                self.assertEqual(copy.characternote_set.get().subject, "Bekannt")
+        # A copy's own private notes come along.
+        npc.characternote_set.create(subject="Plan", text="", is_private=True)
+        self.assertEqual(npc.clone(plot=self.plot).characternote_set.count(), 2)
 
 
 class StaleCounterTests(TestCase):

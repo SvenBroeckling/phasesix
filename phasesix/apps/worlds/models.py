@@ -4,6 +4,7 @@ import secrets
 import reversion
 from django.apps import apps
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Count, Prefetch, Q
 from django.templatetags.static import static
@@ -265,6 +266,16 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     ordering = models.IntegerField(_("ordering"), default=100)
 
+    persons_page = models.ForeignKey(
+        "worlds.WikiPage",
+        verbose_name=_("persons page"),
+        help_text=_("The wiki page of this world that lists its persons."),
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="persons_page_of",
+    )
+
     class Meta:
         ordering = ("ordering",)
         translate = (
@@ -282,6 +293,22 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
+
+    def save(self, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "persons_page" in update_fields:
+            self.check_persons_page()
+        super().save(**kwargs)
+
+    def clean(self):
+        super().clean()
+        self.check_persons_page()
+
+    def check_persons_page(self):
+        if self.persons_page_id and self.persons_page.world_id != self.pk:
+            raise ValidationError(
+                {"persons_page": _("The persons page must be a page of this world.")}
+            )
 
     def author_list(self):
         """Its creator and its members, with their profiles: the world page's
@@ -482,6 +509,27 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         null=True,
     )
 
+    is_person = models.BooleanField(
+        _("is a person"),
+        default=False,
+        db_default=False,
+        help_text=_("The page is about a person. It needs no character for that."),
+    )
+    # The person's original (``Character.is_original``), at most one per page.
+    # Protected: it goes with its page, never on its own.
+    character = models.OneToOneField(
+        "characters.Character",
+        verbose_name=_("character"),
+        help_text=_(
+            "The original of the person: a character with this wiki page, but "
+            "without a creator, a campaign and a plot."
+        ),
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="original_of",
+    )
+
     is_active = models.BooleanField(_("is active"), default=True)
     ordering = models.IntegerField(_("ordering"), default=100)
 
@@ -523,7 +571,37 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def save(self, **kwargs):
         if not self.slug:
             unique_slugify(self, str(self.name_de))
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "character" in update_fields:
+            self.check_character()
         super().save(**kwargs)
+
+    def clean(self):
+        super().clean()
+        self.check_character()
+        if (
+            self.pk
+            and self.world_id
+            and self.persons_page_of.exclude(pk=self.world_id).exists()
+        ):
+            raise ValidationError(
+                {"world": _("This page lists the persons of its present world.")}
+            )
+
+    def check_character(self):
+        """The linked character is the original of this very page."""
+        if self.character_id is None:
+            return
+        character = self.character
+        if not character.is_original or character.wiki_page_id != self.pk:
+            raise ValidationError(
+                {
+                    "character": _(
+                        "The original needs this wiki page and may have no creator, "
+                        "no campaign and no plot."
+                    )
+                }
+            )
 
     def may_edit(self, user):
         """Who may edit the world edits its pages."""
