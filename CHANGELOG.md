@@ -16,6 +16,8 @@ User-facing changes of PhaseSix, newest first. The format follows
   left-aligned instead of justified. Only long words are hyphenated, by the rules of the language the
   text is written in, even if the rest of the page is shown in another language.
 - The complexity of an adventure is no longer cut off on its page in the library and in a chronicle.
+- The text of rulebook chapters, chronicles and adventures in the library is larger on large screens,
+  so the lines are shorter. The edges of the pages stay where they are.
 
 ## [0.29.0] - 2026-12-29
 
