@@ -9685,6 +9685,16 @@ class WikiOriginalTests(TestCase):
                 expected = 200 if "anonymous" in viewers else 403
                 self.assertEqual(response.status_code, expected)
 
+    def test_the_modals_and_the_image_form_refuse_who_may_not_see_it(self):
+        weapon = add_weapon(self.original)
+        for name in ("anonymous", "stranger", "staff"):
+            user = self.users[name] if name != "anonymous" else None
+            for view, response in edit_endpoint_responses(
+                self.client, user, self.original, weapon
+            ):
+                with self.subTest(user=name, view=view):
+                    self.assertEqual(response.status_code, 403)
+
     def test_it_never_enters_play(self):
         from apps.plots.models import PlotElementNpc
 
