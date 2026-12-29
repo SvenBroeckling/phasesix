@@ -3,15 +3,11 @@ import re
 
 from django.conf import settings
 from django.db import models, transaction
-from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.translation import activate
 from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
-from weasyprint import HTML
-from weasyprint.text.fonts import FontConfiguration
 
 from apps.homebrew.models import HomebrewModel
 from apps.rulebook.font_utils import get_font_choices
@@ -192,87 +188,6 @@ class WorldBook(models.Model, metaclass=TransMeta):
                 getattr(self, f"preview_image_{language_code}").save(
                     f"{self.book_title}_{language_code}.png", buf
                 )
-
-    def render_pdf(self, language=None, variant=None):
-        languages = [(language, language)] if language else settings.LANGUAGES
-        variants = [variant] if variant else BOOK_VARIANTS
-
-        for language_code, _description in languages:
-            activate(language_code)
-            for variant in variants:
-                if settings.DEBUG:
-                    print(f"Rendering PDF for {self} ({language_code}, {variant})")
-
-                title = self._render_pdf_title(variant, language_code)
-                document = self._render_pdf_content(variant, language_code)
-                toc = self._render_pdf_toc(variant, document, language_code)
-
-                for page in reversed(toc.pages):
-                    document.pages.insert(0, page)
-                document.pages.insert(0, title.pages[0])
-
-                buf = io.BytesIO()
-                font_config = FontConfiguration()
-                document.write_pdf(buf, font_config=font_config)
-                buf.seek(0)
-
-                getattr(self, f"pdf_{variant}_{language_code}").save(
-                    f"{self.book_title}_{variant}_{language_code}.pdf", buf
-                )
-
-                if settings.DEBUG:
-                    import webbrowser
-
-                    webbrowser.open(
-                        f"file://{getattr(self, f'pdf_{variant}_{language_code}').path}"
-                    )
-
-    def _render_pdf_title(self, variant: str = "online", language_code: str = "en"):
-        title_html = render_to_string(
-            "rulebook/pdf/title.html",
-            {
-                "world_book": self,
-                "variant": variant,
-            },
-        )
-        if settings.DEBUG:
-            with open(f"/tmp/last_title_render_{language_code}.html", "w") as of:
-                of.write(title_html)
-
-        return HTML(string=title_html, base_url="src/").render()
-
-    def _render_pdf_content(self, variant: str = "online", language_code: str = "en"):
-        book_html = render_to_string(
-            "rulebook/pdf/book.html",
-            {
-                "world_book": self,
-                "variant": variant,
-            },
-        )
-
-        if settings.DEBUG:
-            with open(f"/tmp/last_book_render_{language_code}.html", "w") as of:
-                of.write(book_html)
-
-        return HTML(string=book_html, base_url="src/").render()
-
-    def _render_pdf_toc(
-        self, variant: str = "online", document=None, language_code: str = "en"
-    ):
-        table_of_contents_html = render_to_string(
-            "rulebook/pdf/toc.html",
-            {
-                "world_book": self,
-                "variant": variant,
-                "bookmark_tree": document.make_bookmark_tree(),
-            },
-        )
-
-        if settings.DEBUG:
-            with open(f"/tmp/last_toc_render_{language_code}.html", "w") as of:
-                of.write(table_of_contents_html)
-
-        return HTML(string=table_of_contents_html).render()
 
 
 class WorldBookSections(models.Model):

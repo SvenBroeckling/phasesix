@@ -255,27 +255,6 @@ def phasesix_markup(value, safe_mode=True):
     return mark_safe(markup_html(value, sanitize=safe_mode))
 
 
-@register.filter
-def resolve_rulebook_chapter_links(value):
-    if value is None or value == "":
-        return ""
-
-    def _repl_links(match_object):
-        text = ""
-        tag = match_object.group(0).strip("[]")
-        if "|" in tag:
-            try:
-                tag, text = tag.split("|")
-            except ValueError:
-                tag = text = tag
-
-        return f'<a href="#{tag}">{text}</a>'
-
-    tags_re = re.compile(r"\[\[([^\[])+\]\]", flags=re.UNICODE)
-    value = re.sub(tags_re, _repl_links, value)
-    return mark_safe(value)
-
-
 def _wiki_page_slugs(world):
     """The slugs of ``world``'s wiki pages, with one query per world instance.
 
