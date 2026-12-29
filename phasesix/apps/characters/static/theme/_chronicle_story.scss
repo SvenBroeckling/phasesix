@@ -446,6 +446,38 @@
   }
 }
 
+// The column is at its widest: larger text keeps the lines at about 80 characters, the sealed GM texts
+// included. The titles closest in size grow with it.
+@include media-breakpoint-up(xxl) {
+  .story .story-prose :is(p, li) {
+    font-size: 1.3rem;
+    line-height: 1.7;
+  }
+
+  .story .story-abstract :is(p, li) {
+    font-size: 1.4rem;
+  }
+
+  .story .story-seal-body {
+    :is(p, li) {
+      font-size: 1.22rem;
+      line-height: 1.65;
+    }
+
+    :is(h2, h3, h4) {
+      font-size: 1.3rem;
+    }
+  }
+
+  .story-scene-title {
+    font-size: 1.6rem;
+  }
+
+  .story-scene--nested > .story-scene-title {
+    font-size: 1.42rem;
+  }
+}
+
 // Cast, places and handouts after the story.
 .story-appendix {
   margin-top: 5rem;
