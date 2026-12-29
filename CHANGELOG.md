@@ -21,6 +21,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
   the description and image that a foe or an entity takes from its wiki page.
 
+## [0.30.1] - 2026-12-29
+
+### Rules
+- The search finds the rules only in the text of the uploaded rulebooks. The old chapter texts are gone, also
+  from the admin. A book uploaded without its sections has no hits.
+
 ## [0.30.0] - 2026-12-29
 
 ### Worlds
@@ -584,7 +590,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.30.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.30.1...main
+[0.30.1]: https://lorebase.eu/sven/phasesix/compare/0.30.0...0.30.1
 [0.30.0]: https://lorebase.eu/sven/phasesix/compare/0.29.1...0.30.0
 [0.29.1]: https://lorebase.eu/sven/phasesix/compare/0.29.0...0.29.1
 [0.29.0]: https://lorebase.eu/sven/phasesix/compare/0.28.2...0.29.0

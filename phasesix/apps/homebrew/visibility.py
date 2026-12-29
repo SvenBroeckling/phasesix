@@ -28,9 +28,9 @@ for brewing and holding. The last two reasons are derived in the query
 item away hides the object again unless the flag shows it. Every function
 here costs one query for a whole queryset, none per object.
 
-Child rows that are homebrew themselves (a foe's actions, a book's chapters)
-carry a flag too (adopted ones start hidden), but are shown with their
-parent: judge the parent, not the rows.
+Child rows that are homebrew themselves (a foe's actions) carry a flag
+too (adopted ones start hidden), but are shown with their parent: judge the
+parent, not the rows.
 
 ``Campaign.clone`` copies the plot without adopting it, so the clone's plot
 links the source campaign's homebrew foes. Those are no homebrew of the

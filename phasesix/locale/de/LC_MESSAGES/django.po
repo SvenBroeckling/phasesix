@@ -14481,12 +14481,6 @@ msgstr ""
 msgid "Rulebook"
 msgstr "Regelbuch"
 
-#: apps/rulebook/templates/rulebook/chapter_detail.html:15
-#: apps/rulebook/templates/rulebook/chapter_detail.html:22
-#: phasesix/admin_dashboard.py:28 phasesix/settings.py:653
-msgid "Chapters"
-msgstr "Kapitel"
-
 #: apps/rulebook/templates/rulebook/download.html:4
 #: apps/rulebook/templates/rulebook/download.html:5
 #: apps/rulebook/templates/rulebook/download.html:8

@@ -2,57 +2,7 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
-from apps.rulebook.models import Book, Chapter, WorldBook
-
-
-@admin.register(Chapter)
-class ChapterAdmin(ModelAdmin):
-    list_display = (
-        "name_de",
-        "name_en",
-        "identifier",
-        "number",
-        "fa_icon_class",
-        "image",
-    )
-    list_editable = ("number", "identifier")
-    list_filter = ("book", "is_homebrew")
-    search_fields = ("name_de", "name_en", "identifier")
-    fieldsets = [
-        (
-            None,
-            {
-                "fields": (
-                    ("name_de", "name_en"),
-                    ("book", "number", "identifier"),
-                    "fa_icon_class",
-                    ("rules_file_de", "rules_file_en"),
-                )
-            },
-        ),
-        (
-            _("Image"),
-            {
-                "fields": (
-                    "image",
-                    ("image_copyright", "image_copyright_url"),
-                    ("image_focal_x", "image_focal_y"),
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-        (
-            _("Homebrew"),
-            {
-                "fields": (
-                    ("is_homebrew", "keep_as_homebrew"),
-                    "created_by",
-                    ("homebrew_campaign", "homebrew_character"),
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-    ]
+from apps.rulebook.models import Book, WorldBook
 
 
 @admin.register(WorldBook)
@@ -68,7 +18,6 @@ class WorldBookAdmin(ModelAdmin):
         "description_de",
         "description_en",
     )
-    filter_horizontal = ("disabled_chapters",)
     fieldsets = [
         (
             None,
@@ -78,7 +27,6 @@ class WorldBookAdmin(ModelAdmin):
                     ("book_title_de", "book_title_en"),
                     ("book_claim_de", "book_claim_en"),
                     ("description_de", "description_en"),
-                    "disabled_chapters",
                 )
             },
         ),
