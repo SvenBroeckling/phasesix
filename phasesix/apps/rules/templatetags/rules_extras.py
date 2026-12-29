@@ -10,7 +10,6 @@ from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models import Character
 from apps.homebrew.visibility import shows_motives
-from apps.rulebook.models import Chapter
 from apps.rules.models import Foe, modifiers_for_qs
 from apps.rules.protection import states as protection_states
 from apps.worlds.models import WikiPage, WikiPageImage, World
@@ -255,33 +254,6 @@ def phasesix_markup(value, safe_mode=True):
     if value is None:
         return ""
     return mark_safe(markup_html(value, sanitize=safe_mode))
-
-
-@register.filter
-def resolve_rulebook_chapter_links(value, mode="web"):
-    if value is None or value == "":
-        return ""
-
-    def _repl_links(match_object):
-        text = ""
-        tag = match_object.group(0).strip("[]")
-        if "|" in tag:
-            try:
-                tag, text = tag.split("|")
-            except ValueError:
-                tag = text = tag
-
-        if mode == "web":
-            try:
-                obj = Chapter.objects.get(identifier=tag)
-            except Chapter.DoesNotExist:
-                return f"{text}"
-            return f'<a href="{obj.get_absolute_url()}">{text}</a>'
-        return f'<a href="#{tag}">{text}</a>'
-
-    tags_re = re.compile(r"\[\[([^\[])+\]\]", flags=re.UNICODE)
-    value = re.sub(tags_re, _repl_links, value)
-    return mark_safe(value)
 
 
 def _wiki_page_slugs(world):

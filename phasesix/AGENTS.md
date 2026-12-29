@@ -69,7 +69,7 @@ files rather than templates, and favor `data-*` driven behavior.
 
 Public-facing world, rules, and material pages use a dark-fantasy atmospheric
 style. The same visual language also applies to character sheets, campaigns,
-profiles, rulebook pages, the index page, fragments, modal content, and
+profiles, the rulebook downloads, the index page, fragments, modal content, and
 sidebars. Reuse the shared components instead of creating unrelated Bootstrap
 card or navigation variants.
 

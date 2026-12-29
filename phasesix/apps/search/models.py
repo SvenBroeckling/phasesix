@@ -26,7 +26,7 @@ class SearchDocument(models.Model):
     lead = models.TextField(blank=True)
     body = models.TextField(blank=True)
     context = models.CharField(max_length=255, blank=True)
-    # Several documents of one object differ by anchor (rulebook sections).
+    # Several documents of one object differ by anchor (a rulebook's sections).
     anchor = models.CharField(max_length=255, blank=True, default="")
     url = models.CharField(max_length=500)
     image = models.CharField(max_length=255, blank=True)

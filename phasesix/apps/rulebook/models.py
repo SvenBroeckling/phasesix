@@ -2,17 +2,12 @@ import io
 import re
 
 from django.conf import settings
-from django.db import models
-from django.template.loader import render_to_string
+from django.db import models, transaction
 from django.urls import reverse
-from django.utils.text import slugify
-from django.utils.translation import activate
 from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
-from weasyprint import HTML
-from weasyprint.text.fonts import FontConfiguration
 
 from apps.homebrew.models import HomebrewModel
 from apps.rulebook.font_utils import get_font_choices
@@ -22,38 +17,22 @@ HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
-def heading_anchor(title, seen):
-    """The id of a heading titled ``title`` (plain text), unique in ``seen``.
-
-    The chapter page (``heading_anchors`` filter) and the search index
-    (``markdown_sections``) number the headings alike, so search hits link to
-    the section.
-    """
-    base = slugify(title) or "section"
-    anchor, number = base, 2
-    while anchor in seen:
-        anchor, number = f"{base}-{number}", number + 1
-    seen.add(anchor)
-    return anchor
-
-
 def markdown_sections(text):
-    """``text`` split at its Markdown headings: ``(anchor, title, body)`` per
-    section, the part before the first heading with an empty anchor and title."""
+    """``text`` split at its Markdown headings: ``(title, body)`` per section, the
+    part before the first heading with an empty title."""
     from phasesix.utils import plain_text
 
-    sections, seen = [["", "", []]], set()
+    sections = [["", []]]
     in_fence = False
     for line in (text or "").splitlines():
         if FENCE_RE.match(line):
             in_fence = not in_fence
         heading = None if in_fence else HEADING_RE.match(line)
         if heading:
-            title = plain_text(heading.group(2))
-            sections.append([heading_anchor(title, seen), title, []])
+            sections.append([plain_text(heading.group(2)), []])
         else:
-            sections[-1][2].append(line)
-    return [(anchor, title, "\n".join(body)) for anchor, title, body in sections]
+            sections[-1][1].append(line)
+    return [(title, "\n".join(body)) for title, body in sections]
 
 
 class ModelWithCreationInfo(PhaseSixModel):
@@ -144,6 +123,62 @@ class WorldBook(models.Model, metaclass=TransMeta):
         ordering = ("ordering",)
         translate = "book_title", "book_claim", "description"
 
+    def save(self, *args, **kwargs):
+        """Sections belong to one PDF: they go when an online PDF changes."""
+        with transaction.atomic():
+            replaced = self._replaced_online_pdfs(kwargs.get("update_fields"))
+            super().save(*args, **kwargs)
+            if replaced:
+                self.sections.filter(language__in=replaced).delete()
+
+    def _replaced_online_pdfs(self, update_fields=None):
+        """The languages whose online PDF differs from the stored one, among the
+        fields to save. Locks the row until the save is through."""
+        names = [
+            f"pdf_online_{code}"
+            for code, _name in settings.LANGUAGES
+            if update_fields is None or f"pdf_online_{code}" in update_fields
+        ]
+        if not names:
+            return []
+        books = type(self).objects.select_for_update()
+        stored = books.filter(pk=self.pk).values(*names).first()
+        if stored is None:
+            return []
+        return [
+            name.removeprefix("pdf_online_")
+            for name in names
+            # A new file may get the name of the old one if that is gone.
+            if (getattr(self, name).name or "") != (stored[name] or "")
+            or not getattr(self, name)._committed
+        ]
+
+    def store_online_pdf(self, language, upload, pdf_sha256="", sections=None):
+        """Replace the online PDF and its sections, both or neither.
+
+        Without ``sections`` (None) the book has none in ``language`` until
+        the next upload. Reads the row again first: another upload may have
+        changed it since this instance was loaded."""
+        name = f"pdf_online_{language}"
+        old_name = getattr(self, name).name
+        try:
+            with transaction.atomic():
+                self.refresh_from_db(
+                    from_queryset=WorldBook.objects.select_for_update()
+                )
+                old_name = getattr(self, name).name
+                setattr(self, name, upload)
+                self.save(update_fields=[name])
+                if sections is not None:
+                    self.sections.create(
+                        language=language, pdf_sha256=pdf_sha256, sections=sections
+                    )
+        except Exception:
+            file = getattr(self, name)
+            if file._committed and file.name and file.name != old_name:
+                file.storage.delete(file.name)
+            raise
+
     @property
     def identifier(self):
         return self.world.identifier
@@ -163,90 +198,37 @@ class WorldBook(models.Model, metaclass=TransMeta):
                 image = convert_from_path(pdf.path, last_page=1, dpi=96)[0]
                 image.save(buf, format="PNG")
                 buf.seek(0)
-                getattr(self, f"preview_image_{language_code}").save(
-                    f"{self.book_title}_{language_code}.png", buf
+                name = f"preview_image_{language_code}"
+                getattr(self, name).save(
+                    f"{self.book_title}_{language_code}.png", buf, save=False
                 )
+                self.save(update_fields=[name])
 
-    def render_pdf(self, language=None, variant=None):
-        languages = [(language, language)] if language else settings.LANGUAGES
-        variants = [variant] if variant else BOOK_VARIANTS
 
-        for language_code, _description in languages:
-            activate(language_code)
-            for variant in variants:
-                if settings.DEBUG:
-                    print(f"Rendering PDF for {self} ({language_code}, {variant})")
+class WorldBookSections(models.Model):
+    """The text of an online PDF, section by section, for the search.
 
-                title = self._render_pdf_title(variant, language_code)
-                document = self._render_pdf_content(variant, language_code)
-                toc = self._render_pdf_toc(variant, document, language_code)
+    Uploaded with the PDF (``apps.rulebook.sections`` describes the entries of
+    ``sections``) and deleted when somebody replaces it (``WorldBook.save``).
+    """
 
-                for page in reversed(toc.pages):
-                    document.pages.insert(0, page)
-                document.pages.insert(0, title.pages[0])
+    world_book = models.ForeignKey(
+        WorldBook, on_delete=models.CASCADE, related_name="sections"
+    )
+    language = models.CharField(gt("language"), max_length=2)
+    pdf_sha256 = models.CharField(max_length=64)
+    sections = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
 
-                buf = io.BytesIO()
-                font_config = FontConfiguration()
-                document.write_pdf(buf, font_config=font_config)
-                buf.seek(0)
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["world_book", "language"], name="unique_world_book_sections"
+            )
+        ]
 
-                getattr(self, f"pdf_{variant}_{language_code}").save(
-                    f"{self.book_title}_{variant}_{language_code}.pdf", buf
-                )
-
-                if settings.DEBUG:
-                    import webbrowser
-
-                    webbrowser.open(
-                        f"file://{getattr(self, f'pdf_{variant}_{language_code}').path}"
-                    )
-
-    def _render_pdf_title(self, variant: str = "online", language_code: str = "en"):
-        title_html = render_to_string(
-            "rulebook/pdf/title.html",
-            {
-                "world_book": self,
-                "variant": variant,
-            },
-        )
-        if settings.DEBUG:
-            with open(f"/tmp/last_title_render_{language_code}.html", "w") as of:
-                of.write(title_html)
-
-        return HTML(string=title_html, base_url="src/").render()
-
-    def _render_pdf_content(self, variant: str = "online", language_code: str = "en"):
-        book_html = render_to_string(
-            "rulebook/pdf/book.html",
-            {
-                "world_book": self,
-                "variant": variant,
-            },
-        )
-
-        if settings.DEBUG:
-            with open(f"/tmp/last_book_render_{language_code}.html", "w") as of:
-                of.write(book_html)
-
-        return HTML(string=book_html, base_url="src/").render()
-
-    def _render_pdf_toc(
-        self, variant: str = "online", document=None, language_code: str = "en"
-    ):
-        table_of_contents_html = render_to_string(
-            "rulebook/pdf/toc.html",
-            {
-                "world_book": self,
-                "variant": variant,
-                "bookmark_tree": document.make_bookmark_tree(),
-            },
-        )
-
-        if settings.DEBUG:
-            with open(f"/tmp/last_toc_render_{language_code}.html", "w") as of:
-                of.write(table_of_contents_html)
-
-        return HTML(string=table_of_contents_html).render()
+    def __str__(self):
+        return f"{self.world_book} ({self.language})"
 
 
 class Book(ModelWithCreationInfo, ModelWithImage, HomebrewModel, metaclass=TransMeta):
@@ -288,7 +270,8 @@ class Chapter(
         verbose_name_plural = gt("chapters")
 
     def get_absolute_url(self):
-        return reverse("rulebook:detail", kwargs={"pk": self.id})
+        # The rules are in the books; a chapter has no page of its own.
+        return reverse("rulebook:download")
 
     def get_image_url(self, geometry="180", crop="center"):
         return None

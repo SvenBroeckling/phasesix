@@ -1775,29 +1775,14 @@ class FoeShowsItsWikiPageTests(TestCase):
                 answer = self.get(f"{url}?search=1&q={query}").json()
                 self.assertEqual(sum(answer["counts"].values()), count)
 
-    def test_the_rulebook_and_the_export_show_only_what_anyone_may_read(self):
-        from types import SimpleNamespace
-
-        from django.template.loader import render_to_string
-
-        from apps.rulebook.appendixes import FoesAppendix
-
-        def printed():
-            book = SimpleNamespace(world=SimpleNamespace(extension=self.extension))
-            foes = FoesAppendix(book).get_queryset()
-            return render_to_string(
-                "rulebook/pdf/appendix/foes.html", {"object_list": foes}
-            )
-
+    def test_the_export_shows_only_what_anyone_may_read(self):
         def exported():
             return self.type.as_dict()["objects"][0]["short_description"]
 
-        self.assertIn(self.opening, printed())
         self.assertEqual(exported(), "Der Wikieinstieg über [[reitdrache|das Tier]].")
         World.objects.filter(pk=self.world.pk).update(
             is_core=False, visibility=World.Visibility.PRIVATE
         )
-        self.assertNotIn("Wikieinstieg", printed())
         self.assertIsNone(exported())
 
     def test_the_admin_tells_inherited_from_missing_texts(self):

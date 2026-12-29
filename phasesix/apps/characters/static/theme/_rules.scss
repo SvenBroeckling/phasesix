@@ -1,22 +1,3 @@
-.rules {
-  font-size: large;
-}
-
-.rules p:empty {
-  display: none;
-}
-
-.rules p,
-.rules ul li {
-  @include running-text;
-}
-
-.rules blockquote {
-  margin-left: 2em;
-  padding-left: 1em;
-  border-left: 2px solid $gray-500;
-}
-
 /* Bestiary cards */
 
 .foe-card {

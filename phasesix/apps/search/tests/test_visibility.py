@@ -1,11 +1,10 @@
 """What each kind shows to whom: the search must find exactly what the user
 could open on the brand, never homebrew, inactive or private content."""
 
-import re
-
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import translation
 
 from apps.armory.models import CurrencyMap, Item, ItemType
@@ -15,8 +14,7 @@ from apps.forum.models import Board, Thread
 from apps.magic.models import BaseSpell, SpellType, SpellVariant
 from apps.pantheon.models import Entity, EntityCategory
 from apps.plots.models import Plot
-from apps.rulebook.models import Book, Chapter, WorldBook, markdown_sections
-from apps.rulebook.templatetags.rulebook_extras import heading_anchors
+from apps.rulebook.models import Book, Chapter, WorldBook
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -26,11 +24,9 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
-from apps.rules.templatetags.rules_extras import resolve_rulebook_chapter_links
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
-from phasesix.utils import markup_html
 
 
 class SearchVisibilityTests(TestCase):
@@ -347,16 +343,18 @@ class PeopleAndRulebookVisibilityTests(TestCase):
                 **fields,
             )
 
-        rules = chapter(
+        cls.old_chapter = chapter(
             "regeln",
             "Einleitung.\n\n# Drachenkunde\n\nÜber Drachen.\n\n"
             "## Drachenzähmung\n\nDrachen zähmen.\n\n## Drachenflug\n\nFliegen.",
         )
         chapter("geheim", "# Drachenlore\n\nNur für die Runde.", is_homebrew=True)
-        world_book = WorldBook.objects.create(world=cls.tirakan, book=book)
-        cls.disabled = chapter("anhang", "# Drachenanhang\n\nNicht auf Tirakan.")
-        world_book.disabled_chapters.add(cls.disabled)
-        cls.rules = rules
+        phasesix = World.objects.create(name_de="Phase Six", slug="p6", is_default=True)
+        cls.book = WorldBook.objects.create(world=phasesix, book=book)
+        cls.tirakan_book = WorldBook.objects.create(world=cls.tirakan, book=book)
+        cls.tirakan_book.disabled_chapters.add(
+            chapter("anhang", "# Drachenanhang\n\nNicht auf Tirakan.")
+        )
         rebuild()
 
     def setUp(self):
@@ -440,16 +438,121 @@ class PeopleAndRulebookVisibilityTests(TestCase):
                     1 if world_id else 0,
                 )
 
-    def test_rulebook_hits_link_to_the_heading_ids_of_the_chapter_page(self):
-        (hit,) = search("drachenzahmung", user=AnonymousUser()).hits
-        self.assertEqual(hit.url, f"{self.rules.get_absolute_url()}#drachenzahmung")
-        # The chapter page numbers its headings like the index, duplicates too.
-        text = "# Ä & Ö\n\nx\n\n## [[regeln|Kampf]]\n\ny\n\n## Kampf\n\nz"
-        page_ids = re.findall(
-            r'id="([^"]+)"',
-            heading_anchors(resolve_rulebook_chapter_links(markup_html(text))),
-        )
-        self.assertEqual(page_ids, ["a-o", "kampf", "kampf-2"])
+    def rules(self, query, world=None, **kwargs):
+        return [
+            (hit.title, hit.context, hit.snippet, hit.url)
+            for hit in search(
+                query, user=AnonymousUser(), world=world, kinds=["rulebook"], **kwargs
+            ).hits
+        ]
+
+    def store(self, world_book, language, *sections):
+        with self.captureOnCommitCallbacks(execute=True):
+            world_book.store_online_pdf(
+                language,
+                SimpleUploadedFile("buch.pdf", b"%PDF"),
+                "0" * 64,
+                [
+                    {
+                        "level": len(path),
+                        "path": list(path),
+                        "title": path[-1],
+                        "pdf_page": page + 2,
+                        "printed_page": str(page) if page else None,
+                        "text": text,
+                    }
+                    for path, page, text in sections
+                ],
+            )
+
+    def test_the_old_chapters_find_hits_but_never_show_their_text(self):
+        download = reverse("rulebook:download")
+        hit = ("Regeln › Drachenflug", "Regelwerk", "", download)
+        self.assertEqual(self.rules("fliegen"), [hit])
+
+        # With a PDF they lead to it, without a page.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.book.store_online_pdf("de", SimpleUploadedFile("alt.pdf", b"%PDF"))
         self.assertEqual(
-            [anchor for anchor, _title, _body in markdown_sections(text)][1:], page_ids
+            self.rules("fliegen"), [(*hit[:3], self.book.pdf_online_de.url)]
         )
+
+    def test_the_sections_of_a_book_replace_the_old_chapters(self):
+        self.store(
+            self.book,
+            "de",
+            (["Drachen"], 0, "Schuppen."),
+            (["Drachen", "Der Mindestwurf"], 8, "Drachen fliegen."),
+            (["Drachen", "Zähmung"], 9, "Drachen zähmen."),
+            (["Kampf"], 20, ""),
+            (["Kampf", "Der Mindestwurf"], 21, "Drachen treffen."),
+        )
+        self.store(self.tirakan_book, "de", (["Lindwurm"], 5, "Drachen auf Tirakan."))
+        pdf = self.book.pdf_online_de.url
+
+        # A page without a printed number names the book instead.
+        self.assertEqual(
+            self.rules("schuppen"),
+            [("Drachen", "Regelwerk", "Schuppen.", f"{pdf}#page=2")],
+        )
+        # Two hits of one chapter at most, and only the book of the brand.
+        hits = self.rules("drachen")
+        self.assertEqual(len(hits), 3)
+        self.assertIn(
+            (
+                "Kampf › Der Mindestwurf",
+                "Seite 21",
+                "Drachen treffen.",
+                f"{pdf}#page=23",
+            ),
+            hits,
+        )
+        self.assertEqual(
+            self.rules("drachen", world=self.tirakan),
+            [
+                (
+                    "Lindwurm",
+                    "Seite 5",
+                    "Drachen auf Tirakan.",
+                    f"{self.tirakan_book.pdf_online_de.url}#page=7",
+                )
+            ],
+        )
+        # The other language has no sections, the old chapters have no text in it.
+        self.assertEqual(self.rules("schuppen", lang="en"), [])
+        self.assertEqual(self.rules("drachen", world=World(pk=0)), [])
+
+        # A new address of the same PDF needs no new index.
+        WorldBook.objects.filter(pk=self.book.pk).update(pdf_online_de="neu.pdf")
+        self.assertTrue(self.rules("schuppen")[0][3].endswith("neu.pdf#page=2"))
+
+    def test_another_pdf_in_the_admin_deletes_the_sections(self):
+        section = (["Drachen"], 1, "Schuppen.")
+        for name, value in (
+            ("replaced", SimpleUploadedFile("neu.pdf", b"%PDF-neu")),
+            ("cleared", None),
+        ):
+            with self.subTest(name):
+                self.store(self.book, "de", section)
+                self.store(self.book, "en", section)
+                book = WorldBook.objects.get(pk=self.book.pk)
+                book.book_title_de = "Titel"
+                with self.captureOnCommitCallbacks(execute=True):
+                    book.save()
+                self.assertEqual(len(self.rules("schuppen")), 1)
+
+                book.pdf_online_de = value
+                with self.captureOnCommitCallbacks(execute=True):
+                    book.save()
+                self.assertEqual(
+                    [stored.language for stored in book.sections.all()], ["en"]
+                )
+                self.assertEqual(self.rules("schuppen"), [])
+                self.assertEqual(len(self.rules("fliegen")), 1)
+                self.book.refresh_from_db()
+
+    def test_a_new_text_of_an_old_chapter_is_found(self):
+        self.old_chapter.rules_file_de = SimpleUploadedFile("r.md", b"Lindwurm.")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.old_chapter.save()
+        self.assertEqual([hit[0] for hit in self.rules("lindwurm")], ["Regeln"])

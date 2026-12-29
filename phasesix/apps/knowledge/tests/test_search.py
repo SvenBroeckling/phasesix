@@ -1,10 +1,16 @@
 """The site search for LLMs: the token's user sees exactly what the site shows
 them, own content first, in the search tool and in GET /llm/search."""
 
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
 from apps.campaigns.models import Campaign
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import KnowledgeTestCase, create_campaign, create_user
 from apps.magic.models import BaseSpell, SpellType, SpellVariant
+from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Attribute, Extension
 from apps.search.service import rebuild
 from apps.worlds.models import WikiPage, World
@@ -172,3 +178,44 @@ class LlmSearchTests(KnowledgeTestCase):
         )
         self.assertEqual(response["Content-Type"], "text/markdown; charset=utf-8")
         self.assertContains(response, "(/llm/worlds/welt/wiki/drachenhort.md)")
+
+    @override_settings(ALLOWED_HOSTS=["testserver", "welt.test"])
+    def test_rules_come_from_the_book_of_the_domain_with_an_absolute_address(self):
+        world = World.objects.get(slug="welt")
+        world.dns_domain_name = "welt.test"
+        world.save()
+        default = World.objects.create(name_de="P6", slug="p6", is_default=True)
+        book = Book.objects.create(name_de="Regelwerk")
+        for owner, title in ((default, "Basilisk"), (world, "Lindwurm")):
+            with self.captureOnCommitCallbacks(execute=True):
+                WorldBook.objects.create(world=owner, book=book).store_online_pdf(
+                    "de",
+                    SimpleUploadedFile(f"{title}.pdf", b"%PDF"),
+                    "0" * 64,
+                    [
+                        {
+                            "level": 1,
+                            "path": [title],
+                            "title": title,
+                            "pdf_page": 7,
+                            "printed_page": "5",
+                            "text": "Versteinerung.",
+                        }
+                    ],
+                )
+        for host, title in (("testserver", "Basilisk"), ("welt.test", "Lindwurm")):
+            with self.subTest(host=host):
+                params = {"q": "versteinerung", "lang": "de"}
+                headers = {**self.auth(), "host": host}
+                (hit,) = self.client.get(SEARCH_URL, params, headers=headers).json()[
+                    "results"
+                ]
+                self.assertEqual((hit["title"], hit["context"]), (title, "Seite 5"))
+                self.assertRegex(hit["url"], rf"^https?://.*{title}.*\.pdf#page=7$")
+                text = self.client.get(
+                    f"{SEARCH_URL}.md", params, headers=headers
+                ).content.decode()
+                self.assertIn(hit["url"], text)
+                with patch.object(self, "auth", return_value=headers):
+                    text = self.call("search", query="versteinerung", lang="de")
+                self.assertIn(hit["url"], text)
