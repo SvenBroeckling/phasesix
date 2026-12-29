@@ -1,4 +1,4 @@
-{% load i18n thumbnail portal_extras %}
+{% load i18n thumbnail portal_extras rules_extras %}
 {% comment %}
   The character panel's head: the portrait (opens large), the name, the lineage and who the character is at the table
   (a plot's NPC, else its player). ``show_name``: the table's panel page names the character here; the campaign page's
@@ -6,9 +6,10 @@
   ``actions_template`` a host's own controls after it (the campaign page's GM actions).
 {% endcomment %}
 <header class="character-panel-header">
-  {% if object.image %}
+  {% shown_image object as pictured %}
+  {% if pictured %}
     {# The portrait opens large: on the table in its private portrait viewer, elsewhere in the site modal (panel_embed.js). #}
-    {% thumbnail object.image "1600x1600" upscale=False quality=90 as large %}
+    {% thumbnail pictured.image "1600x1600" upscale=False quality=90 as large %}
       {% blocktrans with name=object.name asvar portrait_label %}View portrait of {{ name }}{% endblocktrans %}
       <button type="button" class="character-panel-portrait-button"
               data-panel-portrait

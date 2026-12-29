@@ -1,10 +1,11 @@
-{% load django_bootstrap5 i18n %}
+{% load django_bootstrap5 i18n rules_extras %}
 
 <div class="container-fluid">
   <div class="row g-3">
     <div class="col-12 col-lg-6">
-      {% if object.image %}
-        <img src="{{ object.image.url }}"
+      {% shown_image object as pictured %}
+      {% if pictured %}
+        <img src="{{ pictured.image.url }}"
              alt="{{ object.name }}"
              class="img-fluid rounded border w-100">
       {% else %}

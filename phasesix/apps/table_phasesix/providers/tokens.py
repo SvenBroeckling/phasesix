@@ -662,11 +662,11 @@ class PhaseSixTokens:
     def _records(self, scope, picker_kind):
         """The records of one picker kind, with what their line needs."""
         if picker_kind == KIND_CHARACTER:
-            return player_characters(scope)
+            return player_characters(scope).select_related("wiki_page__world")
         if picker_kind == KIND_NPC:
-            return npcs(scope)
+            return npcs(scope).select_related("wiki_page__world")
         if picker_kind == KIND_PET:
-            return pets(scope).select_related("foe", "character")
+            return pets(scope).select_related("foe__wiki_page__world", "character")
         if picker_kind == KIND_VEHICLE:
             return vehicles(scope).select_related("vehicle__type", "character")
         if picker_kind == KIND_PLOT_FOE:
@@ -749,14 +749,19 @@ class PhaseSixTokens:
             # One query for both picker kinds; the record tells which one it is.
             character = (
                 (player_characters(scope) | npcs(scope))
-                .select_related("lineage")
+                .select_related("lineage", "wiki_page__world")
                 .filter(pk=pk)
                 .first()
             )
             if character is not None:
                 return character_kind(character, scope), character
         elif ref.kind == REF_PET:
-            pet = pets(scope).select_related("foe", "character").filter(pk=pk).first()
+            pet = (
+                pets(scope)
+                .select_related("foe__wiki_page__world", "character")
+                .filter(pk=pk)
+                .first()
+            )
             if pet is not None:
                 return KIND_PET, pet
         elif ref.kind == REF_VEHICLE:
@@ -769,7 +774,12 @@ class PhaseSixTokens:
             if vehicle is not None:
                 return KIND_VEHICLE, vehicle
         elif ref.kind == REF_FOE:
-            foe = campaign_foes(scope, with_hidden=True).filter(pk=pk).first()
+            foe = (
+                campaign_foes(scope, with_hidden=True)
+                .select_related("wiki_page__world")
+                .filter(pk=pk)
+                .first()
+            )
             if foe is not None:
                 in_plot = plot_foes(scope).filter(pk=pk).exists()
                 return (KIND_PLOT_FOE if in_plot else KIND_WORLD_FOE), foe

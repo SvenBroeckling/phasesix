@@ -11,18 +11,29 @@ ask for whom they work: a user (``AnonymousUser`` for a visitor),
 JSON export), or a ``Reader``, which can also stand for a campaign's whole
 group and remembers what it looked up.
 
+Losing the page must not lose what the object showed: ``take_from_page`` writes
+the page's opening and image into the empty fields, but only what everyone the
+object is there for (``wiki_audience``) could read before. The text of a private
+or inactive world would get out otherwise. A save that clears ``wiki_page`` does
+so by itself; ``apps.worlds.wiki_page_links`` does it for pages and worlds that go.
+
 This module imports no models, so any app's models can use it.
 """
 
 import html
+import logging
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import NamedTuple
 
 from django.apps import apps
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db.models import Q
 from django.utils.html import strip_tags
 from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 from transmeta import (
     fallback_language,
     get_all_translatable_fields,
@@ -30,7 +41,15 @@ from transmeta import (
     get_real_fieldname_in_each_language,
 )
 
-from phasesix.utils import WIKI_IMAGE_RE, WIKI_LINK_RE, markup_html, plain_text
+from phasesix.utils import (
+    WIKI_IMAGE_RE,
+    WIKI_LINK_RE,
+    markup_html,
+    plain_text,
+    strip_wiki_tags,
+)
+
+logger = logging.getLogger(__name__)
 
 #: At most this many words of a page's first paragraph are shown elsewhere.
 EXCERPT_WORDS = 80
@@ -95,6 +114,7 @@ class Reader:
 _HEADING = re.compile(r"\s{0,3}#")
 _UNDERLINE = re.compile(r"\s{0,3}(=+|-+)\s*$")
 _RULE = re.compile(r"\s{0,3}([-*_])\s*(\1\s*){2,}$")
+_LIST_ITEM = re.compile(r"\s*([-*+]|\d+[.)])\s")
 _TABLE_RULE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 _SENTENCE_END = re.compile(r"[.!?…][\"'”“’‘»«)\]]*$")
 # A full stop that ends no sentence: "z. B.", "3. Mai", "ca. 30", "Dr. Wolf".
@@ -128,6 +148,9 @@ def _blocks(text):
     while index < len(lines):
         line = lines[index]
         following = lines[index + 1] if index + 1 < len(lines) else ""
+        # A line after a quote starts a new block, as ``markup_html`` has it.
+        quote = line.startswith(">")
+        starts = not block or (in_quote and not quote)
         if not line.strip() or _HEADING.match(line) or _RULE.match(line):
             skipped = 1
         elif _is_table_row(line) and (
@@ -139,12 +162,15 @@ def _blocks(text):
                 lines[index + skipped]
             ):
                 skipped += 1
-        elif _UNDERLINE.match(following):
+        elif _UNDERLINE.match(following) and (
+            starts or not (in_quote or _LIST_ITEM.match(block[0]))
+        ):
+            # The underline makes a heading of the whole paragraph above it.
             skipped = 2
+            if not starts:
+                block = []
         else:
-            # A line after a quote starts a new block, as ``markup_html`` has it.
-            quote = line.startswith(">")
-            if block and in_quote and not quote:
+            if block and starts:
                 yield "\n".join(block)
                 block = []
             in_quote = quote
@@ -221,6 +247,29 @@ def excerpt(text):
     return Excerpt()
 
 
+#: What Markdown reads as markup within a line, and at the start of a text.
+_MARKUP = re.compile(r"([\\`*_])")
+_MARKUP_START = re.compile(r"\A(\s*(?:\d+(?=[.)])|(?=[-+#>|])))")
+
+
+def as_markdown(text):
+    """``Excerpt.linked`` as Markdown that shows the same text: characters that
+    Markdown would read as markup are escaped, wiki links stay."""
+    if plain_text(text) == strip_wiki_tags(text):
+        return text
+    links = []
+
+    def mark(match):
+        slug, label = match.groups()
+        label = "" if label is None else "|" + _MARKUP.sub(r"\\\1", label)
+        links.append(f"[[{slug}{label}]]")
+        return f"\ue000{len(links) - 1}\ue001"
+
+    escaped = _MARKUP.sub(r"\\\1", WIKI_LINK_RE.sub(mark, text))
+    escaped = _MARKUP_START.sub(r"\1\\", escaped)
+    return _MARK.sub(lambda match: links[int(match.group(1))], escaped)
+
+
 # What an object shows
 
 
@@ -239,6 +288,123 @@ class ShowsWikiPage:
     while its own text (``shown_text_field``) or its ``image`` is empty."""
 
     shown_text_field = "description"
+    #: Whether the own text is Markdown; else it is plain text with wiki links.
+    shown_text_is_markdown = False
+    #: The ``wiki_page_id`` in the database, as far as this instance knows.
+    stored_wiki_page_id = None
+
+    @classmethod
+    def from_db(cls, *args, **kwargs):
+        instance = super().from_db(*args, **kwargs)
+        # Not loaded (``only``, ``defer``), it is unknown.
+        instance.stored_wiki_page_id = instance.__dict__.get("wiki_page_id")
+        return instance
+
+    def refresh_from_db(self, using=None, fields=None, **kwargs):
+        super().refresh_from_db(using=using, fields=fields, **kwargs)
+        if fields is None or "wiki_page" in fields or "wiki_page_id" in fields:
+            self.stored_wiki_page_id = self.wiki_page_id
+
+    def save(self, **kwargs):
+        """A save that unlinks the wiki page first takes over what it gave
+        everyone (``take_from_page``)."""
+        update_fields = kwargs.get("update_fields")
+        saves_page = update_fields is None or bool(
+            {"wiki_page", "wiki_page_id"}.intersection(update_fields)
+        )
+        if saves_page and self.wiki_page_id is None and self.stored_wiki_page_id:
+            WikiPage = apps.get_model("worlds", "WikiPage")
+            page = WikiPage.objects.filter(pk=self.stored_wiki_page_id).first()
+            taken = [] if page is None else self.take_from_page(page)
+            if update_fields is not None:
+                kwargs["update_fields"] = [*update_fields, *taken]
+        super().save(**kwargs)
+        if saves_page:
+            self.stored_wiki_page_id = self.wiki_page_id
+
+    def _texts_from(self, page):
+        """``{field: text}``: the openings of ``page`` for the empty text fields."""
+        name = self.shown_text_field
+        languages = [
+            fallback_language(),
+            *(
+                code
+                for code, _name in settings.LANGUAGES
+                if code != fallback_language()
+            ),
+        ]
+        translated = name in get_all_translatable_fields(type(self))
+        texts = {}
+        for language in languages:
+            field = get_real_fieldname(name, language) if translated else name
+            if field in texts or (getattr(self, field) or "").strip():
+                continue
+            found = excerpt(getattr(page, get_real_fieldname("text", language))).linked
+            if found:
+                texts[field] = found
+        return texts
+
+    def wiki_audience(self):
+        """The ``Reader`` who stands for everyone this object is shown to. What
+        it can't read must not get into the object's own fields."""
+        return Reader(NO_VIEWER)
+
+    def inherits_from(self, page):
+        """Whether ``page`` gives this object a text or its image."""
+        return page.is_active and bool(
+            (page.image and not self.image) or self._texts_from(page)
+        )
+
+    def would_lose(self, page):
+        """Whether ``page`` gives this object something that ``take_from_page``
+        doesn't write, as it would show it to people who can't read the page."""
+        return self.inherits_from(page) and not self.wiki_audience().may_read(page)
+
+    def take_from_page(self, page, publish=False):
+        """Write the opening and a copy of the image of ``page`` into the empty
+        fields, and return the names of those it filled; the caller saves. A text
+        that isn't translated takes the default language's opening, else another
+        one. An inactive page gave nobody anything, so nothing is taken. Nor is
+        anything the ``wiki_audience`` can't read, except with ``publish``."""
+        if not self.inherits_from(page) or (not publish and self.would_lose(page)):
+            return []
+        texts = self._texts_from(page)
+        for field, text in texts.items():
+            setattr(
+                self, field, as_markdown(text) if self.shown_text_is_markdown else text
+            )
+        return [*texts, *self._take_image(page)]
+
+    def leave_page(self, publish=False):
+        """Unlink the wiki page after ``take_from_page``, and return the names of
+        the changed fields; the caller saves."""
+        taken = self.take_from_page(self.wiki_page, publish=publish)
+        self.wiki_page = None
+        # ``save`` has nothing left to take.
+        self.stored_wiki_page_id = None
+        return ["wiki_page", *taken]
+
+    def _take_image(self, page):
+        if self.image or not page.image:
+            return []
+        try:
+            with page.image.open("rb") as file:
+                content = ContentFile(file.read())
+        except FileNotFoundError:
+            # Without its file the page showed no picture either. Any other error
+            # stops the caller, or the image would be lost.
+            logger.warning("The image file of wiki page %s is missing", page.pk)
+            return []
+        self.image.save(Path(page.image.name).name, content, save=False)
+        fields = [
+            "image_copyright",
+            "image_copyright_url",
+            "image_focal_x",
+            "image_focal_y",
+        ]
+        for field in fields:
+            setattr(self, field, getattr(page, field))
+        return ["image", *fields]
 
     def _readable_page(self, viewer):
         if self.wiki_page_id is None:
@@ -284,6 +450,27 @@ def shown_image_owner(obj, viewer):
     if hasattr(obj, "shown_image_owner"):
         return obj.shown_image_owner(viewer)
     return obj if getattr(obj, "image", None) else None
+
+
+def add_fallback_hints(form, viewer):
+    """Say at the text and image fields of ``form`` what shows while they are empty:
+    whoever writes a figure in disguise has to know it. ``viewer`` edits it."""
+    obj = form.instance
+    page = obj._readable_page(viewer)
+    if page is None:
+        return
+    hints = {}
+    if excerpt(page.text).plain:
+        hints[obj.shown_text_field] = _(
+            "While this is empty, the opening of the wiki page “%(page)s” is shown."
+        )
+    if page.image:
+        hints["image"] = _(
+            "Without an image, the one of the wiki page “%(page)s” is shown."
+        )
+    for name, hint in hints.items():
+        if name in form.fields:
+            form.fields[name].help_text = hint % {"page": page.name}
 
 
 def inherited_text_matches(model, query, viewer):

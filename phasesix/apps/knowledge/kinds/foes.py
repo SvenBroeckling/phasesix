@@ -158,9 +158,11 @@ EXTENSIONS_FIELD = {
 }
 WIKI_PAGE_FIELD = {
     "wiki_page": "Superuser, canon foes only: the wiki page about the foe, by "
-    "path (/worlds/<slug>/wiki/<slug>.md) or slug; null removes the link. A "
-    "page has at most one foe and shows its values. While short_description "
-    "or the image is empty, the foe shows the opening or the image of the page.",
+    "path (/worlds/<slug>/wiki/<slug>.md) or slug; null removes the link "
+    "and writes the text and image the foe showed into it, unless the page is "
+    "in a private or inactive world. A page "
+    "has at most one foe and shows its values. While short_description or the "
+    "image is empty, the foe shows the opening or the image of the page.",
 }
 FOE_TRANSLATED = ("name", "short_description", "motives_and_tactics")
 # (minimum, maximum); dexterity and an action's skill are rolled as that many d6.

@@ -34,7 +34,8 @@
 
 {% block opengraph %}
   {% image_url object "1200x630" as image %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.description|plain_text|default:object.lineage|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
+  {% shown_plain_text object as shown_description %}
+  {% include "shared/opengraph.html" with og_title=object og_description=shown_description|plain_text|default:object.lineage|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
 {% endblock %}
 
 {% block javascript %}
@@ -49,7 +50,7 @@
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
   <div data-app="characters" class="character-sheet character-sheet-content">
-    {% if not object.created_by %}
+    {% if not object.created_by and not object.is_original %}
       <div class="alert alert-danger" role="alert">
         {% trans 'This character was created while not being logged in. It will be deleted by tomorrow.' %}
       </div>

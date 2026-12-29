@@ -87,6 +87,7 @@ from apps.rules.models import Extension, Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
 from apps.worlds import resolve
 from apps.worlds.models import World
+from apps.worlds.shown import add_fallback_hints
 from apps.worlds.wiki_links import WikiLinks
 
 logger = logging.getLogger(__name__)
@@ -1396,17 +1397,18 @@ def npc_picker_context(request, element, form=None):
     current = element.npc.all()
     assigned_characters = (
         Character.objects.filter(plotelement__plot=plot)
+        .with_wiki_page()
         .distinct()
         .exclude(id__in=current)
     )
-    unassigned_characters = plot.unassigned_npcs()
+    unassigned_characters = plot.unassigned_npcs().with_wiki_page()
     characters = (
         Character.objects.filter(created_by=request.user)
         .exclude(id__in=current)
         .exclude(id__in=assigned_characters.values("id"))
         .exclude(id__in=unassigned_characters.values("id"))
         .exclude(id__in=plot.pregens().values("id"))
-        .select_related("campaign", "plot__campaign")
+        .select_related("campaign", "plot__campaign", "wiki_page__world")
     )
     row = "plots/sidebar/_npc_picker_row.html"
     picker = Picker(
@@ -1687,6 +1689,11 @@ class XhrUpdatePlotNpcView(PlotElementEditMixin, UpdateView):
         if not may_manage_plot_npc(self.request.user, plot_element.plot, character):
             raise PermissionDenied()
         return character
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        add_fallback_hints(form, self.request.user)
+        return form
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

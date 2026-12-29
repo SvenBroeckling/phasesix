@@ -82,7 +82,7 @@ from apps.table_phasesix import (
     wiki_text,
 )
 from apps.table_phasesix.providers import adventure, world
-from apps.worlds.shown import NO_VIEWER, shown_image_owner
+from apps.worlds.shown import NO_VIEWER, Reader, shown_image_owner
 
 HOST_ID = bridge.PROVIDER_ID
 
@@ -428,15 +428,18 @@ class PhaseSixHost(DefaultHost):
         """The user's own characters of the campaign (none at a master table)."""
         if scope.campaign is None:
             return []
-        characters = scope.campaign.character_set.filter(created_by=user).order_by(
-            "name"
+        characters = (
+            scope.campaign.character_set.filter(created_by=user)
+            .select_related("wiki_page__world")
+            .order_by("name")
         )
+        reader = Reader(NO_VIEWER, campaign=scope.campaign)
         return [
             {
                 "id": character.pk,
                 "name": character.name,
-                "image_url": token_image_url(character),
-                "full_image_url": showcase_image_url(character),
+                "image_url": token_image_url(character, reader),
+                "full_image_url": showcase_image_url(character, reader),
             }
             for character in characters
         ]
