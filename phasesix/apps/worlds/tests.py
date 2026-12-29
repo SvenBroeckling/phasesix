@@ -1424,6 +1424,23 @@ class WikiPageContentsTests(TestCase):
                 )
                 self.assertContains(response, f'has-initial" lang="{language}"')
 
+        # A world's descriptions fall back one by one.
+        World.objects.filter(pk=world.pk).update(
+            description_1_de="Eins.",
+            description_2_de="Zwei.",
+            description_2_en="Two.",
+            description_3_de="Drei.",
+        )
+        for active, first, second in (("en", "de", "en"), ("de", "de", None)):
+            with self.subTest(active=active):
+                html = self.client.get(
+                    world.get_absolute_url(), headers={"accept-language": active}
+                ).content.decode()
+                self.assertIn(f'<div class="world-text clearfix" lang="{first}">', html)
+                self.assertEqual(html.count('<div lang="'), 1 if second else 0)
+                if second:
+                    self.assertInHTML(f'<div lang="{second}"><p>Two.</p></div>', html)
+
 
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in

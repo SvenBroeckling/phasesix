@@ -1,4 +1,5 @@
 from io import BytesIO
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -8,7 +9,7 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.rulebook.appendixes import FoesAppendix, QuirksAppendix
-from apps.rulebook.models import Book, WorldBook
+from apps.rulebook.models import Book, Chapter, WorldBook
 from apps.worlds.models import World
 
 STERNLOS_HOST = "sternlos.test"
@@ -192,6 +193,33 @@ def pdf_upload(name):
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", STERNLOS_HOST])
+class ChapterLanguageTests(TestCase):
+    """A chapter names the language its text is written in: without an English
+    file the English page shows the German one."""
+
+    def test_the_text_names_its_language(self):
+        World.objects.create(name_de="Standard", slug="standard", is_default=True)
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            chapter = Chapter.objects.create(
+                book=Book.objects.create(name_de="Regelwerk"),
+                identifier="regeln",
+                name_de="Regeln",
+                fa_icon_class="fas fa-book",
+                rules_file_de=SimpleUploadedFile("de.md", b"Text."),
+            )
+            for file, language in ((None, "de"), (b"A text.", "en")):
+                if file:
+                    chapter.rules_file_en = SimpleUploadedFile("en.md", file)
+                    chapter.save()
+                with self.subTest(language=language):
+                    response = self.client.get(
+                        chapter.get_absolute_url(), headers={"accept-language": "en"}
+                    )
+                    self.assertContains(
+                        response, f'<div class="rules" lang="{language}">'
+                    )
+
+
 class DownloadViewTests(TestCase):
     """The download page shows every world book with the files it has."""
 

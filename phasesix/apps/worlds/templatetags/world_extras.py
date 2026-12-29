@@ -6,8 +6,6 @@ from django.template.defaultfilters import truncatewords_html
 from django.utils.html import conditional_escape, strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
-from django.utils.translation import get_language
-from transmeta import fallback_language, get_real_fieldname
 
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import markup_html, plain_text, strip_wiki_tags
@@ -95,25 +93,17 @@ def breadcrumbs(page):
     return bc
 
 
-@register.filter
-def text_language(obj, field):
-    """The language the translated ``field`` of ``obj`` shows: the active one,
-    or the default one where that translation is empty (``transmeta``)."""
-    language = (get_language() or fallback_language()).split("-")[0]
-    if getattr(obj, get_real_fieldname(field, language), None):
-        return language
-    return fallback_language()
-
-
 HEADING_RE = re.compile(r"<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1>", re.DOTALL)
 
 
 @register.simple_tag
-def wiki_article(world, *texts):
-    """The ``texts`` of a wiki page or a world as one HTML, their headings
-    with an anchor, whether it is long (as ``WikiPage.has_short_text``
+def wiki_article(world, obj, *fields):
+    """The texts in ``fields`` of ``obj``, a wiki page or a world, as one HTML
+    with their language (a text in another one than the first gets its own
+    ``lang``), their headings with an anchor, whether it is long (as ``WikiPage.has_short_text``
     counts), and the table of contents: the two upper heading levels, from
     two headings on."""
+    from apps.portal.templatetags.portal_extras import text_language
     from apps.rules.templatetags.rules_extras import phasesix_markup, replace_wiki_tags
     from apps.worlds.models import WikiPage
 
@@ -140,9 +130,16 @@ def wiki_article(world, *texts):
         return f"<h{level}{attributes}>{inner}</h{level}>"
 
     # The replaced value is safe HTML; only slugs are added to it.
-    text = "\n".join(
-        replace_wiki_tags(phasesix_markup(text), world) for text in texts if text
-    )
+    parts, language = [], None
+    for field in fields:
+        if text := getattr(obj, field):
+            part = replace_wiki_tags(phasesix_markup(text), world)
+            part_language = text_language(obj, field)
+            language = language or part_language
+            if part_language != language:
+                part = f'<div lang="{part_language}">{part}</div>'
+            parts.append(part)
+    text = "\n".join(parts)
     text = mark_safe(HEADING_RE.sub(_anchor, text))
     levels = sorted({heading["level"] for heading in headings})[:2]
     contents = [
@@ -152,6 +149,7 @@ def wiki_article(world, *texts):
     ]
     return {
         "html": text,
+        "language": language,
         "is_long": len(strip_tags(text)) >= WikiPage.SHORT_TEXT_CHARACTERS,
         "contents": contents if len(contents) > 1 else [],
     }

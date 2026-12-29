@@ -5,7 +5,9 @@ from django.template import Library, TemplateSyntaxError
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst
+from django.utils.translation import get_language
 from sorl.thumbnail import get_thumbnail
+from transmeta import fallback_language, get_real_fieldname
 
 from apps.characters.utils import phasesix_character_creation_url
 from apps.portal.credits import credited_users, shows_credit
@@ -319,3 +321,13 @@ def login_url(context):
 @register.filter
 def subtract(value, arg):
     return value - arg
+
+
+@register.filter
+def text_language(obj, field):
+    """The language the translated ``field`` of ``obj`` shows: the active one,
+    or the default one where that translation is empty (``transmeta``)."""
+    language = (get_language() or fallback_language()).split("-")[0]
+    if getattr(obj, get_real_fieldname(field, language), None):
+        return language
+    return fallback_language()
