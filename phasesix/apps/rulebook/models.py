@@ -2,7 +2,7 @@ import io
 import re
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.text import slugify
@@ -144,6 +144,49 @@ class WorldBook(models.Model, metaclass=TransMeta):
         ordering = ("ordering",)
         translate = "book_title", "book_claim", "description"
 
+    def save(self, *args, **kwargs):
+        """Sections belong to one PDF: they go when an online PDF changes."""
+        with transaction.atomic():
+            replaced = self._replaced_online_pdfs()
+            super().save(*args, **kwargs)
+            if replaced:
+                self.sections.filter(language__in=replaced).delete()
+
+    def _replaced_online_pdfs(self):
+        """The languages whose online PDF differs from the stored one."""
+        names = [f"pdf_online_{code}" for code, _name in settings.LANGUAGES]
+        stored = type(self).objects.filter(pk=self.pk).values(*names).first()
+        if stored is None:
+            return []
+        return [
+            name.removeprefix("pdf_online_")
+            for name in names
+            # A new file may get the name of the old one if that is gone.
+            if (getattr(self, name).name or "") != (stored[name] or "")
+            or not getattr(self, name)._committed
+        ]
+
+    def store_online_pdf(self, language, upload, pdf_sha256="", sections=None):
+        """Replace the online PDF and its sections, both or neither.
+
+        Without ``sections`` (None) the book has none in ``language`` until
+        the next upload."""
+        name = f"pdf_online_{language}"
+        old_name = getattr(self, name).name
+        try:
+            with transaction.atomic():
+                setattr(self, name, upload)
+                self.save()
+                if sections is not None:
+                    self.sections.create(
+                        language=language, pdf_sha256=pdf_sha256, sections=sections
+                    )
+        except Exception:
+            file = getattr(self, name)
+            if file._committed and file.name and file.name != old_name:
+                file.storage.delete(file.name)
+            raise
+
     @property
     def identifier(self):
         return self.world.identifier
@@ -247,6 +290,32 @@ class WorldBook(models.Model, metaclass=TransMeta):
                 of.write(table_of_contents_html)
 
         return HTML(string=table_of_contents_html).render()
+
+
+class WorldBookSections(models.Model):
+    """The text of an online PDF, section by section, for the search.
+
+    Uploaded with the PDF (``apps.rulebook.sections`` describes the entries of
+    ``sections``) and deleted when somebody replaces it (``WorldBook.save``).
+    """
+
+    world_book = models.ForeignKey(
+        WorldBook, on_delete=models.CASCADE, related_name="sections"
+    )
+    language = models.CharField(gt("language"), max_length=2)
+    pdf_sha256 = models.CharField(max_length=64)
+    sections = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["world_book", "language"], name="unique_world_book_sections"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.world_book} ({self.language})"
 
 
 class Book(ModelWithCreationInfo, ModelWithImage, HomebrewModel, metaclass=TransMeta):
