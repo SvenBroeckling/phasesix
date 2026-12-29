@@ -309,6 +309,9 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
 
     def get_context_data(self, **kwargs):
         character = get_object_or_404(Character, id=kwargs["pk"])
+        # As the POST (CharacterEditView): only who may edit the character.
+        if not character.may_edit(self.request.user):
+            raise PermissionDenied()
         character_weapon = get_object_or_404(
             character.characterweapon_set.select_related("weapon__type"),
             id=id_or_404(self.request.GET.get("character_weapon_id")),

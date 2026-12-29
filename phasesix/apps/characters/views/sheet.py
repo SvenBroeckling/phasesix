@@ -639,7 +639,10 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
 
 class ChangeImageView(View):
     def post(self, request, *args, **kwargs):
-        character = Character.objects.get(id=kwargs["pk"])
+        character = get_object_or_404(Character, id=kwargs["pk"])
+        # The way back to the sheet names the character.
+        if not character.may_view_sheet(request.user, request):
+            raise PermissionDenied()
         if not character.may_edit(request.user):
             return HttpResponseRedirect(character.get_absolute_url())
         if not request.user.is_authenticated:  # anonymous users may not upload images
