@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-29
+
 ### Rules
 - A spell with a duration but no unit shows only the duration, without "None" after it. This holds
   on the cards, the detail page, the character sheet and in the rulebook.
@@ -535,7 +537,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.28.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.29.0...main
+[0.29.0]: https://lorebase.eu/sven/phasesix/compare/0.28.2...0.29.0
 [0.28.2]: https://lorebase.eu/sven/phasesix/compare/0.28.1...0.28.2
 [0.28.1]: https://lorebase.eu/sven/phasesix/compare/0.28.0...0.28.1
 [0.28.0]: https://lorebase.eu/sven/phasesix/compare/0.27.0...0.28.0
