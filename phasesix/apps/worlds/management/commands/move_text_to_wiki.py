@@ -32,9 +32,14 @@ class Command(BaseCommand):
         page = foe.wiki_page
         if page is None:
             raise CommandError("The foe has no wiki page.")
+        self.stdout.write(
+            f"The text of the foe {foe} ({foe.pk}) for the page {page} ({page.pk}) in "
+            f"{page.world}:\n"
+        )
         try:
             if dry_run:
                 with transaction.atomic():
+                    text_backup.lock(foe, page)
                     self.move(foe, page)
                     transaction.set_rollback(True)
             else:
@@ -48,6 +53,9 @@ class Command(BaseCommand):
         )
 
     def move(self, foe, page):
+        """Both are locked."""
+        if foe.wiki_page_id != page.pk:
+            raise ValueError("Somebody has just given the foe another wiki page.")
         shown = self.shown(foe)
         fields = {foe: [], page: []}
         for language, _name in settings.LANGUAGES:

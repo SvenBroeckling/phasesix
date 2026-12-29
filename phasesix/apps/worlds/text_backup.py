@@ -57,19 +57,18 @@ def find(name):
     return found[0]
 
 
-def _fields(obj):
-    text = "text" if kind_of(obj) == "page" else obj.shown_text_field
+def _fields(kind):
+    model = apps.get_model(KINDS[kind])
+    text = "text" if kind == "page" else model.shown_text_field
     names = [text]
-    if text in get_all_translatable_fields(type(obj)):
+    if text in get_all_translatable_fields(model):
         names = [get_real_fieldname(text, code) for code, _name in settings.LANGUAGES]
-    links = (
-        ["is_person", "character_id"] if kind_of(obj) == "page" else ["wiki_page_id"]
-    )
+    links = ["character_id", "is_person"] if kind == "page" else ["wiki_page_id"]
     return [*names, *IMAGE_FIELDS, *links]
 
 
 def _values(obj):
-    values = {name: getattr(obj, name) for name in _fields(obj)}
+    values = {name: getattr(obj, name) for name in _fields(kind_of(obj))}
     # An empty image is NULL or "", and every save turns NULL into "".
     values["image"] = obj.image.name or ""
     return values
@@ -119,14 +118,47 @@ def read(path):
         content = json.load(file)
     if not isinstance(content, dict) or content.get("version") != VERSION:
         raise ValueError("This is no file of saved texts.")
-    return content["records"]
+    records = content.get("records")
+    if not isinstance(records, list) or not all(map(_is_record, records)):
+        raise ValueError("The file is damaged. Nothing was restored.")
+    return records
+
+
+def _is_record(entry):
+    if not isinstance(entry, dict) or entry.get("kind") not in KINDS:
+        return False
+    names = set(_fields(entry["kind"]))
+    before, after = entry.get("before"), entry.get("after")
+    return (
+        isinstance(entry.get("id"), int)
+        and isinstance(entry.get("name"), str)
+        and isinstance(entry.get("created_at"), str)
+        and isinstance(entry.get("image_file_exists"), bool)
+        and isinstance(before, dict)
+        and set(before) == names
+        and "after" in entry
+        and (after is None or (isinstance(after, dict) and set(after) == names))
+        and isinstance(entry.get("linked"), dict)
+        and set(entry["linked"]) == LINKS.keys() & names
+    )
+
+
+def lock(*objects):
+    """Lock the rows of ``objects`` and bring the instances up to date."""
+    for obj in objects:
+        locked = type(obj).objects.select_for_update().filter(pk=obj.pk)
+        if not locked.values_list("pk").first():
+            raise ValueError(f"{obj} is gone.")
+        obj.refresh_from_db()
 
 
 @contextmanager
 def saved(path, *objects):
     """Save ``objects`` to ``path`` around a change to them, all or nothing: if the
-    file can't be written, the change doesn't happen either."""
+    file can't be written, the change doesn't happen either. The objects are locked
+    and read again first, so nobody's edit falls between the file and the change."""
     with transaction.atomic():
+        lock(*objects)
         records = [record(obj) for obj in objects]
         yield
         for entry, obj in zip(records, objects, strict=True):
@@ -165,7 +197,7 @@ def _restore(entry, overwrite, dry_run, changes, skipped):
         return
     now, before, after = _values(obj), entry["before"], entry["after"]
     restored = []
-    image_reason = None
+    image_reason = original_reason = None
     for name, old in before.items():
         if now[name] == old:
             continue
@@ -189,6 +221,11 @@ def _restore(entry, overwrite, dry_run, changes, skipped):
         elif name in IMAGE_FIELDS:
             # Copyright and focal point belong to the image.
             reason = reason or image_reason
+        elif name == "character_id":
+            original_reason = reason
+        elif name == "is_person":
+            # The page of a person who has an original now is a person's page.
+            reason = reason or original_reason
         if reason:
             skipped.append(f"{label}, {name}: {reason}, now {shorten(now[name])}")
             continue
