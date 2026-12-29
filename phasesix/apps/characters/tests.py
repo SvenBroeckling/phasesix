@@ -2049,6 +2049,8 @@ class CharacterCloneCoverageTests(SimpleTestCase):
         "archived_at",
         # Nor is it in the middle of character creation.
         "in_creation",
+        # A copy has not rolled yet.
+        "latest_initiative",
     }
 
     def cloned_fields(self):
@@ -9721,6 +9723,7 @@ class WikiOriginalTests(TestCase):
     @patch.object(CharacterRecipe, "brewing_pool", return_value=1)
     def test_the_server_refuses_its_counters_and_changes_those_of_a_copy(self, *_):
         from apps.armory.models import ProtectionType, RiotGearProtection
+        from apps.campaigns.consumers import send_roll
         from apps.characters.models import CharacterRiotGearProtectionUsed
 
         gear = RiotGear.objects.create(
@@ -9736,8 +9739,17 @@ class WikiOriginalTests(TestCase):
             category=RecipeCategory.objects.create(name_de="Tränke"),
             difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
         )
+        self.original.characterattribute_set.create(
+            attribute=Attribute.objects.create(
+                name_de="Schnelligkeit", identifier="quickness"
+            )
+        )
+        # What was rolled before it became an original stays with it.
+        self.original.latest_initiative = 7
+        self.original.save()
         author = self.users["author"]
         copy = self.original.clone(created_by=author)
+        self.assertEqual(copy.latest_initiative, 0)
         extensions = [
             Extension.objects.create(name_de=name, identifier=name, type="x")
             for name in ("project2070", "potions")
@@ -9783,6 +9795,8 @@ class WikiOriginalTests(TestCase):
             ("xhr_sidebar", "protection", "/protection/"),
             ("xhr_sidebar", "recipe", "/use/"),
             ("xhr_detail_fragment", "recipes", "/use/"),
+            ("xhr_sidebar", "combat", 'data-dice-save-to="initiative"'),
+            ("xhr_sidebar", "initiative", 'data-dice-save-to="initiative"'),
         ):
             for character, offered in ((self.original, False), (copy, True)):
                 pk = character.pk
@@ -9821,6 +9835,17 @@ class WikiOriginalTests(TestCase):
                     )
                     self.assertEqual(response.status_code == 403, refused)
                     self.assertEqual(state(character) == before, refused)
+
+        # Its dice may roll, but the result isn't stored.
+        for character, stored in ((self.original, False), (copy, True)):
+            with self.subTest(counter="initiative", original=not stored):
+                roll = send_roll(
+                    character.pk, "9d6", "Initiative", "", save_to="initiative"
+                )
+                character.refresh_from_db()
+                self.assertEqual(
+                    character.latest_initiative, roll.get_sum() if stored else 7
+                )
 
     def test_copies_have_a_creator_and_no_private_notes(self):
         def add_to_plot():

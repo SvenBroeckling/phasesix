@@ -9,6 +9,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Characters
 - When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
   character of a player made a second character for that player.
+- A copy of a character starts without the latest initiative roll of the character it was made from.
 - A character without a description or an image of its own shows those of the wiki page it is linked to:
   on the sheet and its PDF, in campaigns and plots, on the tables, on the start page and in the search.
   The forms say so at the empty field.
@@ -30,7 +31,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 - A character sheet opens again if the character's god has no image.
 - The wiki page of a person can show their game values: lineage, occupation, the main values and a link to
   the character sheet. The box is closed at first, because it contains spoilers. On that sheet nobody can
-  change counters, spend protection, brew or use a brew.
+  change counters, spend protection, brew, use a brew or save an initiative roll.
 - Game masters copy such a person from the wiki page into one of their own plots, as an NPC. The person on
   the wiki page stays as they are.
 

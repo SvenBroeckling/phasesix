@@ -19,7 +19,7 @@
     </div>
   </div>
 
-  {% if may_edit and dice %}
+  {% if may_count and dice %}
     <div class="sidebar-actions">
       {% trans "Initiative" as initiative_header %}{% trans "Initiative (*Quickness*d6)" as initiative_description %}{% trans "Roll Initiative" as initiative_label %}
       {% include "characters/sidebar/_roll_button.html" with dice=dice header=initiative_header description=initiative_description label=initiative_label save_to="initiative" character=object.id %}
