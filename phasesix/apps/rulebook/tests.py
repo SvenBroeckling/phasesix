@@ -8,7 +8,7 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.rulebook.appendixes import FoesAppendix, QuirksAppendix
-from apps.rulebook.models import Book, WorldBook
+from apps.rulebook.models import Book, Chapter, WorldBook
 from apps.worlds.models import World
 
 STERNLOS_HOST = "sternlos.test"
@@ -308,6 +308,18 @@ class DownloadViewTests(TestCase):
             "theme/fonts/MorrisRoman/stylesheet.css",
             response.context["book_font_stylesheets"],
         )
+
+    def test_the_old_chapter_pages_lead_to_the_books(self):
+        chapter = Chapter.objects.create(
+            book=Book.objects.get(), identifier="kampf", fa_icon_class="fas fa-book"
+        )
+        for number in (chapter.pk, 9999):
+            with self.subTest(number=number):
+                self.assertRedirects(
+                    self.client.get(f"/rulebook/chapter/{number}"),
+                    chapter.get_absolute_url(),
+                    status_code=301,
+                )
 
     def test_a_brand_domain_shows_only_its_own_book(self):
         response = self.get_books("de", HTTP_HOST=STERNLOS_HOST)

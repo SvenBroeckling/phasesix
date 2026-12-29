@@ -5,7 +5,6 @@ from django.conf import settings
 from django.db import models, transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.text import slugify
 from django.utils.translation import activate
 from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
@@ -22,38 +21,22 @@ HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
-def heading_anchor(title, seen):
-    """The id of a heading titled ``title`` (plain text), unique in ``seen``.
-
-    The chapter page (``heading_anchors`` filter) and the search index
-    (``markdown_sections``) number the headings alike, so search hits link to
-    the section.
-    """
-    base = slugify(title) or "section"
-    anchor, number = base, 2
-    while anchor in seen:
-        anchor, number = f"{base}-{number}", number + 1
-    seen.add(anchor)
-    return anchor
-
-
 def markdown_sections(text):
-    """``text`` split at its Markdown headings: ``(anchor, title, body)`` per
-    section, the part before the first heading with an empty anchor and title."""
+    """``text`` split at its Markdown headings: ``(title, body)`` per section, the
+    part before the first heading with an empty title."""
     from phasesix.utils import plain_text
 
-    sections, seen = [["", "", []]], set()
+    sections = [["", []]]
     in_fence = False
     for line in (text or "").splitlines():
         if FENCE_RE.match(line):
             in_fence = not in_fence
         heading = None if in_fence else HEADING_RE.match(line)
         if heading:
-            title = plain_text(heading.group(2))
-            sections.append([heading_anchor(title, seen), title, []])
+            sections.append([plain_text(heading.group(2)), []])
         else:
-            sections[-1][2].append(line)
-    return [(anchor, title, "\n".join(body)) for anchor, title, body in sections]
+            sections[-1][1].append(line)
+    return [(title, "\n".join(body)) for title, body in sections]
 
 
 class ModelWithCreationInfo(PhaseSixModel):
@@ -357,7 +340,8 @@ class Chapter(
         verbose_name_plural = gt("chapters")
 
     def get_absolute_url(self):
-        return reverse("rulebook:detail", kwargs={"pk": self.id})
+        # The rules are in the books; a chapter has no page of its own.
+        return reverse("rulebook:download")
 
     def get_image_url(self, geometry="180", crop="center"):
         return None

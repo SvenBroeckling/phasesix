@@ -5,10 +5,10 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.utils.translation import get_language, get_language_info
 from django.utils.translation import gettext_lazy as _
-from django.views.generic import DetailView, ListView
+from django.views.generic import ListView
 
 from apps.rulebook.font_utils import font_stylesheets
-from apps.rulebook.models import Chapter, WorldBook
+from apps.rulebook.models import WorldBook
 
 #: The rows of a book's download table: the file field prefix and its label.
 DOWNLOAD_KINDS = (
@@ -133,14 +133,4 @@ class DownloadView(ListView):
             for book in books
             for family in (book.book_heading_font, book.book_body_font)
         )
-        return context
-
-
-class ChapterDetailView(DetailView):
-    template_name = "rulebook/chapter_detail.html"
-    model = Chapter
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["chapters"] = Chapter.objects.all()
         return context

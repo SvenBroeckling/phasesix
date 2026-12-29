@@ -40,7 +40,7 @@ class MainNavSectionTests(TestCase):
             ),
             (
                 "rules",
-                [reverse("rulebook:download"), reverse("rulebook:detail", args=[1])],
+                [reverse("rulebook:download")],
             ),
             (
                 "material",

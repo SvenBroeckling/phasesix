@@ -215,7 +215,7 @@
              style="background-image: url({{ chapter.image.path }})">&nbsp;</div>
         <h2 id="chapter-toc-identifier-{{ chapter.name|chapter_label_to_id }}">{{ chapter.name }}</h2>
         <div class="columns-2 gap-4 text-justify text-hyphenate">
-          {{ chapter.text|render_book_as_template:world_book.world|phasesix_markup:False|resolve_rulebook_chapter_links:"pdf" }}
+          {{ chapter.text|render_book_as_template:world_book.world|phasesix_markup:False|resolve_rulebook_chapter_links }}
         </div>
       </div>
     {% endfor %}

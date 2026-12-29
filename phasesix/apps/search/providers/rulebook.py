@@ -75,9 +75,7 @@ class RulebookProvider(Provider):
     def chapter_documents(self, world_book):
         # Never homebrew or plot lore chapters.
         for chapter in world_book.chapters.filter(is_homebrew=False):
-            for position, (_anchor, title, body) in enumerate(
-                chapter.sections(world_book)
-            ):
+            for position, (title, body) in enumerate(chapter.sections(world_book)):
                 text = plain_text(body)
                 if not text:
                     continue

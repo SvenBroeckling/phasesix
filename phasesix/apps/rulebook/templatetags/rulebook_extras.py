@@ -1,4 +1,3 @@
-import html
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -6,12 +5,11 @@ from pathlib import Path
 from django.contrib.staticfiles import finders
 from django.template import Context, Library, Template
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
 from django.utils.safestring import mark_safe
 
 from apps.rulebook.appendixes import get_appendix_class
 from apps.rulebook.font_utils import get_accumulated_fonts_css
-from apps.rulebook.models import WorldBook, heading_anchor
+from apps.rulebook.models import WorldBook
 from apps.worlds.models import World
 
 register = Library()
@@ -118,23 +116,3 @@ def game_icons_css():
     font loaded from the local TrueType file, which WeasyPrint reads reliably
     (the stylesheet's own @font-face starts with an EOT file)."""
     return _game_icons_css()
-
-
-HTML_HEADING_RE = re.compile(r"<h([1-6])([^>]*)>(.*?)</h\1>", re.DOTALL)
-
-
-@register.filter
-def heading_anchors(value):
-    """The chapter HTML with an id on every heading, numbered like the search
-    index's sections (``heading_anchor``), so search hits link to them."""
-    seen = set()
-
-    def add_id(match):
-        level, attributes, inner = match.groups()
-        title = " ".join(html.unescape(strip_tags(inner)).split())
-        anchor = heading_anchor(title, seen)
-        if "id=" in attributes:
-            return match.group(0)
-        return f'<h{level} id="{anchor}"{attributes}>{inner}</h{level}>'
-
-    return mark_safe(HTML_HEADING_RE.sub(add_id, str(value or "")))
