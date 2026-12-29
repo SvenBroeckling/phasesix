@@ -448,7 +448,8 @@
 
   // The game values of a person, closed until somebody opens them (worlds/_person_values.html).
   .wiki-person-values {
-    .wiki-article-body > & {
+    // Above the text, on small screens.
+    &.d-lg-none {
       margin-bottom: 1.25rem;
     }
 

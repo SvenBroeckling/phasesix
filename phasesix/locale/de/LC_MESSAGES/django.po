@@ -18205,10 +18205,6 @@ msgid "This character is the original of a wiki page. Choose another original on
 msgstr "Dieser Charakter ist das Original einer Wikiseite. Wähle dort zuerst ein anderes Original."
 
 #: apps/rules/admin.py
-msgid "Taken from the wiki page"
-msgstr "Von der Wikiseite übernommen"
-
-#: apps/rules/admin.py
 msgid "Without a short description or an image of its own, the foe shows the opening and the image of its wiki page."
 msgstr "Ohne eigene Kurzbeschreibung oder eigenes Bild zeigt der Gegner den Anfang und das Bild seiner Wikiseite."
 
