@@ -1354,7 +1354,6 @@ class TranslationStatusViewTests(TestCase):
 
     def test_detects_missing_and_short_translations(self):
         from apps.curators_desk.utils import translation_issues, with_translation_status
-        from apps.rulebook.models import Book, Chapter
         from apps.rules.models import Attribute
 
         with translation.override("en"):
@@ -1376,33 +1375,6 @@ class TranslationStatusViewTests(TestCase):
                 "per": [],
             },
         )
-
-        # Files are only checked for presence.
-        book = Book.objects.create(name_de="Regeln", name_en="Rules")
-        Chapter.objects.create(
-            book=book,
-            identifier="combat",
-            fa_icon_class="fas fa-book",
-            name_de="Kampf",
-            name_en="Combat",
-            rules_file_de="rulebook/a_very_long_german_file_name.md",
-            rules_file_en="rulebook/en.md",
-        )
-        Chapter.objects.create(
-            book=book,
-            identifier="magic",
-            fa_icon_class="fas fa-book",
-            name_de="Magie",
-            name_en="Magic",
-            rules_file_de="rulebook/magie.md",
-        )
-
-        statuses = {
-            chapter.identifier: [i["status"] for i in translation_issues(chapter)]
-            for chapter in with_translation_status(Chapter.objects.all())
-        }
-
-        self.assertEqual(statuses, {"combat": [], "magic": ["missing_en"]})
 
     def test_renders_navigation_without_hand_built_modal_or_inline_style(self):
         from apps.curators_desk.utils import get_models_with_translations

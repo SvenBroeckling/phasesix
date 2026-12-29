@@ -1,30 +1,16 @@
 """The rulebooks, one document per section, linked to its page in the PDF.
 
 The text comes from the sections uploaded with a book's online PDF. A book
-without them in a language is searched through the old chapters: their text only
-finds the hit and is never shown, because the PDF may say something else.
+without them in a language has no documents in it.
 """
-
-import re
 
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from apps.rulebook.models import Chapter, WorldBook, WorldBookSections
+from apps.rulebook.models import WorldBook, WorldBookSections
 from apps.search.registry import LANGUAGES, Provider, register
-from phasesix.utils import plain_text
-
-#: The anchors of sections from a PDF, "<chapter>:<position in the book>". Those
-#: of the old chapters start with "old-".
-SECTION_ANCHOR_RE = re.compile(r"\d+:\d+")
-
-
-def _books_of_chapter(chapter):
-    return WorldBook.objects.filter(book_id=chapter.book_id).values_list(
-        "pk", flat=True
-    )
 
 
 @register
@@ -36,8 +22,6 @@ class RulebookProvider(Provider):
     icon = "gi-delapouite-book-cover"
     # The sections of one chapter would crowd out everything else.
     max_hits_per_object = 2
-    # Sections change only with their book, whose save reindexes them.
-    related = {Chapter: _books_of_chapter}
 
     def index_queryset(self):
         return WorldBook.objects.select_related("world", "book").prefetch_related(
@@ -48,11 +32,7 @@ class RulebookProvider(Provider):
         stored = {s.language: s.sections for s in world_book.sections.all()}
         for lang in LANGUAGES:
             with translation.override(lang):
-                if stored.get(lang):
-                    documents = self.section_documents(world_book, stored[lang])
-                else:
-                    documents = self.chapter_documents(world_book)
-                for data in documents:
+                for data in self.section_documents(world_book, stored.get(lang, [])):
                     yield lang, data
 
     def section_documents(self, world_book, sections):
@@ -72,21 +52,6 @@ class RulebookProvider(Provider):
                 "anchor": f"{chapter}:{position}",
             }
 
-    def chapter_documents(self, world_book):
-        # Never homebrew or plot lore chapters.
-        for chapter in world_book.chapters.filter(is_homebrew=False):
-            for position, (title, body) in enumerate(chapter.sections(world_book)):
-                text = plain_text(body)
-                if not text:
-                    continue
-                yield {
-                    "title": f"{chapter.name} › {title}" if title else chapter.name,
-                    "body": text,
-                    "context": str(world_book.book),
-                    "url": reverse("rulebook:download"),
-                    "anchor": f"old-{chapter.pk}:{position}",
-                }
-
     def hit_group(self, anchor):
         return anchor.partition(":")[0]
 
@@ -100,7 +65,8 @@ class RulebookProvider(Provider):
         for hit, doc in hits:
             pdf = getattr(books.get(doc.object_id), f"pdf_online_{doc.lang}", None)
             hit.url = pdf.url if pdf else reverse("rulebook:download")
-            if not SECTION_ANCHOR_RE.fullmatch(doc.anchor):
+            if doc.anchor.startswith("old-"):
+                # From a chapter of 0.30 or older, until the next rebuild.
                 hit.lead = hit.snippet = ""
             elif pdf and (doc.object_id, doc.lang) in with_sections:
                 hit.url += doc.url

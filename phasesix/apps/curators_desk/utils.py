@@ -62,7 +62,6 @@ def with_translation_status(queryset):
     Annotate the German and English text length and a status for every translated field:
     a text in one language only is missing in the other, and an English text shorter than
     SHORT_EN_PERCENT of the German one is suspiciously short. Empty in both languages is fine.
-    Files are only checked for presence.
     """
     model = queryset.model
     lengths, statuses = {}, {}
@@ -73,14 +72,11 @@ def with_translation_status(queryset):
         whens = [
             When(Q(**{f"{de}__gt": 0, en: 0}), then=Value(MISSING_EN)),
             When(Q(**{de: 0, f"{en}__gt": 0}), then=Value(MISSING_DE)),
+            When(
+                LessThan(F(en) * 100, F(de) * SHORT_EN_PERCENT),
+                then=Value(SHORT_EN),
+            ),
         ]
-        if not isinstance(model._meta.get_field(f"{field}_de"), models.FileField):
-            whens.append(
-                When(
-                    LessThan(F(en) * 100, F(de) * SHORT_EN_PERCENT),
-                    then=Value(SHORT_EN),
-                )
-            )
         statuses[_status_name(field)] = Case(
             *whens, default=Value(""), output_field=models.CharField()
         )

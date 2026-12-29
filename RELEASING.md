@@ -55,6 +55,27 @@ and after a rollback their links lead nowhere until the nightly rebuild.
 An upload through the older code replaces a rulebook PDF but not its sections. If somebody uploads
 rulebooks after a rollback, upload them again with their sections once the newer code is back.
 
+## Rolling back across the release without the rule chapters
+
+The migration `rulebook.0029_remove_chapters` drops the old rule chapters and the chapters each book
+disabled. 0.30.0 and older need these tables, for the search and the admin. Before you deploy such a
+version, undo the migration in the web container that still runs the newer code:
+
+```sh
+/app/.venv/bin/python manage.py migrate rulebook 0028
+```
+
+The tables are empty then, which is enough for the site to work. The books keep their sections, so the
+search still finds the rules. To get the chapters back, load their rows from the backup made before
+the release (`backup-rule-chapters-20261229/chapters.sql`) with `psql`, without its `CREATE TABLE`
+statements:
+
+```sh
+grep -E '^(INSERT INTO|SELECT pg_catalog.setval)' chapters.sql | psql -1 -v ON_ERROR_STOP=1 <database>
+```
+
+Their texts and images were never deleted from the media folder. `files.tar` of the backup holds a copy.
+
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix` and `dystopia-pack` in `apps/table_phasesix/plugins/`)

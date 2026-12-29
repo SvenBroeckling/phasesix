@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Rules
+- The search finds the rules only in the text of the uploaded rulebooks. The old chapter texts are gone, also
+  from the admin. A book uploaded without its sections has no hits.
+
 ## [0.30.0] - 2026-12-29
 
 ### Worlds
