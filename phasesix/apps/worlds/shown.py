@@ -270,6 +270,27 @@ def as_markdown(text):
     return _MARK.sub(lambda match: links[int(match.group(1))], escaped)
 
 
+def replace_opening(text, opening):
+    """Markdown ``text`` with ``opening`` in place of the paragraph that ``excerpt``
+    takes, or in front if it has none. Raises ``ValueError`` if a picture would
+    get lost with the old paragraph."""
+    text = text or ""
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = "\n".join(text.splitlines())
+    for block in _blocks(lines):
+        if not _block_excerpt(block).plain:
+            continue
+        if WIKI_IMAGE_RE.search(block):
+            raise ValueError("The first paragraph holds a picture.")
+        lines = lines.replace(block, opening, 1)
+        break
+    else:
+        lines = f"{opening}\n\n{lines}".rstrip()
+    if text.endswith(("\n", "\r")):
+        lines += "\n"
+    return lines.replace("\n", newline)
+
+
 # What an object shows
 
 
