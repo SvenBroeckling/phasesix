@@ -77,3 +77,15 @@ the Channels layer both use Redis, so a local Redis server is expected.
   `DEBUG=False`. The theme entrypoints and partials are in `apps/characters/static/theme/`.
 - **Retired app:** `apps.essential_characters` stays in `INSTALLED_APPS` only so its migrations keep working. Do not add
   features to it.
+
+## Releases
+
+Decided by Sven on 2026-12-29: phasesix-orchestrator may tag, push and deploy a release of PhaseSix without asking Sven
+again in its own session, once all three of these are true:
+
+- every change in the release has passed its review,
+- all tests pass on the state that gets released,
+- phasesix-coordinator has reported Sven's OK for this release, with its version number.
+
+The steps are in `../RELEASING.md`. An OK holds only for the version it names. Everything else that needs Sven's word
+still does, such as changing live data or uploading rulebooks.
