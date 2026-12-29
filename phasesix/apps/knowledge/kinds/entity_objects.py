@@ -24,7 +24,8 @@ ENTITY = ObjectSpec(
     fields={
         "name": "The entity's name.",
         "short_name": "An optional short name for selections.",
-        "description": "Who or what it is, as Markdown.",
+        "description": "Who or what it is, as Markdown. While it is empty, the entity "
+        "shows the opening of its wiki page (frontmatter inherited).",
         "category": "The entity category, by name or id.",
         "alignment": (
             "good, neutral or evil, by code or name; good and evil are opposed."

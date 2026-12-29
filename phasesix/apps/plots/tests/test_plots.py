@@ -4525,7 +4525,7 @@ class PlotWikiLinkTests(OwnPlotTestCase):
             + " [[nowhere|x]] [[fremd|y]]"
         )
         self.assertEqual(len(one), len(many))
-        self.assertEqual(sum("worlds_wikipage" in sql for sql in many), 1)
+        self.assertEqual(sum('FROM "worlds_wikipage"' in sql for sql in many), 1)
 
     def test_handout_and_location_sidebars_link_the_wiki(self):
         handout = Handout.objects.create(

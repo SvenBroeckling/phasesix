@@ -32,6 +32,7 @@ from apps.table_phasesix.host import (
     may_preview,
     showcase_image_url,
 )
+from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.providers.tokens import remembered_states
 
 
@@ -294,12 +295,10 @@ class TablePreviewView(TemplateView):
 
 
 def portrait_owner(record):
-    """Whose whole image a token's portrait shows: a character's or a foe's own, a pet's
-    or else its foe's, a vehicle's."""
-    from apps.characters.models import CharacterFoe, CharacterVehicle
+    """Whose whole image a token's portrait shows: the vehicle of a character's vehicle,
+    else the record itself."""
+    from apps.characters.models import CharacterVehicle
 
-    if isinstance(record, CharacterFoe):
-        return record if record.image else record.foe
     if isinstance(record, CharacterVehicle):
         return record.vehicle
     return record
@@ -329,7 +328,13 @@ class TablePreviewPortraitView(View):
             return JsonResponse({"error": _("Token not found.")}, status=404)
         ref = api.source_of(token)
         record = bridge.record_of(ref) if ref is not None else None
-        image_url = showcase_image_url(portrait_owner(record)) if record else None
+        image_url = (
+            showcase_image_url(
+                portrait_owner(record), sources.table_reader(bridge.scope_of(table))
+            )
+            if record
+            else None
+        )
         return JsonResponse({"image_url": image_url})
 
 

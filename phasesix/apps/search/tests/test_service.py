@@ -7,11 +7,13 @@ from django.utils import translation
 
 from apps.armory.models import Item, ItemType
 from apps.forum.models import Board, Thread
+from apps.pantheon.models import Entity, EntityCategory
 from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, FoeType
 from apps.search.models import SearchDocument
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
+from phasesix.test_utils import illustrated_wiki_page
 from phasesix.utils import plain_text
 
 
@@ -158,6 +160,65 @@ class SearchServiceTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             feature.delete()
         self.assertEqual(found("irrlicht", anonymous), set())
+
+    def test_foes_and_entities_follow_the_wiki_page_they_show(self):
+        """Without a text or image of their own they are found by the page's
+        opening, while everyone may read the page (``apps.worlds.shown``)."""
+        world = World.objects.create(
+            name_de="Drachenland", slug="drachenland", is_core=True, brand_name_de="D"
+        )
+        page = illustrated_wiki_page(world, "reitdrache")
+        foe = Foe.objects.create(
+            name_de="Flugtier",
+            type=FoeType.objects.create(name_de="Drachen"),
+            wiki_page=page,
+        )
+        foe.extensions.add(self.core)
+        Entity.objects.create(
+            name_de="Drachengott",
+            category=EntityCategory.objects.create(name_de="Götter"),
+            wiki_page=page,
+        )
+        kinds = ["foe", "entity"]
+        both = {("foe", "Flugtier"), ("entity", "Drachengott")}
+
+        def change(obj, **values):
+            with self.captureOnCommitCallbacks(execute=True):
+                for name, value in values.items():
+                    setattr(obj, name, value)
+                obj.save()
+
+        def indexed():
+            return set(
+                SearchDocument.objects.filter(
+                    kind__in=kinds, lead__contains="Schuppentier"
+                ).values_list("kind", "title")
+            )
+
+        change(page, text_de="Ein Schuppentier.")
+        self.assertEqual(indexed(), both)
+        self.assertEqual(
+            found("schuppentier", AnonymousUser(), kinds=["foe"]),
+            {("foe", "Flugtier")},
+        )
+        self.assertEqual(
+            set(
+                SearchDocument.objects.filter(kind__in=kinds, lang="de").values_list(
+                    "image", flat=True
+                )
+            ),
+            {page.image.name},
+        )
+        change(world, is_active=False)
+        self.assertEqual(indexed(), set())
+        change(world, is_active=True)
+        self.assertEqual(indexed(), both)
+        change(page, is_active=False)
+        self.assertEqual(indexed(), set())
+        change(page, is_active=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            page.delete()
+        self.assertEqual(indexed(), set())
 
     def test_plain_text_drops_markup_and_wiki_tags(self):
         self.assertEqual(

@@ -5,6 +5,7 @@ from functools import cached_property, reduce
 from operator import or_
 from urllib.parse import urlencode
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Count, F, Prefetch, Q, Value
 from django.db.models.functions import Coalesce, Collate, NullIf
@@ -75,6 +76,7 @@ from apps.vehicles.models import (
     VehicleType,
 )
 from apps.worlds.models import Language, LanguageGroup
+from apps.worlds.shown import inherited_text_matches
 
 
 def prefetch_modifiers(related_name, model):
@@ -1457,6 +1459,22 @@ class FoeObject(CharacterObject):
     )
     filter_params = ("role", "tier", "world")
     homebrew_form_class = CreateFoeForm
+
+    def search_q(self, q):
+        """Also the foes that show the opening of their wiki page with ``q`` in it."""
+        match = super().search_q(q)
+        if not q:
+            return match
+        # A search counts every tab before it lists one.
+        if q not in self._inherited_matches:
+            self._inherited_matches[q] = inherited_text_matches(
+                Foe, q, self.user or AnonymousUser()
+            )
+        return match | Q(pk__in=self._inherited_matches[q])
+
+    @cached_property
+    def _inherited_matches(self):
+        return {}
 
     @property
     def lists_worlds(self):

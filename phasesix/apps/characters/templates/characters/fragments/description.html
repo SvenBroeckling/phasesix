@@ -274,7 +274,8 @@
                 <div class="flex-grow-1 d-flex gap-2 align-items-start story-shrink"
                      data-sidebar-right-title="{{ foe }}"
                      data-sidebar-right-url="{% url "characters:xhr_sidebar" pk=foe.id sidebar_template="foe" %}">
-                  <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs foe editor=False image_url="80x80" %}>
+                  {% shown_image foe as pictured %}
+                  <img class="rounded" src="{% image_url pictured|default:foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs pictured|default:foe editor=False image_url="80x80" %}>
                   <div class="story-shrink">
                     <h3 class="h5 mb-1">{{ foe }}</h3>
                     {% include "rules/_foe_badges.html" with foe=foe.foe %}

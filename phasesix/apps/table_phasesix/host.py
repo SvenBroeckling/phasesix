@@ -82,6 +82,7 @@ from apps.table_phasesix import (
     wiki_text,
 )
 from apps.table_phasesix.providers import adventure, world
+from apps.worlds.shown import NO_VIEWER, shown_image_owner
 
 HOST_ID = bridge.PROVIDER_ID
 
@@ -181,21 +182,22 @@ def id_template(name, sample):
     )
 
 
-def token_image_url(obj):
-    """Thumbnail URL of the record's own image, or None without one."""
-    if not obj.image:
-        return None
-    return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
+def token_image_url(obj, reader=NO_VIEWER):
+    """Thumbnail URL of the image the record shows (its own or, for ``reader``, that of
+    its wiki page: ``apps.worlds.shown``), or None without one."""
+    owner = shown_image_owner(obj, reader)
+    return None if owner is None else owner.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
 
 
-def showcase_image_url(obj):
-    """URL of the record's whole image (uncropped, at most 1600 px), or None."""
+def showcase_image_url(obj, reader=NO_VIEWER):
+    """URL of the whole image the record shows (uncropped, at most 1600 px), or None."""
     from sorl.thumbnail import get_thumbnail
 
-    if not obj.image:
+    owner = shown_image_owner(obj, reader)
+    if owner is None:
         return None
     return get_thumbnail(
-        obj.image, SHOWCASE_IMAGE_GEOMETRY, upscale=False, quality=90
+        owner.image, SHOWCASE_IMAGE_GEOMETRY, upscale=False, quality=90
     ).url
 
 

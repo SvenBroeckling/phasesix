@@ -10,6 +10,17 @@ User-facing changes of PhaseSix, newest first. The format follows
 - When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
   character of a player made a second character for that player.
 
+### Worlds
+- A foe or a god without a description or an image of its own shows those of its wiki page: the first
+  paragraph, at most 80 words, and the page's own image. This holds on the cards and pages, in
+  campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
+  of a private world only show to those who may read its wiki.
+- A character sheet opens again if the character's god has no image.
+
+### Interfaces
+- The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
+  the description and image that a foe or an entity takes from its wiki page.
+
 ## [0.29.0] - 2026-12-29
 
 ### Rules

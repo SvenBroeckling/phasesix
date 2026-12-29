@@ -5,6 +5,7 @@ from transmeta import TransMeta
 
 from apps.homebrew.models import HomebrewModel, HomebrewQuerySet, exclude_homebrew
 from apps.rules.models import ExtensionSelectQuerySet
+from apps.worlds.shown import NO_VIEWER, ShowsWikiPage
 from phasesix.models import ModelWithImage, PhaseSixModel
 
 
@@ -32,7 +33,9 @@ class EntityCategory(PhaseSixModel, metaclass=TransMeta):
             "description": self.description,
             "objects": [
                 entity.as_dict()
-                for entity in exclude_homebrew(entities).order_by("ordering", "pk")
+                for entity in exclude_homebrew(entities)
+                .select_related("wiki_page__world")
+                .order_by("ordering", "pk")
             ],
         }
 
@@ -50,7 +53,9 @@ ALIGNMENT_CHOICES = (
 OPPOSED_ALIGNMENTS = {"good": "evil", "evil": "good"}
 
 
-class Entity(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class Entity(
+    ShowsWikiPage, HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
+):
     objects = EntityQuerySet.as_manager()
     image_upload_to = "entity_images/"
 
@@ -107,7 +112,8 @@ class Entity(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return {
             "name": self.name,
             "short_name": self.short_name,
-            "description": self.description,
+            # No viewer: a page of a private world stays out of the dump.
+            "description": self.shown_text(NO_VIEWER).linked or self.description,
             "category": self.category.name,
             "alignment": self.get_alignment_display(),
             "alignment_code": self.alignment,

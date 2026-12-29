@@ -1,10 +1,11 @@
 {% load i18n portal_extras rules_extras %}
 
 <div class="sidebar-stack">
+  {% shown_image object as pictured %}
   <figure class="sidebar-image is-portrait">
     <img width="600" height="600"
-         src="{% image_url object geometry="600x600" crop="center" %}"
-         alt="{{ object.name }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
+         src="{% image_url pictured|default:object geometry="600x600" crop="center" %}"
+         alt="{{ object.name }}" {% focal_image_attrs pictured|default:object editor=False image_url="600x600" %}>
   </figure>
   {% foe_page_url object as foe_page %}
   {% if foe_page %}
@@ -23,7 +24,9 @@
       {% with header=object.name|add:": "|add:initiative_word %}
         {% include "characters/sidebar/_roll_button.html" with dice=object.dexterity header=header description=initiative_description label=initiative_label campaign=campaign.id %}
       {% endwith %}
-      {% if object.image %}
+      {# What the players may see, not only the game master. #}
+      {% shown_image object players_of=campaign as revealed %}
+      {% if revealed %}
         <button type="button" class="btn btn-outline-primary show-to-players"
                 data-show-command="show_foe"
                 data-show-campaign="{{ campaign.id }}"

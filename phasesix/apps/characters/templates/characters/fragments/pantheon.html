@@ -1,4 +1,4 @@
-{% load characters_extras %}
+{% load characters_extras rules_extras %}
 {% load i18n %}
 <div class="row">
 
@@ -47,7 +47,8 @@
   {% if object.entity %}
     <div class="col-12 col-md-6">
       <div class="card">
-        <img class="card-img-top" src="{{ object.entity.image.url }}" alt="{{ object.entity }}">
+        {% shown_image object.entity as pictured %}
+        {% if pictured %}<img class="card-img-top" src="{{ pictured.image.url }}" alt="{{ object.entity }}">{% endif %}
         <div class="card-body">
           <h5 class="card-title">{{ object.entity }}</h5>
           {% if object.entity.wiki_page %}

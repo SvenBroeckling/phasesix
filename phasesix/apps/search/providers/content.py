@@ -16,6 +16,7 @@ from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, Template
 from apps.search.registry import Provider, get, register
 from apps.vehicles.models import Vehicle, VehicleMachinery
 from apps.worlds.models import WikiPage, World
+from apps.worlds.shown import NO_VIEWER
 from phasesix.utils import plain_text
 
 
@@ -70,13 +71,9 @@ class WikiPageProvider(Provider):
         return visible_pages(user)
 
     def dependents(self, page):
-        # Children show the parent's name and may show its image; entities
-        # link to the page.
-        entities = get("entity")
-        return [
-            (self, self.index_queryset().filter(parent=page)),
-            (entities, entities.index_queryset().filter(wiki_page=page)),
-        ]
+        # Children show the parent's name and may show its image. The foes and
+        # entities of the page follow each save (``shows_pages``).
+        return [(self, self.index_queryset().filter(parent=page))]
 
 
 @register
@@ -260,6 +257,18 @@ class TemplateProvider(MaterialProvider):
         )
 
 
+def shows_pages(model):
+    """``related`` of a kind that shows its wiki page's text and image while it
+    has none of its own (``apps.worlds.shown``): the page decides what it
+    shows, and the page's world whether everyone may read it. The index has no
+    viewer, so nothing of a private world gets into it."""
+    ids = model.objects.values_list("pk", flat=True)
+    return {
+        WikiPage: lambda page: list(ids.filter(wiki_page=page)),
+        World: lambda world: list(ids.filter(wiki_page__world=world)),
+    }
+
+
 @register
 class FoeProvider(MaterialProvider):
     kind = "foe"
@@ -267,16 +276,20 @@ class FoeProvider(MaterialProvider):
     label = _("Foe")
     label_plural = _("Foes")
     icon = "gi-lorc-monster-grasp"
-    text_fields = ("short_description", "motives_and_tactics")
+    text_fields = ("motives_and_tactics",)
     # A changed action or feature changes the foe's text.
     related = {
         FoeAction: lambda action: [action.foe_id],
         FoeFeature: lambda feature: [feature.foe_id],
+        **shows_pages(Foe),
     }
 
     def index_queryset(self):
         return (
-            super().index_queryset().prefetch_related("foeaction_set", "foefeature_set")
+            super()
+            .index_queryset()
+            .select_related("wiki_page__world")
+            .prefetch_related("foeaction_set", "foefeature_set")
         )
 
     def text(self, foe):
@@ -292,11 +305,13 @@ class FoeProvider(MaterialProvider):
                 if not feature.is_homebrew
             ),
         )
-        return joined(super().text(foe), *rows)
+        return joined(foe.shown_text(NO_VIEWER).plain, super().text(foe), *rows)
 
     def document(self, foe):
         data = super().document(foe)
-        data["lead"] = plain_text(foe.short_description)
+        data["lead"] = plain_text(foe.shown_text(NO_VIEWER).plain)
+        pictured = foe.shown_image_owner(NO_VIEWER)
+        data["image"] = pictured.image if pictured else ""
         data["twin_page"] = foe.wiki_page_id
         return data
 
@@ -322,6 +337,7 @@ class EntityProvider(Provider):
     label = _("Pantheon")
     label_plural = _("Pantheon")
     icon = "gi-lorc-holy-symbol"
+    related = shows_pages(Entity)
 
     def index_queryset(self):
         return Entity.objects.filter(
@@ -330,14 +346,16 @@ class EntityProvider(Provider):
 
     def document(self, entity):
         page = entity.wiki_page
+        text = entity.shown_text(NO_VIEWER).plain
+        pictured = entity.shown_image_owner(NO_VIEWER)
         return {
             "title": entity.name,
             "keywords": entity.short_name or "",
-            "lead": first_paragraph(entity.description),
-            "body": plain_text(entity.description),
+            "lead": first_paragraph(text),
+            "body": plain_text(text),
             "context": page.world.name,
             "url": page.get_absolute_url(),
-            "image": entity.image or "",
+            "image": pictured.image if pictured else "",
             "world": page.world_id,
             "twin_page": page.pk,
         }

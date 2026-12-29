@@ -73,6 +73,7 @@ from apps.knowledge.kinds.data import (
     _world_ref,
     campaign_homebrew_q,
     editable_plots,
+    inherited_values,
     listed_characters,
     readable_character,
     visibility_values,
@@ -87,6 +88,12 @@ from apps.knowledge.kinds.foes import (
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import matching, readable_extensions, untranslated
 from apps.rules.models import CHARACTER_ASPECT_CHOICES, Extension
+from apps.worlds.shown import (
+    NO_VIEWER,
+    Reader,
+    ShowsWikiPage,
+    inherited_text_matches,
+)
 
 #: ``{model: route name}`` of the object documents, for :func:`object_link`.
 OBJECT_ROUTES = {}
@@ -697,8 +704,13 @@ def object_link(obj):
     return link(route, id=obj.pk) if route else None
 
 
-def object_entry(spec, obj):
-    text = getattr(obj, spec.text, "") if spec.text else ""
+def object_entry(spec, obj, reader=NO_VIEWER):
+    """The row of ``obj``; ``reader`` is who sees the text an entity takes
+    from its wiki page (``apps.worlds.shown``)."""
+    if isinstance(obj, ShowsWikiPage):
+        text = obj.shown_text(reader).plain
+    else:
+        text = getattr(obj, spec.text, "") if spec.text else ""
     parts = (spec.category_of(obj), _short(text, 120) if text else "")
     return Entry(
         link(spec.key, id=obj.pk),
@@ -812,6 +824,11 @@ class ObjectDoc(Doc):
         extra_lines, extra_values = self.extra(obj)
         lines += extra_lines
         text = getattr(obj, spec.text, "") if spec.text else ""
+        summary, page, pictured, inherited = text, None, obj, {}
+        if isinstance(obj, ShowsWikiPage):
+            shown, pictured, marks = inherited_values(obj, self.user)
+            text, summary, page = shown.linked, shown.plain, shown.page
+            inherited = {"inherited": marks}
         sections = [
             f"## {name.replace('_', ' ').capitalize()}\n\n{getattr(obj, name)}"
             for name in spec.sections
@@ -832,14 +849,14 @@ class ObjectDoc(Doc):
             spec.key,
             obj.name,
             body,
-            description=_short(text),
+            description=_short(summary),
             resource=site_url(obj, self.user),
             editable=bool(fields),
             fields=fields,
             extensions=None
             if obj.is_homebrew
             else self.readable_identifiers(extensions),
-            image=image_url(obj.image) if spec.has_image else None,
+            image=image_url(pictured.image) if spec.has_image and pictured else None,
             image_slots=self.image_slots(obj) if editable and spec.has_image else None,
             lang=self.ctx.lang,
             untranslated=untranslated(obj, spec.translated) if editable else None,
@@ -850,10 +867,13 @@ class ObjectDoc(Doc):
             ),
             **spec.read_rows(obj),
             world=_world_ref(extensions, self.user) if extensions else None,
-            links=_wiki_link_paths(extensions, self.user, body) if extensions else None,
+            links=_wiki_link_paths(extensions, self.user, body, page=page)
+            if extensions or page
+            else None,
             is_homebrew=obj.is_homebrew,
             **(homebrew_owner(obj, self.user) if obj.is_homebrew else {}),
             **visibility_values(obj, self.user),
+            **inherited,
             **extra_values,
         )
 
@@ -931,10 +951,14 @@ def object_searcher(spec):
 
     def search(ctx, query):
         objects = spec.with_category(visible_objects(spec.model, ctx.user))
+        reader = Reader(ctx.user)
+        inherits = issubclass(spec.model, ShowsWikiPage)
+        if inherits:
+            objects = objects.select_related("wiki_page__world")
         by_name = matching("name", query)
         order = f"name_{translation.get_language()}"
         yield from (
-            object_entry(spec, obj)
+            object_entry(spec, obj, reader)
             for obj in objects.filter(by_name).order_by(order)[:30]
         )
         if not texts:
@@ -942,8 +966,10 @@ def object_searcher(spec):
         by_text = Q()
         for name in texts:
             by_text |= matching(name, query)
+        if inherits:
+            by_text |= Q(pk__in=inherited_text_matches(spec.model, query, reader))
         rest = objects.filter(by_text).exclude(by_name).order_by(order)[:30]
-        yield from (object_entry(spec, obj) for obj in rest)
+        yield from (object_entry(spec, obj, reader) for obj in rest)
 
     search.__name__ = f"search_{spec.segment.replace('-', '_')}"
     return searcher(search)
@@ -952,9 +978,13 @@ def object_searcher(spec):
 # The homebrew lists
 
 
-def _sorted_entries(spec, objects):
+def _sorted_entries(spec, objects, user):
+    reader = Reader(user)
+    if issubclass(spec.model, ShowsWikiPage):
+        objects = objects.select_related("wiki_page__world")
     return sorted(
-        (object_entry(spec, obj) for obj in objects), key=lambda e: e.title.lower()
+        (object_entry(spec, obj, reader) for obj in objects),
+        key=lambda e: e.title.lower(),
     )
 
 
@@ -1025,7 +1055,7 @@ class CampaignObjectsIndex(Doc):
             )
         return index(
             f"{campaign.name}: homebrew {spec.plural_name}",
-            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects, self.user)},
             intro=intro,
         )
 
@@ -1071,7 +1101,7 @@ class CharacterObjectsIndex(Doc):
             intro += create_hint(spec, "for the character", self.user)
         return index(
             f"{character.name}: homebrew {spec.plural_name}",
-            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects, self.user)},
             intro=intro,
         )
 
@@ -1113,7 +1143,7 @@ class PlotObjectsIndex(LoreList):
         ) + create_hint(spec, "as plot lore", self.user)
         return index(
             f"{plot.name}: plot {spec.plural_name}",
-            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects, self.user)},
             intro=intro,
         )
 
@@ -1218,7 +1248,7 @@ class ExtensionObjectsIndex(Doc):
             )
         return index(
             f"{extension.name}: canon {spec.plural_name}",
-            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects, self.user)},
             intro=intro,
         )
 

@@ -29,8 +29,9 @@
           </p>
         {% endif %}
 
-        {% if foe.short_description %}
-          <p class="page-break-allow">{% wiki_text foe.short_description foe %}</p>
+        {% shown_text foe as lore %}
+        {% if lore %}
+          <p class="page-break-allow">{{ lore }}</p>
         {% endif %}
         {% if foe.motives_and_tactics %}
           <p class="foe-entry-motives"><b>{% trans "Motives and tactics" %}:</b> {% wiki_text foe.motives_and_tactics foe %}</p>
