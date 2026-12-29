@@ -1,4 +1,5 @@
 import reversion
+from cachalot.api import cachalot_disabled
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -24,6 +25,9 @@ class Command(BaseCommand):
             "--dry-run", action="store_true", help="Only show the old and new texts."
         )
 
+    # Everything read here gets saved, checked or published: never from the cache,
+    # which can lag behind a commit (text_backup.lock).
+    @cachalot_disabled()
     def handle(self, *args, foe, file, dry_run, **options):
         try:
             foe = text_backup.find(f"foe:{foe}")

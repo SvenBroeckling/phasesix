@@ -189,8 +189,9 @@ def copy_as_original(source, page, extras=()):
     page = WikiPage.objects.select_for_update().get(pk=page.pk)
     if page.character_id is not None:
         raise ValidationError("The page has an original already.")
-    # Changed below, but never saved.
-    source = Character.objects.get(pk=source.pk)
+    # Changed below, but never saved. The lock keeps others from giving it homebrew
+    # or a companion between the check and the copy.
+    source = Character.objects.select_for_update().get(pk=source.pk)
     check_source(source, extras)
     source.name = page.name
     source.description = None
@@ -246,11 +247,10 @@ def readable_facts(original):
     facts = []
     for field in Character._meta.concrete_fields:
         value = getattr(original, field.name)
-        if field.name in ("id", "created_at", "modified_at") or value in (
-            None,
-            "",
-            False,
-        ):
+        if field.name in ("id", "created_at", "modified_at"):
+            continue
+        # Not "value in (...)": 0 equals False, and an attitude of 0 counts.
+        if value is False or value in (None, ""):
             continue
         if field.is_relation or value != field.get_default():
             facts.append((str(field.verbose_name), str(value)))

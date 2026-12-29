@@ -2720,6 +2720,7 @@ class SavedTextsTests(TestCase):
             "health": 1,
             "stress": 3,
             "grace": 4,
+            "attitude": 0,
             "reputation": 220,
         }.items():
             setattr(self.person, name, value)
@@ -2773,6 +2774,8 @@ class SavedTextsTests(TestCase):
         companion.delete()
         listed = create("--dry-run")
         self.assertIn("Fackel", listed)
+        attitude = Character._meta.get_field("attitude").verbose_name
+        self.assertIn(f"  {attitude}: 0\n", listed)
         for text in ("Lehrmeisterin", "220", "tower", "Jemand", "Vergiftet"):
             self.assertNotIn(text, listed.split("can read:")[1])
         create(name="2")

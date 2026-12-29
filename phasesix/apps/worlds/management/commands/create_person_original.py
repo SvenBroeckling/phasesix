@@ -1,4 +1,5 @@
 import reversion
+from cachalot.api import cachalot_disabled
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -38,6 +39,9 @@ class Command(BaseCommand):
             help="Change nothing, only list what everyone could read afterwards.",
         )
 
+    # Everything read here gets saved, checked or published: never from the cache,
+    # which can lag behind a commit (text_backup.lock).
+    @cachalot_disabled()
     def handle(self, *args, character, page, file, extras, dry_run, **options):
         try:
             source = text_backup.find(f"character:{character}")

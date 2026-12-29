@@ -1,3 +1,4 @@
+from cachalot.api import cachalot_disabled
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.worlds import text_backup
@@ -39,6 +40,9 @@ class Command(BaseCommand):
             ),
         )
 
+    # Everything read here gets saved, checked or published: never from the cache,
+    # which can lag behind a commit (text_backup.lock).
+    @cachalot_disabled()
     def handle(self, *args, action, file, **options):
         try:
             if action == "save":

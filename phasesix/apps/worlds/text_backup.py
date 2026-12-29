@@ -146,10 +146,15 @@ def _is_record(entry):
 def lock(*objects):
     """Lock the rows of ``objects`` and bring the instances up to date."""
     for obj in objects:
-        locked = type(obj).objects.select_for_update().filter(pk=obj.pk)
-        if not locked.values_list("pk").first():
-            raise ValueError(f"{obj} is gone.")
-        obj.refresh_from_db()
+        # Read with the locking query itself. A plain read after it can come from
+        # cachalot, which still has the old row: the other process clears the cache
+        # only after its commit, and the lock is free from the commit on. The tests
+        # run without cachalot, so they can't show it.
+        locking = type(obj).objects.select_for_update()
+        try:
+            obj.refresh_from_db(from_queryset=locking)
+        except type(obj).DoesNotExist as error:
+            raise ValueError(f"{obj} is gone.") from error
 
 
 @contextmanager
