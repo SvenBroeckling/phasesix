@@ -29,9 +29,9 @@
       </nav>
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
       {% wiki_article object.world object "text" as article %}
-      {# Large screens: the text on the left, the picture, a foe's values and the contents on the right. #}
+      {# Large screens: the text on the left, the picture, a foe's or a person's values and the contents on the right. #}
       {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=object.wikipage_set.with_world %}
-      <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not article.contents %} has-no-aside{% endif %}">
+      <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not person and not article.contents %} has-no-aside{% endif %}">
       <div class="wiki-article-aside">
         {% if img %}
           {% include "worlds/_article_figure.html" with name=object is_beside_short_text=object.has_short_text %}
@@ -44,6 +44,7 @@
             </div>
           </div>
         {% endif %}
+        {% if person %}{% include "worlds/_person_values.html" with box_class="d-none d-lg-flex" %}{% endif %}
         {% include "worlds/_article_contents.html" %}
       </div>
 
@@ -63,6 +64,8 @@
             </div>
           </div>
         {% endif %}
+
+        {% if person %}{% include "worlds/_person_values.html" with box_class="d-lg-none" %}{% endif %}
 
         <div class="wiki-text clearfix{% if object.text_starts_with_letter %} has-initial{% endif %}{% if not object.has_short_text %} is-long{% endif %}"{% if article.language %} lang="{{ article.language }}"{% endif %}>
           {{ article.html }}
@@ -111,7 +114,7 @@
 {% block javascript %}
   {# Marks the section being read in the contents, as on a chronicle's page. #}
   <script src="{% static 'plots/js/chronicle_toc.js' %}"></script>
-  {% if object.foe and user.is_authenticated %}
+  {% if user.is_authenticated and object.foe or person.may_copy %}
     <script src="{% static 'campaigns/js/foe_campaign_picker.js' %}"></script>
   {% endif %}
 {% endblock %}

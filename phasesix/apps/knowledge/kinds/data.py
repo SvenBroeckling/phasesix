@@ -58,7 +58,13 @@ from apps.knowledge.kinds.plots import (
     joined,
     variant_names,
 )
-from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_worlds
+from apps.knowledge.kinds.world import (
+    image_prompt_path,
+    original_path,
+    page_path,
+    readable_pages,
+    readable_worlds,
+)
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.worlds import resolve
@@ -88,6 +94,12 @@ without it the gear is free. Health, arcana, stress and other counters stay \
 on the sheet; only a Sternlos character's civic score (frontmatter \
 `civic_score`, with the world extension project2070) can be written in its \
 document.
+
+The original of a person of a world's wiki (`is_original`) belongs to its \
+`wiki_page`: who may edit the page edits it, and nobody plays it. Its counters \
+are refused, `civic_score` too. Create one in the world's list of persons \
+(/worlds/<world>/persons/index.md). A copy has the same `wiki_page` and names \
+its `original`; changing one leaves the other as it is.
 
 A plot's predefined characters wait for players to pick one when they \
 join; `is_pregen` in a plot character's document turns a plot NPC into one \
@@ -232,7 +244,9 @@ def listed_characters(user):
 def character_entry(character, viewable_campaign_ids=frozenset()):
     """The character's index entry; it names the campaign only when its id is in
     ``viewable_campaign_ids`` (``CharacterQuerySet.viewable_campaign_ids``)."""
-    if character.is_plot_npc:
+    if character.is_original:
+        kind = "original of a wiki page"
+    elif character.is_plot_npc:
         kind = "NPC"
     elif character.is_unclaimed_pregen:
         kind = "predefined character"
@@ -243,6 +257,22 @@ def character_entry(character, viewable_campaign_ids=frozenset()):
     if campaign and campaign.pk in viewable_campaign_ids:
         description += f" in {campaign.name}"
     return Entry(link("character", slug=character.slug), character.name, description)
+
+
+def person_refs(character, user):
+    """The frontmatter that tells an original from its copies: ``is_original``,
+    the ``wiki_page`` and, for a copy, the page's ``original``. Of a copy only
+    who may edit it learns the page: it may be a figure in disguise."""
+    refs = {"is_original": character.is_original}
+    if character.wiki_page_id is None or not character.may_edit(user):
+        if not character.is_original:
+            return refs
+    page = readable_pages(user).filter(pk=character.wiki_page_id).first()
+    if page is not None:
+        refs["wiki_page"] = page_path(page)
+        if not character.is_original:
+            refs["original"] = original_path(page, user)
+    return refs
 
 
 def readable_character(user, slug):
@@ -451,7 +481,7 @@ class CharacterDoc(Doc):
             # The path would tell who a figure in disguise is.
             inherited = list(inherited)
         civic = has_civic_score(character)
-        if editable and civic:
+        if editable and civic and not character.is_original:
             fields["civic_score"] = CIVIC_SCORE_HINT
         if editable and character.may_choose_variant:
             variants = character.variants_on_offer(self.user)
@@ -512,6 +542,7 @@ class CharacterDoc(Doc):
             size=character.size,
             weight=character.weight,
             date_of_birth=character.date_of_birth,
+            **person_refs(character, self.user),
             is_npc=character.is_plot_npc,
             is_pregen=character.is_pregen,
             civic_score=character.civic_score if civic else None,
