@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Worlds
+- The text of chronicles and of adventures in the library is larger on large screens, so the lines are
+  shorter. The edges of the pages stay where they are.
+
 ## [0.29.1] - 2026-12-29
 
 ### Security

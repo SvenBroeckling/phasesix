@@ -39,7 +39,7 @@
   <div data-app="worlds" class="world-sheet">
     <div class="wiki-page atmospheric-world-content">
       {% if kickoff_form %}{% include "worlds/kickoff/_kickoff.html" %}{% endif %}
-      {% wiki_article world world.description_1 world.description_2 world.description_3 as article %}
+      {% wiki_article world world "description_1" "description_2" "description_3" as article %}
       {# Large screens: the columns of a wiki page, the world's picture and the contents beside the text. #}
       {% with img=world.get_image pages=world.wikipage_set.get_top_level.with_world %}
         {% if article.html or pages %}
@@ -51,7 +51,7 @@
               {% include "worlds/_article_contents.html" %}
             </div>
             <div class="wiki-article-body">
-              <div class="world-text clearfix{% if article.is_long %} is-long{% endif %}" lang="{{ world|text_language:"description_1" }}">
+              <div class="world-text clearfix{% if article.is_long %} is-long{% endif %}"{% if article.language %} lang="{{ article.language }}"{% endif %}>
                 {{ article.html }}
               </div>
               {# Without a text the pages stand beside the picture. #}
