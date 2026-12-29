@@ -18,7 +18,7 @@
 
 {% block content %}
   <div data-app="worlds" class="world-sheet">
-    <div class="wiki-page atmospheric-world-content">
+    <div class="wiki-page is-wide atmospheric-world-content">
       <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
         <ol class="breadcrumb">
           {% breadcrumbs object as crumbs %}
@@ -27,7 +27,12 @@
           {% endfor %}
         </ol>
       </nav>
-      {% with img=object.get_image %}
+      {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
+      {% wiki_article object as article %}
+      {# Large screens: the text on the left, the picture, a foe's values and the contents on the right. #}
+      <div class="wiki-article">
+      <div class="wiki-article-aside">
+        {% with img=object.get_image %}
         {% if img %}
           {% thumbnail img.image '1024' as im %}
             {% widthratio im.height im.width 100 as image_ratio %}
@@ -42,12 +47,29 @@
             </figure>
           {% endthumbnail %}
         {% endif %}
-      {% endwith %}
-
-      <div class="clearfix">
-
+        {% endwith %}
         {% if object.foe %}
-          {% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}
+          <div class="card world-lore-panel d-none d-lg-block">
+            <div class="card-body">
+              {% include 'rules/_foe_card_stat_block.html' with foe=object.foe hide_description=True %}
+              {% include 'worlds/_add_to_campaign.html' %}
+            </div>
+          </div>
+        {% endif %}
+        {% if article.contents %}
+          <nav class="wiki-article-contents d-none d-lg-block" aria-labelledby="wiki-contents-title">
+            <h2 id="wiki-contents-title" class="wiki-article-contents-title">{% trans "Contents" %}</h2>
+            <div class="list-group atmospheric-navigation" id="wiki-contents" data-chronicle-toc>
+              {% for heading in article.contents %}
+                <a class="list-group-item list-group-item-action{% if heading.is_sub %} is-sub{% endif %}" href="#{{ heading.id }}">{{ heading.title }}</a>
+              {% endfor %}
+            </div>
+          </nav>
+        {% endif %}
+      </div>
+
+      <div class="wiki-article-body clearfix">
+        {% if object.foe %}
           <div class="d-lg-none">
             <button data-bs-toggle="collapse"
                     data-bs-target="#game-values-collapse"
@@ -61,19 +83,12 @@
               </div>
             </div>
           </div>
-          <div class="d-none d-lg-block float-end ms-3 mb-2" style="width: 35%;">
-            <div class="card world-lore-panel">
-              <div class="card-body">
-                {% include 'rules/_foe_card_stat_block.html' with foe=object.foe hide_description=True %}
-                {% include 'worlds/_add_to_campaign.html' %}
-              </div>
-            </div>
-          </div>
         {% endif %}
 
         <div class="wiki-text{% if object.text_starts_with_letter %} has-initial{% endif %}">
-          {{ object.text|phasesix_markup|replace_wiki_tags:object.world }}
+          {{ article.html }}
         </div>
+      </div>
       </div>
 
       {% with embeddings=object.wikipageembedding_set.all %}
@@ -110,6 +125,8 @@
 {% endblock %}
 
 {% block javascript %}
+  {# Marks the section being read in the contents, as on a chronicle's page. #}
+  <script src="{% static 'plots/js/chronicle_toc.js' %}"></script>
   {% if object.foe and user.is_authenticated %}
     <script src="{% static 'campaigns/js/foe_campaign_picker.js' %}"></script>
   {% endif %}

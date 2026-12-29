@@ -13,6 +13,12 @@ User-facing changes of PhaseSix, newest first. The format follows
   large image that opens in full size with a click. A portrait image stands beside the text and a
   landscape one above it. Without an image the text runs in two columns.
 
+### Worlds
+- A wiki page is as wide as its header on large screens. The text runs over two of three columns,
+  the image and the values of a foe stand in the third, and the subpages take the same three columns.
+- A wiki page with two or more headings has a table of contents beside the text on large screens. It
+  stays in view and marks the section you are reading. Every heading has an anchor to link to.
+
 ## [0.28.2] - 2026-12-29
 
 ### Accounts
