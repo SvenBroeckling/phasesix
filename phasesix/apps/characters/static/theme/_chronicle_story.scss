@@ -45,6 +45,25 @@
   }
 }
 
+// Tables in any of these texts. A table wider than the column scrolls by itself, not the page.
+.story .story-prose table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+
+  :is(th, td) {
+    padding: 0.4rem 1.25rem 0.4rem 0;
+    border-bottom: 1px solid var(--story-rule);
+    vertical-align: top;
+  }
+
+  :is(th, td):last-child {
+    padding-right: 0;
+  }
+}
+
 // The opening: the plot's image above the abstract (never text on it), the abstract a little
 // larger. A drop cap in the brand's heading font only when its first paragraph runs over a few
 // lines (Chronicle.opening_drop_cap): beside a one-line opening it looked cut off.
