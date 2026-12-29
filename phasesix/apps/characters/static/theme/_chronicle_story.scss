@@ -35,8 +35,8 @@
     margin-bottom: 0.9em;
     font-size: 1.14rem;
     line-height: 1.75;
-    text-align: start;
-    hyphens: auto;
+
+    @include running-text;
   }
 
   > :last-child,

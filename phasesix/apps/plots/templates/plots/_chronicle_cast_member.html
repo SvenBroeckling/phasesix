@@ -21,10 +21,10 @@
       {% if character.sheet_url %}<a href="{{ character.sheet_url }}">{{ character.name }}</a>{% else %}{{ character.name }}{% endif %}
     </h3>
     {% if character.description %}
-      <div class="story-prose">{{ character.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+      <div class="story-prose" lang="{{ plot.language }}">{{ character.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
     {% endif %}
     {% for note in character.public_notes %}
-      <div class="story-prose story-cast-note">
+      <div class="story-prose story-cast-note" lang="{{ plot.language }}">
         {% if note.subject %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
         {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
       </div>
@@ -37,7 +37,7 @@
           <span class="story-seal-tag">{% trans "Spoiler" %}</span>
           <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
         </summary>
-        <div class="story-seal-body story-prose">
+        <div class="story-seal-body story-prose" lang="{{ plot.language }}">
           {% for note in character.gm_notes %}
             {% if note.subject and character.gm_notes|length > 1 %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
             {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}

@@ -24,18 +24,10 @@
 
 .wiki-page p,
 .wiki-page ul li {
-  hyphens: auto;
+  @include running-text;
+
   line-height: 1.5;
   font-size: larger;
-  text-align: justify;
-}
-
-// Justified text leaves wide gaps between words in a narrow column.
-@include media-breakpoint-down(md) {
-  .wiki-page p,
-  .wiki-page ul li {
-    text-align: start;
-  }
 }
 
 .wiki-page pre {

@@ -6,6 +6,8 @@ from django.template.defaultfilters import truncatewords_html
 from django.utils.html import conditional_escape, strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
+from django.utils.translation import get_language
+from transmeta import fallback_language, get_real_fieldname
 
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import markup_html, plain_text, strip_wiki_tags
@@ -91,6 +93,16 @@ def breadcrumbs(page):
         bc += pages[::-1]
 
     return bc
+
+
+@register.filter
+def text_language(obj, field):
+    """The language the translated ``field`` of ``obj`` shows: the active one,
+    or the default one where that translation is empty (``transmeta``)."""
+    language = (get_language() or fallback_language()).split("-")[0]
+    if getattr(obj, get_real_fieldname(field, language), None):
+        return language
+    return fallback_language()
 
 
 HEADING_RE = re.compile(r"<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1>", re.DOTALL)

@@ -11,6 +11,12 @@ User-facing changes of PhaseSix, newest first. The format follows
   of a character, even for the characters of a plot whose sheet they may not see. The form for the image
   revealed the name of such a character. All three now refuse access.
 
+### Worlds
+- The text of wiki pages, worlds, chronicles and adventures and the chapters of the rulebook are
+  left-aligned instead of justified. Only long words are hyphenated, by the rules of the language the
+  text is written in, even if the rest of the page is shown in another language.
+- The complexity of an adventure is no longer cut off on its page in the library and in a chronicle.
+
 ## [0.29.0] - 2026-12-29
 
 ### Rules

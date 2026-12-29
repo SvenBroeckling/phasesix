@@ -6,13 +6,9 @@
   display: none;
 }
 
+.rules p,
 .rules ul li {
-  text-align: justify;
-}
-
-.rules p {
-  text-align: justify;
-  hyphens: auto;
+  @include running-text;
 }
 
 .rules blockquote {
@@ -377,7 +373,9 @@
     font-size: 1.06rem;
     font-style: normal;
     line-height: 1.65;
-    hyphens: auto;
+
+    @include running-text;
+
     // The author's paragraphs.
     white-space: pre-line;
 

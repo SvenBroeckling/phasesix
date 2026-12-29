@@ -51,7 +51,7 @@
               {% include "worlds/_article_contents.html" %}
             </div>
             <div class="wiki-article-body">
-              <div class="world-text clearfix{% if article.is_long %} is-long{% endif %}">
+              <div class="world-text clearfix{% if article.is_long %} is-long{% endif %}" lang="{{ world|text_language:"description_1" }}">
                 {{ article.html }}
               </div>
               {# Without a text the pages stand beside the picture. #}
