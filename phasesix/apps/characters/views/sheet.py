@@ -442,6 +442,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["may_edit"] = self.object.may_edit(self.request.user)
         except AttributeError:
             context["may_edit"] = False
+        # The original of a wiki page refuses its counters (``check_counters``).
+        character = getattr(self.object, "character", self.object)
+        context["may_count"] = context["may_edit"] and not character.is_original
 
         # Additional context for specific templates
         if sidebar_template == "civic_score":

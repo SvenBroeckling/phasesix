@@ -148,6 +148,16 @@ urlpatterns = [
         name="xhr_add_foe",
     ),
     path(
+        "copy_person/<int:wiki_page_pk>/",
+        login_required(views.XhrPersonPlotPickerView.as_view()),
+        name="xhr_person_plot_picker",
+    ),
+    path(
+        "copy_person/<int:wiki_page_pk>/<kind>/<int:pk>",
+        login_required(views.XhrCopyPersonView.as_view()),
+        name="xhr_copy_person",
+    ),
+    path(
         "sidebar/<int:pk>/<sidebar_template>",
         views.XhrSidebarView.as_view(),
         name="xhr_sidebar",

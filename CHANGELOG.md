@@ -16,8 +16,16 @@ User-facing changes of PhaseSix, newest first. The format follows
   campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
   of a private world only show to those who may read its wiki.
 - A character sheet opens again if the character's god has no image.
+- The wiki page of a person can show their game values: lineage, occupation, the main values and a link to
+  the character sheet. The box is closed at first, because it contains spoilers.
+- Game masters copy such a person from the wiki page into one of their own plots, as an NPC. The person on
+  the wiki page stays as they are.
 
 ### Interfaces
+- Wiki pages can be marked as pages about persons (`is_person`), and a world names the page that lists them
+  (`persons_page`). `/worlds/<world>/persons/index.md` lists the persons of a world. Who may edit the world
+  can create the original of a person there, the character with their game values.
+- The document of a character says whether it is an original or a copy (`is_original`, `wiki_page`, `original`).
 - The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
   the description and image that a foe or an entity takes from its wiki page.
 

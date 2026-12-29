@@ -20,7 +20,7 @@
     </div>
   </div>
 
-  {% if may_edit %}
+  {% if may_count %}
     <div class="sidebar-actions">
       {% trans "Arcana" as stepper_label %}{% trans "Use Arcana" as minus_label %}{% trans "Restore Arcana" as plus_label %}
       {% url 'characters:modify_arcana' pk=object.id mode="use" as minus_url %}

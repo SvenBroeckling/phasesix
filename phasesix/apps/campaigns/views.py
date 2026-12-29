@@ -56,6 +56,7 @@ from apps.campaigns.homebrew import (
     set_homebrew_visibility,
 )
 from apps.campaigns.models import Campaign, Roll
+from apps.campaigns.person_plots import person_original, person_plot_choices
 from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
@@ -1015,6 +1016,63 @@ class XhrAddFoeToCampaignView(View):
                 },
             )
         return JsonResponse({"status": "ok"})
+
+
+class PersonPageMixin:
+    """For the wiki page of a person whose original the user may see."""
+
+    @cached_property
+    def page(self):
+        page = get_object_or_404(
+            WikiPage.objects.visible_to(self.request.user).select_related(
+                "world", "character__wiki_page__world"
+            ),
+            pk=self.kwargs["wiki_page_pk"],
+        )
+        if person_original(page, self.request.user) is None:
+            raise Http404
+        return page
+
+
+class XhrPersonPlotPickerView(PersonPageMixin, TemplateView):
+    """The "Copy to my plot" modal of a person on a wiki page: the user's plots
+    in the page's world (``person_plot_choices``)."""
+
+    template_name = "campaigns/modals/person_plot_picker.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page"] = self.page
+        context["choices"] = person_plot_choices(self.request.user, self.page)
+        return context
+
+
+class XhrCopyPersonView(PersonPageMixin, View):
+    """Put a copy of a person's original on the plot of a campaign or on a
+    master plot (``kind``) as an NPC in no scene. The copy is the user's and
+    keeps the wiki page. Answers with the picker's row."""
+
+    def post(self, request, *args, **kwargs):
+        model = {"campaign": Campaign, "plot": Plot}.get(kwargs["kind"])
+        if model is None:
+            raise Http404
+        page = self.page
+        target = get_object_or_404(model, pk=kwargs["pk"])
+        if not target.may_edit(request.user):
+            raise PermissionDenied()
+        plot = target.get_or_create_plot() if model is Campaign else target
+        page.character.clone(plot=plot, created_by=request.user, is_pregen=False)
+        target.has_copy = True
+        return render(
+            request,
+            "campaigns/modals/_person_plot_row.html",
+            {
+                "target": target,
+                "kind": kwargs["kind"],
+                "page": page,
+                "just_added": True,
+            },
+        )
 
 
 class XhrCampaignSettingsView(UpdateView):

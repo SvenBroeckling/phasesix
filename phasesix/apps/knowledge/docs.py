@@ -40,6 +40,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     world-index  /worlds/<slug:world>/index.md                    world
     wiki-index   /worlds/<slug:world>/wiki/index.md               world
     wiki         /worlds/<slug:world>/wiki/<slug:slug>.md         world
+    world-persons /worlds/<slug:world>/persons/index.md           world
     world-foes   /worlds/<slug:world>/foes/index.md               world
     plot         /plots/<int:plot>.md                             plots
     plot-index   /plots/<int:plot>/index.md                       plots

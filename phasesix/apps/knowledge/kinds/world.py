@@ -13,6 +13,7 @@ from itertools import count
 
 import reversion
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.urls import path
@@ -54,6 +55,11 @@ pass "parent" (the parent page's path) to nest it. The result is the new page's 
 path; its last part is the slug.
 - Link pages with [[slug|Label]] in the text, using the slug from the page path.
 - A page created in English gets the English name as its German name too.
+- Mark a page about a person with "is_person": true, also without game values. \
+/worlds/<world>/persons/index.md lists them and says how to create a person's \
+original: the character with their game values, which belongs to the page (its \
+"character") and is never played, only copied. "persons_page" in the world's \
+document is the page that lists the persons for readers.
 - Pages cannot be deleted. Every change is kept in the page history.
 - Image slot "main" sets the image at the top of a page (or the world's \
 image). Slot "backdrop" sets a page's wide header background (frontmatter \
@@ -71,6 +77,17 @@ WIKI_FIELDS = {
     "short_name": "Optional short default link text.",
     "text": "Markdown. Keep [[slug|Label]] wiki links and {{tag|class}} image tags.",
     "parent": "Path of the parent page in this world, or null for a top-level page.",
+    "is_person": "Whether the page is about a person. It needs no character for that.",
+}
+CHARACTER_HINT = (
+    "Path of the person's original, a character that already has this wiki page and "
+    "no creator, campaign or plot. Create one in {persons}. An original that is set "
+    "can only be replaced or removed on the site."
+)
+PERSONS_PAGE_FIELDS = {
+    "persons_page": (
+        "Path of the wiki page of this world that lists its persons, or null."
+    ),
 }
 TRANSLATED = ("name", "short_name", "text")
 # A user's world (core worlds are edited in the admin).
@@ -176,6 +193,15 @@ def text_editable(world, user):
     return not world.is_core and world.may_edit(user)
 
 
+def original_path(page, user):
+    """The path of the original of the person ``page`` is about, if ``user`` may
+    see its sheet."""
+    original = page.character
+    if original is None or not original.may_view_sheet(user):
+        return None
+    return link("character", slug=original.slug)
+
+
 def save_revision(obj, user):
     with reversion.create_revision():
         obj.save()
@@ -211,6 +237,11 @@ def add_page_image(page, image, user, caption, copyright, copyright_url):
     return obj
 
 
+def path_slug(value):
+    """The slug in ``value``, a document path or the slug itself."""
+    return str(value).rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
+
+
 class WorldDoc(Doc):
     """A document inside ``/worlds/<world>``; ``self.world`` is the slug."""
 
@@ -224,14 +255,18 @@ class WorldDoc(Doc):
     def pages(self):
         return readable_pages(self.user).filter(world=self.world_object)
 
+    def find_page(self, name, value):
+        """The page of this world at path or slug ``value`` of the field ``name``."""
+        page = self.pages().filter(slug=path_slug(value)).first()
+        if page is None:
+            raise ValidationError({name: f"No wiki page '{value}' in this world."})
+        return page
+
     def resolve_parent(self, value, page=None):
         """The page at path or slug ``value`` in this world; never ``page`` or below."""
         if not value:
             return None
-        slug = str(value).rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
-        parent = self.pages().filter(slug=slug).first()
-        if parent is None:
-            raise ValidationError({"parent": f"No wiki page '{value}' in this world."})
+        parent = self.find_page("parent", value)
         ancestor = parent
         while page is not None and ancestor is not None:
             if ancestor.pk == page.pk:
@@ -243,9 +278,39 @@ class WorldDoc(Doc):
         fields = dict(fields)
         has_parent = "parent" in fields
         parent = self.resolve_parent(fields.pop("parent", None), page)
+        if "character" in fields:
+            page.character = self.resolve_original(fields.pop("character"), page)
         assign(page, fields, WIKI_FIELDS, TRANSLATED)
         if has_parent:
             page.parent = parent
+
+    def resolve_original(self, value, page):
+        """The original at path or slug ``value`` for ``page``. One that is set
+        stays: replacing it decides over somebody's character."""
+        # characters imports the worlds, so import it here.
+        from apps.characters.models import Character
+
+        current = page.character
+        if not value and current is None:
+            return None
+        original = Character.objects.filter(
+            slug=path_slug(value or ""), wiki_page__isnull=False, wiki_page=page.pk
+        ).first()
+        if current is not None and original != current:
+            raise ValidationError(
+                {
+                    "character": "The page has an original already. It can only be "
+                    "replaced or removed on the site."
+                }
+            )
+        if original is None or not original.is_original:
+            raise ValidationError(
+                {
+                    "character": f"'{value}' is no original of this page. Create "
+                    f"one in {link('world-persons', world=self.world)}."
+                }
+            )
+        return original
 
 
 class WorldsIndex(Doc):
@@ -280,6 +345,7 @@ class WorldConcept(WorldDoc):
         contents = [
             Entry(link("world-index", world=world.slug), "Wiki", "Top-level pages."),
             Entry(link("wiki-index", world=world.slug), "All wiki pages", None),
+            Entry(link("world-persons", world=world.slug), "Persons", None),
             Entry(link("world-foes", world=world.slug), "Foes", None),
             Entry(
                 link("world-recipes", world=world.slug),
@@ -296,22 +362,38 @@ class WorldConcept(WorldDoc):
         body += "\n\n## Contents\n\n" + "\n".join(map(bullet, contents))
         if self.user.is_staff:
             body += self.master_plots(world)
-        editable = text_editable(world, self.user)
+        fields = self.writable_fields()
+        persons_page = (
+            world.persons_page_id
+            and self.pages().filter(pk=world.persons_page_id).first()
+        )
         return document(
             "world",
             world.name,
             body,
             description=world.brand_claim,
             resource=world.get_absolute_url(),
-            editable=editable,
-            fields=WORLD_FIELDS if editable else {},
+            editable=bool(fields),
+            fields=fields,
             lang=get_language(),
             untranslated=untranslated(world, WORLD_TRANSLATED),
             slug=world.slug,
             image=image_url(world.image),
             image_slots=WORLD_SLOTS if world.may_edit(self.user) else None,
+            persons_page=page_path(persons_page) if persons_page else None,
             links=linked_pages(self.pages(), *descriptions),
         )
+
+    def writable_fields(self):
+        """The persons page for who edits the world's wiki, the texts as in
+        ``text_editable``."""
+        world = self.world_object
+        fields = {}
+        if text_editable(world, self.user):
+            fields |= WORLD_FIELDS
+        if world.may_edit(self.user):
+            fields |= PERSONS_PAGE_FIELDS
+        return fields
 
     def master_plots(self, world):
         """For staff, who read and order the master plots: the world's masters
@@ -350,9 +432,16 @@ class WorldConcept(WorldDoc):
 
     def write(self, fields):
         world = self.world_object
-        if not text_editable(world, self.user):
+        writable = self.writable_fields()
+        # An unknown field is refused below, with the names of the writable ones.
+        if not writable or set(fields) & set(WORLD_FIELDS) - set(writable):
             raise PermissionDenied("You may not edit this world.")
         fields = dict(fields)
+        if "persons_page" in fields:
+            value = fields.pop("persons_page")
+            world.persons_page = (
+                self.find_page("persons_page", value) if value else None
+            )
         name = fields.pop("name", None)
         if name is not None:
             if not isinstance(name, str) or not name.strip():
@@ -361,7 +450,7 @@ class WorldConcept(WorldDoc):
             for lang in ("de", "en"):
                 setattr(world, f"name_{lang}", name)
                 setattr(world, f"brand_name_{lang}", name)
-        assign(world, fields, WORLD_FIELDS, ("description_1",))
+        assign(world, fields, writable, ("description_1",))
         save_revision(world, self.user)
         return link("world", world=world.slug)
 
@@ -475,12 +564,21 @@ class WikiConcept(WorldDoc):
             description=summary(page) or None,
             resource=page.get_absolute_url(),
             editable=editable,
-            fields=WIKI_FIELDS if editable else {},
+            fields=WIKI_FIELDS
+            | {
+                "character": CHARACTER_HINT.format(
+                    persons=link("world-persons", world=page.world.slug)
+                )
+            }
+            if editable
+            else {},
             lang=get_language(),
             untranslated=untranslated(page, TRANSLATED),
             slug=page.slug,
             world=link("world", world=page.world.slug),
             parent=page_path(parent) if parent else None,
+            is_person=page.is_person,
+            character=original_path(page, self.user),
             # Titles in the frontmatter, so the body stays exactly the text.
             children=[
                 {"path": child.path, "title": child.title}
@@ -541,6 +639,155 @@ class WikiConcept(WorldDoc):
             reversion.set_user(self.user)
             reversion.set_comment(IMAGE_COMMENT)
         return image_url(file)
+
+
+class WorldPersons(WorldDoc):
+    """The wiki pages about persons, with the originals of those who have game
+    values. Writing here creates the original of a page.
+
+    The character helpers are imported where they are used: ``data`` imports
+    this module.
+    """
+
+    fields = (
+        "page",
+        "name",
+        "pronoun",
+        "lineage",
+        "variant",
+        "epoch",
+        "extensions",
+        "size",
+        "weight",
+    )
+
+    def read(self):
+        world = self.world_object
+        entries = []
+        pages = self.pages().filter(Q(is_person=True) | Q(character__isnull=False))
+        for page in pages.select_related("character__wiki_page__world"):
+            original = original_path(page, self.user)
+            description = summary(page)
+            if original:
+                description = f"original: {original}. {description}".strip()
+            entries.append(Entry(page_path(page), page.name, description))
+        entries.sort(key=lambda entry: entry.title.lower())
+        intro = (
+            "The wiki pages about persons. A person with game values has an "
+            "original: a character that belongs to the page. Nobody plays it, game "
+            "masters copy it into their plots."
+        )
+        if world.may_edit(self.user):
+            intro += " " + self.field_intro()
+        return index(f"{world.name}: persons", {"Persons": entries}, intro=intro)
+
+    def field_intro(self):
+        from apps.characters.originals import original_epochs
+        from apps.knowledge.kinds.data import pronoun_choices
+
+        epochs = names(original_epochs(self.world_object))
+        return (
+            "Write to this list to create the original of a page; fields: page (the "
+            "path of its wiki page, required), pronoun (required, an id: "
+            f"{pronoun_choices()}), lineage (required, an id from a document "
+            "/lineages/<id>.md that fits the world; a wrong one is refused with the "
+            "choices), variant (an id or name, required if the lineage has several), "
+            f"epoch (an id: {epochs}; required if there are several), extensions (a "
+            "list of ids of further extensions such as magic), name (default: the "
+            "page's), size (height in cm, 1 to 1000), weight (in kg, 1 to 10000). "
+            "Leave its description and image empty: then it shows those of the page. "
+            "Set its templates, skills and gear in its own document."
+        )
+
+    def write(self, fields):
+        from apps.characters.originals import (
+            create_original,
+            original_epochs,
+            original_extensions,
+            original_lineages,
+        )
+        from apps.knowledge.kinds.character_relations import catalog_object
+        from apps.knowledge.kinds.data import BODY_FIELDS, body_value, choose_pronoun
+        from apps.knowledge.kinds.plots import choose_variant, variant_names
+
+        world = self.world_object
+        if not world.may_edit(self.user):
+            raise PermissionDenied("You may not add persons to this world.")
+        unknown = sorted(set(fields) - set(self.fields))
+        if unknown:
+            raise ValidationError(
+                f"unknown field '{unknown[0]}'; writable: {', '.join(self.fields)}"
+            )
+        for required in ("page", "pronoun", "lineage"):
+            if not fields.get(required):
+                raise ValidationError({required: "This field is required."})
+        page = self.find_page("page", fields["page"])
+        if page.character_id is not None:
+            raise ValidationError(
+                {
+                    "page": f"It has an original already: {original_path(page, self.user)}"
+                }
+            )
+        name = fields.get("name", "")
+        if not isinstance(name, str) or len(name) > 80:
+            raise ValidationError("name: expected a text of at most 80 characters")
+
+        epochs = original_epochs(world)
+        if "epoch" in fields:
+            epoch = catalog_object(epochs, fields["epoch"], "epoch", names(epochs))
+        elif len(epochs) == 1:
+            epoch = epochs[0]
+        else:
+            raise ValidationError(f"epoch: required, one of: {names(epochs)}")
+        selectable = Extension.objects.selectable(Extension.TYPE_EXTENSION)
+        values = fields.get("extensions") or []
+        if not isinstance(values, list):
+            raise ValidationError("extensions: expected a list of extension ids")
+        extensions = original_extensions(
+            world,
+            epoch,
+            [
+                catalog_object(selectable, value, "extensions", names(selectable))
+                for value in values
+            ],
+        )
+        lineages = original_lineages(extensions)
+        lineage = catalog_object(
+            lineages, fields["lineage"], "lineage", names(lineages)
+        )
+        variants = list(lineage.variants_on_offer(extensions, for_npc=True))
+        if fields.get("variant") is not None:
+            variant = choose_variant(variants, fields["variant"])
+        elif len(variants) > 1:
+            raise ValidationError(
+                f"variant: required, as the lineage {lineage} has several; use an "
+                f"id or name of: {variant_names(variants)}"
+            )
+        else:
+            variant = variants[0] if variants else None
+        details = {
+            field: body_value(field, fields[field])
+            for field in BODY_FIELDS
+            if field in fields
+        }
+        with transaction.atomic(), reversion.create_revision():
+            original = create_original(
+                page,
+                extensions,
+                lineage,
+                variant,
+                choose_pronoun(fields["pronoun"]),
+                name=name.strip(),
+                **details,
+            )
+            reversion.set_user(self.user)
+            reversion.set_comment(REVISION_COMMENT)
+        return link("character", slug=original.slug)
+
+
+def names(objects):
+    """``objects`` as ``id (name)``, for hints and errors."""
+    return ", ".join(f"{obj.pk} ({obj})" for obj in objects.order_by("pk"))
 
 
 # What a world's foe list covers (``world_foes``).
@@ -671,6 +918,7 @@ patterns = [
     path("worlds/<slug:world>/index.md", WorldIndex, name="world-index"),
     path("worlds/<slug:world>/wiki/index.md", WikiIndex, name="wiki-index"),
     path("worlds/<slug:world>/wiki/<slug:slug>.md", WikiConcept, name="wiki"),
+    path("worlds/<slug:world>/persons/index.md", WorldPersons, name="world-persons"),
     path("worlds/<slug:world>/foes/index.md", WorldFoes, name="world-foes"),
     path(
         "worlds/<slug:world>/image-prompt.md",
