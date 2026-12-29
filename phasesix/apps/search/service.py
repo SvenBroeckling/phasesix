@@ -168,6 +168,8 @@ class Twin:
 
 @dataclass
 class Hit:
+    #: The document's id: unlike ``object_id`` unique among the hits.
+    id: int
     kind: str
     object_id: int
     title: str
@@ -217,20 +219,21 @@ def search_language(lang=None):
     return lang if lang in SEARCH_CONFIGS else settings.LANGUAGE_CODE[:2]
 
 
-def visible_ids(user, world, ids_by_kind):
+def visible_ids(user, world, ids_by_kind, kind_worlds=None):
     """``{kind: object ids}`` reduced to what ``user`` may see on ``world``'s brand.
 
     One query per kind, through the provider's live queryset. Kinds without a
-    provider are dropped (default deny).
+    provider are dropped (default deny). ``kind_worlds`` as in ``search``.
     """
     visible = {}
+    kind_worlds = kind_worlds or {}
     for kind, ids in ids_by_kind.items():
         try:
             provider = registry.get(kind)
         except KeyError:
             continue
         visible[kind] = set(
-            provider.visible(user, world)
+            provider.visible(user, kind_worlds.get(kind, world))
             .filter(pk__in=ids)
             .values_list("pk", flat=True)
         )
@@ -267,6 +270,7 @@ class _Candidate:
     world_id: int | None
     twin_page_id: int | None
     title: str
+    anchor: str
     score: float
     is_own: bool = False
 
@@ -304,6 +308,7 @@ def search(
     *,
     user,
     world=None,
+    kind_worlds=None,
     lang=None,
     kinds=None,
     worlds=None,
@@ -317,7 +322,8 @@ def search(
     """Search what ``user`` may see.
 
     ``world`` is the brand's world (``request.world``, None on PhaseSix): its
-    material scope applies and its documents rank first. ``kinds`` (keys) and
+    material scope applies and its documents rank first. ``kind_worlds``
+    (``{kind: world}``) names another brand for single kinds. ``kinds`` (keys) and
     ``worlds`` (ids) narrow the hits but not the facets. ``mine`` keeps only
     the user's own objects, ``own_first`` ranks them first. ``syntax`` is
     "prefix" (every word as a word prefix, for as-you-type) or "websearch"
@@ -350,12 +356,19 @@ def search(
         )
         .annotate(score=_score(tsquery, key, world))
         .values_list(
-            "id", "kind", "object_id", "world_id", "twin_page_id", "title", "score"
+            "id",
+            "kind",
+            "object_id",
+            "world_id",
+            "twin_page_id",
+            "title",
+            "anchor",
+            "score",
         )
     ]
 
     ids = _by_kind(candidates)
-    visible = visible_ids(user, world, ids)
+    visible = visible_ids(user, world, ids, kind_worlds)
     rows = [c for c in candidates if c.object_id in visible.get(c.kind, ())]
     owned = owned_ids(user, _by_kind(rows))
     for row in rows:
@@ -401,24 +414,31 @@ def search(
     page = rows[offset : offset + limit]
     docs = SearchDocument.objects.in_bulk([row.id for row in page])
     results.hits = [_hit(docs[row.id], row, terms) for row in page]
+    for kind in {hit.kind for hit in results.hits}:
+        registry.get(kind).complete(
+            [(hit, docs[hit.id]) for hit in results.hits if hit.kind == kind]
+        )
     for hit in results.hits:
         # A public character or campaign may belong to a private world.
         if hit.world_id not in names:
             hit.world_id = None
     _attach_twins(results.hits, documents, user, world)
     if not results.total and suggest:
-        results.suggestion = _suggestion(documents, key, user, world)
+        results.suggestion = _suggestion(documents, key, user, world, kind_worlds)
     return results
 
 
 def _cap_per_object(rows):
-    """``rows`` (best first) with at most ``max_hits_per_object`` per object."""
+    """``rows`` (best first) with at most ``max_hits_per_object`` per object
+    or per ``hit_group`` of it."""
     seen = Counter()
     kept = []
     for row in rows:
-        cap = registry.get(row.kind).max_hits_per_object
-        seen[row.kind, row.object_id] += 1
-        if cap is None or seen[row.kind, row.object_id] <= cap:
+        provider = registry.get(row.kind)
+        cap = provider.max_hits_per_object
+        key = row.kind, row.object_id, provider.hit_group(row.anchor)
+        seen[key] += 1
+        if cap is None or seen[key] <= cap:
             kept.append(row)
     return kept
 
@@ -433,6 +453,7 @@ def _collapse_twins(rows):
 def _hit(doc, row, terms):
     provider = registry.get(doc.kind)
     return Hit(
+        id=doc.pk,
         kind=doc.kind,
         object_id=doc.object_id,
         title=doc.title,
@@ -459,14 +480,14 @@ def _attach_twins(hits, documents, user, world):
             pages[twin.twin_page_id].also.append(Twin(twin.kind, twin.title, twin.url))
 
 
-def _suggestion(documents, key, user, world, candidates=10):
+def _suggestion(documents, key, user, world, kind_worlds, candidates=10):
     """The visible title most similar to ``key``, if similar enough."""
     close = list(
         documents.annotate(similarity=TrigramSimilarity("title_key", key))
         .filter(similarity__gt=SUGGESTION_SIMILARITY)
         .order_by("-similarity", "title")[:candidates]
     )
-    visible = visible_ids(user, world, _by_kind(close))
+    visible = visible_ids(user, world, _by_kind(close), kind_worlds)
     return next(
         (doc.title for doc in close if doc.object_id in visible.get(doc.kind, ())),
         None,

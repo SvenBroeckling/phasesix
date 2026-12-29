@@ -23,8 +23,8 @@
           </div>
           <ul class="list-unstyled" role="group">
             {% for hit in group.hits %}
-              <li role="option" id="search-hit-{{ hit.kind }}-{{ hit.object_id }}" class="search-hit{% if hit == preview %} active{% endif %}"
-                  aria-selected="{% if hit == preview %}true{% else %}false{% endif %}" data-preview="search-preview-{{ hit.kind }}-{{ hit.object_id }}">
+              <li role="option" id="search-hit-{{ hit.id }}" class="search-hit{% if hit == preview %} active{% endif %}"
+                  aria-selected="{% if hit == preview %}true{% else %}false{% endif %}" data-preview="search-preview-{{ hit.id }}">
                 <a href="{{ hit.url }}" tabindex="-1">
                   {% include "search/_hit_visual.html" with size="80x80" %}
                   <span class="search-hit-text">
@@ -41,7 +41,7 @@
     </ul>
     <div class="search-palette-preview d-none d-lg-block" aria-hidden="true">
       {% for group in groups %}{% for hit in group.hits %}
-        <article id="search-preview-{{ hit.kind }}-{{ hit.object_id }}" class="search-preview"{% if hit != preview %} hidden{% endif %}>
+        <article id="search-preview-{{ hit.id }}" class="search-preview"{% if hit != preview %} hidden{% endif %}>
           <div class="search-preview-visual">
             {% if hit.image %}
               {% thumbnail hit.image "560x315" crop="center" as im %}<img src="{{ im.url }}" alt="" loading="lazy">{% empty %}<i class="gi {{ hit.icon }}"></i>{% endthumbnail %}

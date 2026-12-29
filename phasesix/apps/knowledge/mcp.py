@@ -793,7 +793,7 @@ class MirrorView(TokenAuthMixin, View):
         lang = preferred_language(
             self.user, request.GET.get("lang"), *accepted_languages(request)
         )
-        return Context(self.user, lang, self.access_token)
+        return Context(self.user, lang, self.access_token, self.request.world)
 
     def get(self, request, path=""):
         moved = current_world_path("/" + path).removeprefix("/")
@@ -834,7 +834,7 @@ class SearchView(TokenAuthMixin, View):
             self.user, request.GET.get("lang"), *accepted_languages(request)
         )
         if self.markdown:
-            ctx = Context(self.user, lang, self.access_token)
+            ctx = Context(self.user, lang, self.access_token, request.world)
             arguments = {
                 "query": request.GET.get("q", ""),
                 "path": request.GET.get("path") or "/",
@@ -846,7 +846,9 @@ class SearchView(TokenAuthMixin, View):
             text = mirror_paths(text, reverse("knowledge:mirror-root"))
             return HttpResponse(text, content_type="text/markdown; charset=utf-8")
         with translation.override(lang):
-            payload, status = site_search.search_json(self.user, lang, request.GET)
+            payload, status = site_search.search_json(
+                self.user, lang, request.GET, site_world=request.world
+            )
         return JsonResponse(
             payload, status=status, json_dumps_params={"ensure_ascii": False}
         )

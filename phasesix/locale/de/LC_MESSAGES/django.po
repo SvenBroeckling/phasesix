@@ -17174,6 +17174,11 @@ msgstr ""
 msgid "Read the chronicle"
 msgstr "Chronik lesen"
 
+#: apps/search/providers/rulebook.py
+#, python-format
+msgid "Page %(page)s"
+msgstr "Seite %(page)s"
+
 #: apps/worlds/templates/worlds/_edit_actions.html:20
 msgid "Page images"
 msgstr "Seitenbilder"
