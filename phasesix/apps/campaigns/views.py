@@ -88,6 +88,7 @@ from apps.rules.models import Extension, Foe
 from apps.table_phasesix import bridge
 from apps.table_phasesix.cloning import clone_plot_table
 from apps.worlds.models import WikiPage
+from apps.worlds.shown import NO_VIEWER, Reader
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import archive_response
 
@@ -1167,7 +1168,7 @@ def join_context(request, campaign):
     """What the join dialog offers: the free predefined characters, each with
     its claim URL (carrying the invite hash), and whether players may create
     their own character."""
-    pregens = list(campaign.free_pregens().order_by("name"))
+    pregens = list(campaign.free_pregens().with_wiki_page().order_by("name"))
     for pregen in pregens:
         pregen.claim_url = reverse(
             "campaigns:claim_pregen",
@@ -1325,11 +1326,13 @@ class XhrAddNpcToPlayerContactsView(View):
                 id=kwargs["character_pk"],
             ).distinct()
         )
+        # What every player of the campaign may read, also of a wiki page.
+        description = npc.shown_text(Reader(NO_VIEWER, campaign=campaign)).linked
         for character in campaign.character_set.all():
             Contact.objects.get_or_create(
                 character=character,
                 name=npc.name,
-                defaults={"description": npc.description},
+                defaults={"description": description},
             )
 
         return HttpResponse(

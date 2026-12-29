@@ -1,6 +1,7 @@
 """Foes and entities whose text and image come from their wiki page
 (``apps.worlds.shown``), and a foe's ``wiki_page``."""
 
+from apps.characters.tests import make_character
 from apps.knowledge.docs import image_url, read_frontmatter
 from apps.knowledge.tests.test_foes import FoeEditTestCase
 from apps.pantheon.models import Entity, EntityCategory
@@ -38,6 +39,8 @@ class ShownInDocumentsTest(FoeEditTestCase):
         )
         for obj in (cls.dragon, cls.god):
             obj.extensions.add(cls.extension)
+        cls.rider = make_character(cls.user, name="Reiterin", wiki_page=cls.page)
+        cls.rider_path = f"/characters/{cls.rider.slug}.md"
 
     def make_private(self):
         World.objects.filter(pk=self.world.pk).update(
@@ -48,17 +51,25 @@ class ShownInDocumentsTest(FoeEditTestCase):
         for path, field in (
             ("/foes/reitdrache.md", "short_description"),
             (f"/entities/{self.god.pk}.md", "description"),
+            (self.rider_path, "description"),
         ):
             with self.subTest(path=path):
                 text = self.call("read", path=path, lang="en")
                 head = read_frontmatter(text)
                 self.assertIn(LINKED, text)
-                self.assertEqual(head["description"], OPENING)
+                if path != self.rider_path:
+                    self.assertEqual(head["description"], OPENING)
                 self.assertEqual(head["image"], image_url(self.page.image))
                 self.assertEqual(
                     head["inherited"], {field: self.page_path, "image": self.page_path}
                 )
-                self.assertEqual(head["links"], [self.page_path])
+                if path != self.rider_path:
+                    self.assertEqual(head["links"], [self.page_path])
+        # Only its editors learn who a figure in disguise is.
+        stranger = make_character(self.gm, name="Fremde", wiki_page=self.page)
+        text = self.call("read", path=f"/characters/{stranger.slug}.md", lang="en")
+        self.assertIn(LINKED, text)
+        self.assertEqual(read_frontmatter(text)["inherited"], ["description", "image"])
         self.dragon.short_description_en = "Own."
         self.dragon.save()
         text = self.call("read", path="/foes/reitdrache.md", lang="en")
@@ -80,6 +91,7 @@ class ShownInDocumentsTest(FoeEditTestCase):
                 hits = self.call("search", query=query, lang="en")
                 self.assertEqual("/foes/reitdrache.md" in hits, expected)
                 self.assertEqual(f"/entities/{self.god.pk}.md" in hits, expected)
+                self.assertEqual(self.rider_path in hits, expected)
         self.make_private()
         text = self.call("read", path="/foes/reitdrache.md", lang="en")
         head = read_frontmatter(text)

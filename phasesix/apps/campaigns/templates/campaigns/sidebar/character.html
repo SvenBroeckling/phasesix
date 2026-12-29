@@ -31,7 +31,8 @@
   {# Players and the GM's player preview: no game values. #}
   <div class="row">
     <div class="col-12 mb-3 mt-2">
-      {% if object.image %}
+      {% shown_image object as pictured %}
+      {% if pictured %}
         {% blocktrans with name=object.name asvar portrait_label %}View portrait of {{ name }}{% endblocktrans %}
         <button type="button" class="character-portrait-trigger"
                 data-modal-url="{% url 'campaigns:xhr_character_sidebar' pk=object.pk sidebar_template='character_portrait' %}"
@@ -55,9 +56,10 @@
       class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to character' %}</a>
   {% endif %}
 
-  {% if object.description %}
+  {% shown_text object wiki_links=wiki_links as shown_description %}
+  {% if shown_description %}
     <p>
-      {{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}
+      {{ shown_description }}
     </p>
   {% endif %}
 {% endif %}

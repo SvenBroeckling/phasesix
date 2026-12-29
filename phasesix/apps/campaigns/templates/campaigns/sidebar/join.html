@@ -29,8 +29,9 @@
                   {# The name opens the read-only sheet in a new tab. #}
                   <a class="plot-picker-name" href="{{ pregen.get_absolute_url }}" target="_blank" rel="noopener"
                      title="{% blocktrans with name=pregen.name %}View {{ name }}{% endblocktrans %}">{{ pregen.name }}</a>
-                  {% if pregen.description %}
-                    <span class="plot-picker-meta">{{ pregen.description|phasesix_markup|striptags|truncatechars:90 }}</span>
+                  {% shown_plain_text pregen as pregen_description %}
+                  {% if pregen_description %}
+                    <span class="plot-picker-meta">{{ pregen_description|phasesix_markup|striptags|truncatechars:90 }}</span>
                   {% endif %}
                 </span>
                 <span class="plot-picker-action">

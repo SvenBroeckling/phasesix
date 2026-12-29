@@ -6,10 +6,11 @@
   gallery) and ``wiki_links``.
 {% endcomment %}
 <li class="story-cast-member">
-  {% if character.image %}
-    {% focal_crop character as image_crop %}
-    {% thumbnail character.image "240x300" crop=image_crop as im %}
-      <a class="story-cast-portrait toggle-lightbox" href="{{ character.image.url }}" data-gallery="{{ gallery }}" data-caption="{{ character.name }}">
+  {% shown_image character as pictured %}
+  {% if pictured %}
+    {% focal_crop pictured as image_crop %}
+    {% thumbnail pictured.image "240x300" crop=image_crop as im %}
+      <a class="story-cast-portrait toggle-lightbox" href="{{ pictured.image.url }}" data-gallery="{{ gallery }}" data-caption="{{ character.name }}">
         <img src="{{ im.url }}" alt="{{ character.name }}" loading="lazy" {% focal_image_attrs character thumbnail="240x300" %}>
       </a>
     {% endthumbnail %}
@@ -20,8 +21,10 @@
     <h3 class="story-cast-name">
       {% if character.sheet_url %}<a href="{{ character.sheet_url }}">{{ character.name }}</a>{% else %}{{ character.name }}{% endif %}
     </h3>
-    {% if character.description %}
-      <div class="story-prose" lang="{{ plot.language }}">{{ character.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+    {% shown_text character wiki_links=wiki_links as shown_description %}
+    {% if shown_description %}
+      {# An own text is in the plot's language, a wiki page's in the reader's. #}
+      <div class="story-prose"{% if character.description %} lang="{{ plot.language }}"{% endif %}>{{ shown_description }}</div>
     {% endif %}
     {% for note in character.public_notes %}
       <div class="story-prose story-cast-note" lang="{{ plot.language }}">

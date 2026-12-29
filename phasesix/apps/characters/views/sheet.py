@@ -63,6 +63,7 @@ from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Knowledge, StatusEffect, Template
 from apps.worlds.models import WorldLeadImage
+from apps.worlds.shown import add_fallback_hints
 from phasesix.utils import archive_response
 
 
@@ -454,6 +455,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["civic_steps"] = civic_steps(self.object.civic_score)
         elif sidebar_template == "character":
             context["character_form"] = CharacterImageForm(instance=self.object)
+            add_fallback_hints(context["character_form"], self.request.user)
         elif sidebar_template == "wounds":
             context["status_effects"] = StatusEffect.objects.filter(
                 is_active=True
@@ -723,6 +725,11 @@ class XhrEditCharacterDescriptionView(UpdateView):
         if not character.may_edit(self.request.user):
             raise PermissionDenied()
         return character
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        add_fallback_hints(form, self.request.user)
+        return form
 
 
 class XhrToggleFavoriteView(View):

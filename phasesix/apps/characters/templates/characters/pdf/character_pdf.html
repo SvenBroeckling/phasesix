@@ -183,8 +183,9 @@
   <div class="row summary-layout">
     <!-- Base values column -->
     <div class="col-3 summary-base">
-      {% if object.image %}
-        <img src="{{ object.image.path }}" alt="{{ object }}" class="img-fluid">
+      {% shown_image object as pictured %}
+      {% if pictured %}
+        <img src="{{ pictured.image.path }}" alt="{{ object }}" class="img-fluid">
       {% endif %}
 
       {% include "characters/pdf/cards/overview/dice.html" %}

@@ -117,7 +117,7 @@ def _character_values(character, user):
         "size": character.size or "",
         "weight": character.weight or "",
         "birthdate": character.date_of_birth or "",
-        "description": _plain_text(character.description),
+        "description": _plain_text(character.shown_text(user).plain),
     }
     try:
         values["era"] = character.get_epoch()

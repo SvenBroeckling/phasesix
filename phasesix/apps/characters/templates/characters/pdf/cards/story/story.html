@@ -3,8 +3,9 @@
 <div class="card card-inlay mb-3">
   <h5 class="card-title">{% trans "Description" %}</h5>
   <div class="card-body">
-    {% if object.description %}
-      {{ object.description|strip_wiki_tags|phasesix_markup }}
+    {% shown_unlinked_text object as shown_description %}
+    {% if shown_description %}
+      {{ shown_description }}
     {% else %}
       <span class="text-muted">{% trans "No description yet." %}</span>
     {% endif %}

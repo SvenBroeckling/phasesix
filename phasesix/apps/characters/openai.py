@@ -22,6 +22,7 @@ from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
 from apps.rules.models import Foe, Template, extension_q, without_hidden
 from apps.worlds.models import Language, WorldLeadImage
+from apps.worlds.shown import NO_VIEWER
 from phasesix.ai import get_client, parse_json_object, response_text
 
 logger = logging.getLogger(__name__)
@@ -53,9 +54,12 @@ class CharacterLeadImageService:
     def __init__(self, character, world):
         self.character = character
         self.world = world
+        # The start page shows the result to everyone, so a wiki page's picture
+        # only counts if everyone may see it.
+        self.pictured = character.shown_image_owner(NO_VIEWER)
 
     def create(self):
-        if not self.character.image:
+        if self.pictured is None:
             raise LeadImageError(gettext("This character does not have an image."))
         model = settings.OPENAI_LEAD_IMAGE_MODEL
         try:
@@ -109,7 +113,7 @@ class CharacterLeadImageService:
                 % {"model": model}
             )
 
-        filename = f"{Path(self.character.image.name).stem}-lead.png"
+        filename = f"{Path(self.pictured.image.name).stem}-lead.png"
         lead_image = WorldLeadImage(world=self.world, character=self.character)
         lead_image.image.save(filename, ContentFile(png), save=False)
         try:
@@ -122,9 +126,9 @@ class CharacterLeadImageService:
     def _source_image(self):
         """The portrait as an upload tuple, converted to PNG if images.edit
         does not take its format."""
-        name = Path(self.character.image.name).name
+        name = Path(self.pictured.image.name).name
         try:
-            with self.character.image.open("rb") as image_file:
+            with self.pictured.image.open("rb") as image_file:
                 data = image_file.read()
             content_type = guess_type(name)[0]
             if content_type in self.API_IMAGE_TYPES:
@@ -246,7 +250,7 @@ class CharacterRandomFillService:
         world = self.character.world
         character_payload = {
             "name": self.character.name,
-            "description": self.character.description or "",
+            "description": self.character.shown_text(self.user).plain,
             "world": {"pk": world.pk, "name": world.name} if world else None,
             "extensions": extensions,
             "current_templates": templates,

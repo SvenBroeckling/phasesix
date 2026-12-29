@@ -1323,7 +1323,7 @@ class Foe(
 
     type = models.ForeignKey(FoeType, verbose_name=_("type"), on_delete=models.CASCADE)
     wiki_page = models.OneToOneField(
-        "worlds.WikiPage", blank=True, null=True, on_delete=models.SET_NULL
+        "worlds.WikiPage", blank=True, null=True, on_delete=models.PROTECT
     )
 
     # Always present values

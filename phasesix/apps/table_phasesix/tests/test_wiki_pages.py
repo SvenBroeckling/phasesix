@@ -1,20 +1,23 @@
-"""Foes and pets without an image or text show their wiki page's (``apps.worlds.shown``)
+"""Characters, foes and pets without an image or text show their wiki page's (``apps.worlds.shown``)
 on a campaign's tables, in its sidebars and on the sheet."""
 
 import json
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection
 from django.template import Context
 from django.template.loader import get_template
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from taflor_server import api
 
 from apps.campaigns.consumers import DiceConsumer
 from apps.portal.templatetags.portal_extras import image_url
 from apps.rules.models import Foe
-from apps.table_phasesix.host import showcase_image_url
+from apps.table_phasesix import bridge
+from apps.table_phasesix.host import PhaseSixHost, showcase_image_url
 from apps.table_phasesix.providers import adventure
 from apps.table_phasesix.providers.tokens import PhaseSixTokens
 from apps.table_phasesix.tests.token_fixtures import (
@@ -24,11 +27,13 @@ from apps.table_phasesix.tests.token_fixtures import (
     sent_tokens,
 )
 from apps.worlds.models import World
+from apps.worlds.wiki_page_links import release_links
 from phasesix.test_utils import illustrated_wiki_page
 
 
 class WikiPageFoeTests(TestCase):
-    """The Augura (a plot foe) and the Ghoul (the foe of the pet Rex) have pages."""
+    """The Augura (a plot foe) and the Ghoul (the foe of the pet Rex) have pages, and
+    the player's character and the NPC share one."""
 
     @classmethod
     def setUpTestData(cls):
@@ -38,9 +43,15 @@ class WikiPageFoeTests(TestCase):
         )
         cls.page = illustrated_wiki_page(cls.world, "augura")
         cls.ghoul_page = illustrated_wiki_page(cls.world, "ghul")
-        for foe, page in ((cls.augura, cls.page), (cls.ghoul, cls.ghoul_page)):
-            foe.wiki_page = page
-            foe.save()
+        cls.person_page = illustrated_wiki_page(cls.world, "person")
+        for record, page in (
+            (cls.augura, cls.page),
+            (cls.ghoul, cls.ghoul_page),
+            (cls.character, cls.person_page),
+            (cls.npc, cls.person_page),
+        ):
+            record.wiki_page = page
+            record.save()
         cls.tokens = PhaseSixTokens()
 
     def make_private(self, **values):
@@ -54,12 +65,22 @@ class WikiPageFoeTests(TestCase):
         )
 
     def test_tokens_and_the_picker_show_the_pages_image(self):
-        pictures = {self.augura: self.page, self.pet: self.ghoul_page}
+        pictures = {
+            self.augura: self.page,
+            self.pet: self.ghoul_page,
+            self.character: self.person_page,
+            self.npc: self.person_page,
+        }
         for record, page in pictures.items():
             with self.subTest(record=str(record)):
                 url = page.get_image_url(geometry="256x256")
-                resolved = self.tokens.resolve(self.table, ref(record))
+                with CaptureQueriesContext(connection) as queries:
+                    resolved = self.tokens.resolve(self.table, ref(record))
                 self.assertEqual(resolved.image_url, url)
+                # The page comes along with its record.
+                self.assertFalse(
+                    [q for q in queries if q["sql"].count('FROM "worlds_wikipage"')]
+                )
                 (entry,) = (
                     entry
                     for entry in self.tokens.list(self.table, self.gm, "", None, {})
@@ -78,6 +99,24 @@ class WikiPageFoeTests(TestCase):
         self.campaign.world = self.world
         self.campaign.save()
         self.assertTrue(self.tokens.resolve(self.table, ref(self.augura)).image_url)
+
+    def test_the_players_own_figures_show_the_pages_image(self):
+        scope = bridge.scope_of(self.table)
+        (actor,) = PhaseSixHost().my_actors(scope, self.player)
+        self.assertEqual(actor["full_image_url"], showcase_image_url(self.person_page))
+
+    def test_another_world_of_the_campaign_sends_its_tokens_again(self):
+        """Its players see the pages of its world, even of a private one."""
+        self.make_private()
+        shown = {place(self.table, record).pk for record in (self.augura, self.npc)}
+        place(self.master_table, self.butler)
+        for world in (self.world, None):
+            self.campaign.world = world
+            with sent_tokens() as sent, self.captureOnCommitCallbacks(execute=True):
+                self.campaign.save()
+            self.assertEqual({token.pk for token in sent}, shown)
+            picture = self.tokens.resolve(self.table, ref(self.npc)).image_url
+            self.assertEqual(picture is not None, world is not None)
 
     def test_the_preview_portrait_shows_the_pages_image(self):
         self.master.foes.add(self.augura)
@@ -141,7 +180,14 @@ class WikiPageFoeTests(TestCase):
         # A pet with an image of its own is not concerned.
         self.pet.image = image
         self.pet.save()
-        self.assertEqual(sent_by(page.delete), {foe_token.pk})
+        self.assertEqual(sent_by(lambda: release_links([page.pk])), {foe_token.pk})
+        # Characters lose their page with it.
+        tokens = {place(self.table, r).pk for r in (self.character, self.npc)}
+        self.assertEqual(
+            sent_by(lambda: save(self.person_page, image=self.page.image.name)), tokens
+        )
+        # They are saved with the image, which sends their pets' tokens too.
+        self.assertEqual(sent_by(self.person_page.delete), tokens | {pet_token.pk})
 
     def test_the_campaigns_foe_sidebar_shows_the_page(self):
         def sidebar():

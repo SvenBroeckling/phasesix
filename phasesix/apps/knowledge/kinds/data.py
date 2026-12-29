@@ -456,7 +456,9 @@ class CharacterDoc(Doc):
 
     fields = {
         "name": "The character's name.",
-        "description": "Appearance, background and personality, as Markdown.",
+        "description": "Appearance, background and personality, as Markdown. "
+        "Named in `inherited`, it is empty and the document shows the opening of "
+        "the wiki page: change it there, don't copy it here.",
         "pronoun": "The id of the character's pronouns.",
         **BODY_FIELDS,
         "date_of_birth": "The date of birth as text, at most 40 characters, or null.",
@@ -474,6 +476,10 @@ class CharacterDoc(Doc):
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
         fields = self.field_hints() if editable else {}
+        text, pictured, inherited = inherited_values(character, self.user)
+        if inherited and not editable:
+            # The path would tell who a figure in disguise is.
+            inherited = list(inherited)
         civic = has_civic_score(character)
         if editable and civic and not character.is_original:
             fields["civic_score"] = CIVIC_SCORE_HINT
@@ -499,7 +505,7 @@ class CharacterDoc(Doc):
         )
         body = "\n\n".join(
             [
-                character.description or "",
+                text.linked,
                 "## Game values\n\n"
                 f"Change the {relations} through their lists linked in the "
                 "frontmatter; the other values are read-only"
@@ -520,7 +526,11 @@ class CharacterDoc(Doc):
             resource=character.get_absolute_url(),
             editable=editable,
             fields=fields,
-            **_images(character, character.may_edit(self.user)),
+            **{
+                **_images(character, character.may_edit(self.user)),
+                "image": image_url(pictured.image) if pictured else None,
+            },
+            inherited=inherited,
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
@@ -843,15 +853,16 @@ def free_pregens(plot, user):
     player has taken; a sheet ``user`` may not open is named without a path."""
     if plot is None:
         return []
+    reader = Reader(user)
     return [
         Entry(
             link("character", slug=pregen.slug)
             if pregen.may_view_sheet(user)
             else None,
             pregen.name,
-            _short(pregen.description, 100),
+            _short(pregen.shown_text(reader).plain, 100),
         )
-        for pregen in plot.pregens().order_by("name")
+        for pregen in plot.pregens().with_wiki_page().order_by("name")
     ]
 
 
@@ -997,8 +1008,11 @@ def search_data(ctx, query):
             lambda foe: foe_entry(foe, reader),
         ),
     ]
-    # The foes that show a wiki page's text with ``query`` in it.
-    inherited = {Foe: Q(pk__in=inherited_text_matches(Foe, query, reader))}
+    # Those that show a wiki page's text with ``query`` in it.
+    inherited = {
+        model: Q(pk__in=inherited_text_matches(model, query, reader))
+        for model in (Character, Foe)
+    }
     for queryset, names, _texts, entry in kinds:
         starts = _any(names, "istartswith", query)
         matches = (

@@ -9951,3 +9951,366 @@ class StaleCounterTests(TestCase):
         self.assertEqual(
             self.stored("name", "health", "bonus_dice_used"), ("Renamed", 2, 3)
         )
+
+
+class CharacterShowsItsWikiPageTests(TestCase):
+    """A character without a text or image shows those of its wiki page
+    (``apps.worlds.shown``) in every place, to whoever may read the page."""
+
+    OPENINGS = {"de": "Der Wikieinstieg", "en": "The wiki opening"}
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+        from phasesix.test_utils import illustrated_wiki_page
+
+        cls.gm, cls.player, cls.stranger = (
+            User.objects.create_user(f"page-{name}")
+            for name in ("gm", "player", "stranger")
+        )
+        cls.world = World.objects.create(
+            name_de="Core", slug="page-core", is_core=True, brand_name_de="Core"
+        )
+        cls.page = illustrated_wiki_page(cls.world, "thyria")
+        epoch = Extension.objects.create(name_de="E", identifier="page-e", type="e")
+        extensions = {
+            "world_extension": Extension.objects.create(
+                name_de="W", identifier="page-w", type="w"
+            ),
+            "epoch_extension": epoch,
+        }
+        cls.campaign = Campaign.objects.create(
+            name="Runde",
+            created_by=cls.gm,
+            currency_map=CurrencyMap.objects.create(name="Taler"),
+            **extensions,
+        )
+        cls.plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            created_by=cls.gm,
+            campaign=cls.campaign,
+            **extensions,
+        )
+        cls.pc = make_character(
+            cls.player, name="Thyria", wiki_page=cls.page, campaign=cls.campaign
+        )
+        cls.npc = make_character(
+            cls.gm, name="Kopie", wiki_page=cls.page, plot=cls.plot
+        )
+        cls.element = PlotElement.objects.create(plot=cls.plot, name="Szene")
+        for character in (cls.pc, cls.npc):
+            character.extensions.add(epoch)
+        for identifier in ("deftness", "quickness"):
+            cls.pc.characterattribute_set.create(
+                attribute=Attribute.objects.create(
+                    name_de=identifier, identifier=identifier, kind="phy"
+                )
+            )
+
+    def set_world(self, **values):
+        World.objects.filter(pk=self.world.pk).update(
+            **{"is_core": False, "visibility": "private", "created_by": None, **values}
+        )
+
+    def fresh(self, character):
+        return Character.objects.get(pk=character.pk)
+
+    def places(self):
+        """``{name: (render(character, user), shows the text, its picture)}``."""
+        from django.template.loader import get_template
+        from sorl.thumbnail import get_thumbnail
+
+        from apps.characters.forms import CharacterImageForm
+        from apps.portal.templatetags.portal_extras import image_url
+        from apps.worlds.wiki_links import WikiLinks
+
+        def template(name, variable="object", **extra):
+            def render(character, user):
+                context = {
+                    "user": user,
+                    variable: character,
+                    "wiki_links": WikiLinks(),
+                    "campaign": self.campaign,
+                    "plot": self.plot,
+                    **{
+                        key: value(character) if callable(value) else value
+                        for key, value in extra.items()
+                    },
+                }
+                return get_template(name).template.render(Context(context))
+
+            return render
+
+        def page(name, **kwargs):
+            def render(character, user):
+                self.client.logout()
+                if user.is_authenticated:
+                    self.client.force_login(user)
+                url = reverse(
+                    name,
+                    kwargs={
+                        key: getattr(character, key) if value is None else value
+                        for key, value in kwargs.items()
+                    },
+                )
+                response = self.client.get(
+                    url, headers={"accept-language": translation.get_language()}
+                )
+                self.assertEqual(response.status_code, 200)
+                return response.content.decode()
+
+            return render
+
+        picture = self.page
+        crop = picture.get_image_crop()
+        large = get_thumbnail(picture.image, "1600x1600", upscale=False, quality=90)
+        return {
+            "sheet": (
+                page("characters:detail", slug=None),
+                True,
+                image_url(picture, "600x600"),
+            ),
+            "sheet, description": (
+                page(
+                    "characters:xhr_detail_fragment",
+                    pk=None,
+                    fragment_template="description",
+                ),
+                True,
+                image_url(picture, "160x160"),
+            ),
+            "panel header": (
+                template("characters/includes/character_panel_header.html"),
+                False,
+                large.url,
+            ),
+            "edit sidebar": (
+                template(
+                    "characters/sidebar/character.html",
+                    character_form=lambda c: CharacterImageForm(instance=c),
+                ),
+                False,
+                get_thumbnail(picture.image, "600x600", crop=crop).url,
+            ),
+            "tile": (
+                template("characters/_character_list_widget.html", "character"),
+                False,
+                image_url(picture, "120x120"),
+            ),
+            "printed story": (
+                template("characters/pdf/cards/story/story.html"),
+                True,
+                None,
+            ),
+            "campaign sidebar": (
+                template("campaigns/sidebar/character.html"),
+                True,
+                image_url(picture, "600x600"),
+            ),
+            "large portrait": (
+                template("campaigns/sidebar/character_portrait.html"),
+                False,
+                large.url,
+            ),
+            "join dialog": (
+                template(
+                    "campaigns/sidebar/join.html",
+                    free_pregens=lambda c: [c],
+                    object=self.campaign,
+                ),
+                True,
+                get_thumbnail(picture.image, "96x96", crop=crop).url,
+            ),
+            "chronicle": (
+                template("plots/_chronicle_cast_member.html", "character"),
+                True,
+                picture.image.url,
+            ),
+            "NPC dialog": (
+                template(
+                    "plots/xhr_plot_npc_modal.html",
+                    plot_element=self.element,
+                    form=lambda c: CharacterImageForm(instance=c),
+                ),
+                False,
+                picture.image.url,
+            ),
+            "start page": (
+                template(
+                    "portal/index/_square_visual.html", "image_object", size="600x600"
+                ),
+                False,
+                # Without a focal point it keeps the upper part.
+                get_thumbnail(picture.image, "600x600", crop="50% 20%").url,
+            ),
+            "wrap-up, cast": (
+                template(
+                    "portal/wrapup/_cast.html",
+                    wrapup=lambda c: {
+                        "cast": {"top": [{"character": c, "rolls": 1, "play_days": 1}]},
+                        "hero": {"characters_played": 1},
+                    },
+                ),
+                False,
+                image_url(picture, "400x400"),
+            ),
+            "wrap-up, roll": (
+                template(
+                    "portal/wrapup/_record_card.html",
+                    roll=lambda c: {"character": c, "character_id": c.pk},
+                    deleted_character_ids=set(),
+                    sheet_character_ids=set(),
+                    roll_detail_ids=set(),
+                ),
+                False,
+                image_url(picture, "160x160"),
+            ),
+        }
+
+    def test_every_place_shows_the_page_to_its_readers(self):
+        anonymous = AnonymousUser()
+        for state, world, user, shown in (
+            ("core", {"is_core": True}, anonymous, True),
+            ("private, a stranger", {}, self.stranger, False),
+            ("private, its author", {"created_by": self.stranger}, self.stranger, True),
+        ):
+            self.set_world(**world)
+            for name, (render, has_text, picture) in self.places().items():
+                for language, opening in self.OPENINGS.items():
+                    with (
+                        self.subTest(place=name, state=state, language=language),
+                        translation.override(language),
+                    ):
+                        html = render(self.fresh(self.pc), user)
+                        if has_text:
+                            self.assertEqual(opening in html, shown)
+                        if picture:
+                            self.assertEqual(picture in html, shown)
+
+    def test_an_own_text_and_image_win_and_without_a_page_nothing_changes(self):
+        """An own text counts for both languages. A figure in disguise shows
+        nothing of the page behind it."""
+        from phasesix.test_utils import illustrated_wiki_page
+
+        image = illustrated_wiki_page(self.world, "maske").image.name
+        disguised = make_character(
+            self.gm,
+            name="Fremder",
+            wiki_page=self.page,
+            description="Ein **Fremder**.",
+            image=image,
+        )
+        plain = make_character(
+            self.gm, name="Ohne", description="Ein **Fremder**.", image=image
+        )
+        empty = make_character(self.gm, name="Leer")
+        for character in (disguised, plain, empty):
+            character.extensions.add(self.campaign.epoch_extension)
+        for name, (render, has_text, picture) in self.places().items():
+            for language, opening in self.OPENINGS.items():
+                with self.subTest(place=name), translation.override(language):
+                    for character in (disguised, plain, empty):
+                        html = render(self.fresh(character), AnonymousUser())
+                        self.assertNotIn(opening, html)
+                        if picture:
+                            self.assertNotIn(picture, html)
+                        if has_text and character is not empty:
+                            self.assertRegex(html, "Ein (<strong>)?Fremder")
+
+    def test_the_game_master_shows_the_players_only_what_they_may_see(self):
+        from django.template.loader import get_template
+
+        for state, world, shown in (
+            ("core", {"is_core": True}, True),
+            # The game master's own private world is not the campaign's.
+            ("private", {"created_by": self.gm}, False),
+        ):
+            self.set_world(**world)
+            for name in ("character_portrait", "_character_gm_actions"):
+                with self.subTest(state=state, template=name):
+                    html = get_template(f"campaigns/sidebar/{name}.html").template
+                    html = html.render(
+                        Context(
+                            {
+                                "user": self.gm,
+                                "object": self.fresh(self.npc),
+                                "campaign": self.campaign,
+                                "may_edit": True,
+                            }
+                        )
+                    )
+                    self.assertEqual('data-show-command="show_npc"' in html, shown)
+
+            self.client.force_login(self.gm)
+            self.pc.contact_set.all().delete()
+            with self.subTest(state=state, place="player contacts"):
+                url = reverse(
+                    "campaigns:xhr_add_npc_to_player_contacts",
+                    kwargs={
+                        "campaign_pk": self.campaign.pk,
+                        "character_pk": self.npc.pk,
+                    },
+                )
+                self.client.post(url, headers={"accept-language": "de"})
+                self.assertEqual(
+                    self.pc.contact_set.get().description,
+                    "Der Wikieinstieg über [[thyria|das Tier]]." if shown else "",
+                )
+
+    def test_the_sheet_pdf_and_the_prompt_ask_for_their_reader(self):
+        from apps.characters.openai import CharacterRandomFillService
+        from apps.characters.sheet_pdf import character_sheet_values
+
+        def values(user):
+            pc = self.fresh(self.pc)
+            for language in self.OPENINGS:
+                sheet = character_sheet_values(pc, language, user)["description"]
+                with translation.override(language):
+                    prompt = CharacterRandomFillService(
+                        pc, user
+                    )._openai_random_fill_prompt()
+                yield from (self.OPENINGS[language] in t for t in (sheet, prompt))
+
+        self.set_world(created_by=self.stranger)
+        self.assertEqual(list(values(self.stranger)), [True] * 4)
+        self.assertEqual(list(values(self.player)), [False] * 4)
+
+    def test_output_for_nobody_in_particular_takes_only_public_pages(self):
+        """The Discord avatar and the start page's lead image."""
+        from apps.characters.openai import CharacterLeadImageService
+
+        for world, shown in (
+            ({"is_core": True}, True),
+            ({"visibility": "public"}, True),
+            ({"created_by": self.player}, False),
+        ):
+            with self.subTest(world):
+                self.set_world(**world)
+                pc = self.fresh(self.pc)
+                self.assertEqual(pc.get_image_url() == self.page.get_image_url(), shown)
+                lead = CharacterLeadImageService(pc, self.world)
+                self.assertEqual(lead.pictured == self.page, shown)
+
+    def test_the_forms_say_what_shows_while_they_are_empty(self):
+        self.client.force_login(self.player)
+        url = reverse("characters:xhr_edit_description", kwargs={"pk": self.pc.pk})
+        for world, hinted in (({"is_core": True}, True), ({}, False)):
+            self.set_world(**world)
+            field = self.client.get(url).context["form"].fields["description"]
+            self.assertEqual("Thyria" in str(field.help_text), hinted)
+        # The form holds the character's own text, so a save doesn't copy the page's.
+        self.client.post(url, {"description": "", "size": "170"})
+        self.assertFalse(self.fresh(self.pc).description)
+
+    def test_only_a_visitors_character_is_announced_as_deleted_tomorrow(self):
+        original = make_character(None, name="Original", wiki_page=self.page)
+        visitors = make_character(None, name="Gast")
+        for character, announced in ((original, False), (visitors, True)):
+            character.extensions.add(self.campaign.epoch_extension)
+            response = self.client.get(
+                character.get_absolute_url(), headers={"accept-language": "en"}
+            )
+            self.assertEqual("deleted by tomorrow" in response.text, announced)
