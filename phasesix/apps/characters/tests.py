@@ -849,6 +849,40 @@ def make_character(user, name="Test Character", **kwargs):
     )
 
 
+def add_weapon(character):
+    """A weapon of the character, as its sheet's row."""
+    weapon = Weapon.objects.create(
+        name_de="Messer",
+        type=WeaponType.objects.create(name_de="Klingen"),
+        weight=1,
+        price=1,
+    )
+    return character.characterweapon_set.create(weapon=weapon)
+
+
+def edit_endpoint_responses(client, user, character, weapon):
+    """``(name, response)`` of the requests for a character's editors that
+    answer with something about it: two modals and the image form. ``user`` is
+    None for an anonymous visitor."""
+    client.logout()
+    if user is not None:
+        client.force_login(user)
+
+    def url(name):
+        return reverse(f"characters:{name}", kwargs={"pk": character.pk})
+
+    return [
+        ("rest", client.get(url("xhr_rest"))),
+        (
+            "weapon modification",
+            client.get(
+                url("xhr_add_weapon_modification"), {"character_weapon_id": weapon.pk}
+            ),
+        ),
+        ("image", client.post(url("change_image"))),
+    ]
+
+
 def make_modified_character(user):
     """A character whose values come from every kind of source.
 
@@ -5110,6 +5144,23 @@ class PlotNpcSheetAccessTests(TestCase):
             self.client.force_login(user)
         return self.client.get(url)
 
+    def test_the_modals_and_the_image_form_name_no_npc_to_others(self):
+        weapon = add_weapon(self.npc)
+        for user, status in (
+            (self.player, 403),
+            (self.stranger, 403),
+            (self.staff, 403),
+            (None, 403),
+            (self.game_master, 200),
+        ):
+            for name, response in edit_endpoint_responses(
+                self.client, user, self.npc, weapon
+            ):
+                # Who may edit is led back to the sheet after a new image.
+                expected = 302 if (name, status) == ("image", 200) else status
+                with self.subTest(user=user, view=name):
+                    self.assertEqual(response.status_code, expected)
+
     def test_players_strangers_and_anonymous_users_are_refused(self):
         urls = self.sheet_urls(self.npc)
         urls["note_sidebar"] = reverse(
@@ -9237,7 +9288,12 @@ class WeaponModificationModalTests(TestCase):
 
     def test_only_editors_change_modifications(self):
         stranger = User.objects.create_user("wm-stranger")
-        self.assertFalse(self.context(stranger)["may_edit"])
+        self.client.force_login(stranger)
+        url = reverse(
+            "characters:xhr_add_weapon_modification", kwargs={"pk": self.character.pk}
+        )
+        response = self.client.get(url, {"character_weapon_id": self.row.pk})
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(self.post_add(stranger, self.silencer).status_code, 403)
         response = self.post_remove(stranger, self.red_dot, return_to="modal")
         self.assertJSONEqual(response.content, {"status": "forbidden"})
