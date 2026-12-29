@@ -16,10 +16,26 @@ User-facing changes of PhaseSix, newest first. The format follows
   campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
   of a private world only show to those who may read its wiki.
 - A character sheet opens again if the character's god has no image.
+- The text of chronicles and of adventures in the library is larger on large screens, so the lines are
+  shorter. The edges of the pages stay where they are.
 
 ### Interfaces
 - The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
   the description and image that a foe or an entity takes from its wiki page.
+
+## [0.29.1] - 2026-12-29
+
+### Security
+- The windows for a rest and for weapon modifications opened for everyone who called them by the number
+  of a character, even for the characters of a plot whose sheet they may not see. The form for the image
+  revealed the name of such a character. All three now refuse access.
+
+### Worlds
+- The text of wiki pages, worlds, chronicles and adventures and the chapters of the rulebook are
+  left-aligned instead of justified. Only long words are hyphenated. Wiki pages, worlds, chronicles and
+  adventures follow the rules of the language they are written in, even if the rest of the page is
+  shown in another language.
+- The complexity of an adventure is no longer cut off on its page in the library and in a chronicle.
 
 ## [0.29.0] - 2026-12-29
 
@@ -552,7 +568,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.29.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.29.1...main
+[0.29.1]: https://lorebase.eu/sven/phasesix/compare/0.29.0...0.29.1
 [0.29.0]: https://lorebase.eu/sven/phasesix/compare/0.28.2...0.29.0
 [0.28.2]: https://lorebase.eu/sven/phasesix/compare/0.28.1...0.28.2
 [0.28.1]: https://lorebase.eu/sven/phasesix/compare/0.28.0...0.28.1

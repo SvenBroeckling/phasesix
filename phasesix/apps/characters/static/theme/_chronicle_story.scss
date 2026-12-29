@@ -35,8 +35,8 @@
     margin-bottom: 0.9em;
     font-size: 1.14rem;
     line-height: 1.75;
-    text-align: start;
-    hyphens: auto;
+
+    @include running-text;
   }
 
   > :last-child,
@@ -443,6 +443,47 @@
   // While the script follows the reading (plots/js/chronicle_toc.js), only the marked chapter lists its scenes.
   .is-following .story-toc-chapter:not(.active) + .story-toc-scenes {
     display: none;
+  }
+}
+
+// The column is at its widest: larger text keeps the lines at about 80 characters, the sealed GM texts
+// included. The titles closest in size grow with it.
+@include media-breakpoint-up(xxl) {
+  .story .story-prose :is(p, li) {
+    font-size: 1.3rem;
+    line-height: 1.7;
+  }
+
+  .story .story-abstract :is(p, li) {
+    font-size: 1.4rem;
+  }
+
+  .story .story-beat .story-prose table {
+    font-size: 1.2rem;
+  }
+
+  // Not in the cast list, whose notes keep their size.
+  .story .story-beat .story-seal-body {
+    :is(p, li) {
+      font-size: 1.22rem;
+      line-height: 1.65;
+    }
+
+    :is(h2, h3, h4) {
+      font-size: 1.3rem;
+    }
+
+    table {
+      font-size: 1.12rem;
+    }
+  }
+
+  .story-scene-title {
+    font-size: 1.6rem;
+  }
+
+  .story-scene--nested > .story-scene-title {
+    font-size: 1.42rem;
   }
 }
 

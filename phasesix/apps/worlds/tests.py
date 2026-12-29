@@ -1442,6 +1442,54 @@ class WikiPageContentsTests(TestCase):
                     for link in (f'id="{anchor}"', f'href="#{anchor}"'):
                         self.assertContains(response, link, count=1 if texts[0] else 0)
 
+        # Equal headings in different descriptions get different anchors.
+        World.objects.filter(pk=world.pk).update(
+            description_1_de="## Norden", description_2_de="## Norden"
+        )
+        response = self.client.get(world.get_absolute_url())
+        for anchor in ("section-norden", "section-norden-2"):
+            for link in (f'id="{anchor}"', f'href="#{anchor}"'):
+                self.assertContains(response, link, count=1)
+
+    def test_a_text_names_the_language_it_is_written_in(self):
+        world = World.objects.create(name_de="Sprache", slug="sprache", is_core=True)
+        page = WikiPage.objects.create(
+            name_de="Seite", slug="seite", world=world, text_de="Ein Text."
+        )
+        for text_en, language in (("", "de"), ("A text.", "en")):
+            WikiPage.objects.filter(pk=page.pk).update(text_en=text_en)
+            with self.subTest(text_en=text_en):
+                response = self.client.get(
+                    page.get_absolute_url(), headers={"accept-language": "en"}
+                )
+                self.assertContains(response, f'has-initial" lang="{language}"')
+
+        # Without a text there is no language to name.
+        WikiPage.objects.create(name_de="Kind", slug="kind", world=world, parent=page)
+        WikiPage.objects.filter(pk=page.pk).update(text_de="", text_en="")
+        for obj, text in ((page, "wiki-text"), (world, "world-text")):
+            with self.subTest(without_text=text):
+                response = self.client.get(obj.get_absolute_url())
+                self.assertContains(response, f'class="{text} clearfix')
+                self.assertNotContains(response, 'lang="None"')
+
+        # A world's descriptions fall back one by one.
+        World.objects.filter(pk=world.pk).update(
+            description_1_de="Eins.",
+            description_2_de="Zwei.",
+            description_2_en="Two.",
+            description_3_de="Drei.",
+        )
+        for active, first, second in (("en", "de", "en"), ("de", "de", None)):
+            with self.subTest(active=active):
+                html = self.client.get(
+                    world.get_absolute_url(), headers={"accept-language": active}
+                ).content.decode()
+                self.assertIn(f'<div class="world-text clearfix" lang="{first}">', html)
+                self.assertEqual(html.count('<div lang="'), 1 if second else 0)
+                if second:
+                    self.assertInHTML(f'<div lang="{second}"><p>Two.</p></div>', html)
+
 
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in

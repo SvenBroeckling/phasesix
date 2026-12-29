@@ -28,7 +28,7 @@
         </ol>
       </nav>
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
-      {% wiki_article object.world object.text as article %}
+      {% wiki_article object.world object "text" as article %}
       {# Large screens: the text on the left, the picture, a foe's values and the contents on the right. #}
       {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=object.wikipage_set.with_world %}
       <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not article.contents %} has-no-aside{% endif %}">
@@ -64,7 +64,7 @@
           </div>
         {% endif %}
 
-        <div class="wiki-text clearfix{% if object.text_starts_with_letter %} has-initial{% endif %}{% if not object.has_short_text %} is-long{% endif %}">
+        <div class="wiki-text clearfix{% if object.text_starts_with_letter %} has-initial{% endif %}{% if not object.has_short_text %} is-long{% endif %}"{% if article.language %} lang="{{ article.language }}"{% endif %}>
           {{ article.html }}
         </div>
         {# Without a text the subpages stand beside the picture. #}
