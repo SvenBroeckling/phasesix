@@ -18,6 +18,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Worlds
 - A wiki page is as wide as its header on large screens. The text runs over two of three columns,
   the image and the values of a foe stand in the third, and the subpages take the same three columns.
+  A page without a text shows its subpages beside the image.
 - A wiki page with two or more headings has a table of contents beside the text on large screens. It
   stays in view and marks the section you are reading. Every heading has an anchor to link to.
 

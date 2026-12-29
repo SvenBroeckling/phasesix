@@ -388,6 +388,32 @@
       }
     }
 
+    // Nothing beside the text: it takes the whole width, a longer one in two columns.
+    .wiki-article.has-no-aside .wiki-article-body {
+      grid-column: 1 / -1;
+
+      .wiki-text.is-long {
+        columns: 2;
+        column-gap: var(--wiki-gap);
+      }
+    }
+
+    // No text: the subpages beside the picture, in the columns of the text. Without subpages the
+    // picture starts at the left edge.
+    .wiki-article.has-no-text {
+      .wiki-page-index {
+        margin-top: 0 !important;
+      }
+
+      &:not(.has-no-aside) .wiki-page-index-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      &:not(:has(.wiki-page-index)) .wiki-article-aside {
+        grid-column: 1;
+      }
+    }
+
     // Its shape and the length of the text set the width only where the text flows around it.
     .wiki-article-aside .world-article-figure:is(.is-landscape, .is-square, .is-portrait) {
       float: none;

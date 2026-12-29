@@ -30,9 +30,9 @@
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
       {% wiki_article object as article %}
       {# Large screens: the text on the left, the picture, a foe's values and the contents on the right. #}
-      <div class="wiki-article">
+      {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=object.wikipage_set.with_world %}
+      <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not article.contents %} has-no-aside{% endif %}">
       <div class="wiki-article-aside">
-        {% with img=object.get_image %}
         {% if img %}
           {% thumbnail img.image '1024' as im %}
             {% widthratio im.height im.width 100 as image_ratio %}
@@ -47,7 +47,6 @@
             </figure>
           {% endthumbnail %}
         {% endif %}
-        {% endwith %}
         {% if object.foe %}
           <div class="card world-lore-panel d-none d-lg-block">
             <div class="card-body">
@@ -85,13 +84,16 @@
           </div>
         {% endif %}
 
-        <div class="wiki-text{% if object.text_starts_with_letter %} has-initial{% endif %}">
+        <div class="wiki-text clearfix{% if object.text_starts_with_letter %} has-initial{% endif %}{% if not object.has_short_text %} is-long{% endif %}">
           {{ article.html }}
         </div>
+        {# Without a text the subpages stand beside the picture. #}
+        {% if not article.html and not embeddings %}
+          {% include "worlds/_wiki_page_index.html" %}
+        {% endif %}
       </div>
       </div>
 
-      {% with embeddings=object.wikipageembedding_set.all %}
         {% for embedding in embeddings %}
           {% if embedding.character %}
             <h2 class="mt-5 world-section-heading">{% trans "Character Sheet" %}</h2>
@@ -103,7 +105,9 @@
           {% endif %}
         {% endfor %}
 
-        {% include "worlds/_wiki_page_index.html" with pages=object.wikipage_set.with_world %}
+        {% if article.html or embeddings %}
+          {% include "worlds/_wiki_page_index.html" %}
+        {% endif %}
 
         {% for embedding in embeddings %}
           {% if embedding.spell_origin %}

@@ -1382,6 +1382,14 @@ class WikiPageContentsTests(TestCase):
         html = self.client.get(page.get_absolute_url()).content.decode()
         self.assertNotIn("wiki-article-contents", html)
 
+        # The subpages are listed once, with a text and without one.
+        WikiPage.objects.create(name_de="Kind", slug="kind", world=world, parent=page)
+        for text in ("## Orks", ""):
+            WikiPage.objects.filter(pk=page.pk).update(text_de=text)
+            with self.subTest(text=text):
+                response = self.client.get(page.get_absolute_url())
+                self.assertContains(response, 'class="wiki-page-index mt-5"', count=1)
+
 
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in
