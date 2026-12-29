@@ -18252,7 +18252,7 @@ msgstr "Das Abenteuer bekommt eine Kopie von <strong>%(name)s</strong> als NSC, 
 #: apps/campaigns/templates/campaigns/modals/_person_plot_row.html
 #, python-format
 msgid "Copy to %(name)s"
-msgstr "Nach %(name)s kopieren"
+msgstr "In „%(name)s“ kopieren"
 
 msgid "Release the links of foes, gods and copied characters"
 msgstr "Verknüpfungen von Gegnern, Göttern und kopierten Charakteren lösen"
@@ -18302,7 +18302,7 @@ msgid "The page has to stay active, because others show its text or image: %(nam
 msgstr "Die Seite muss aktiv bleiben, weil ihr Text oder Bild noch an anderer Stelle erscheint: %(names)s. Löse zuerst die Verknüpfungen."
 
 msgid "Without its wiki page an original needs a creator."
-msgstr "Ohne seine Wikiseite braucht ein Original einen Besitzer."
+msgstr "Ohne seine Wikiseite braucht ein Original einen Ersteller."
 
 #, python-format
 msgid "While this is empty, the opening of the wiki page “%(page)s” is shown."
@@ -18311,6 +18311,10 @@ msgstr "Solange das Feld leer ist, erscheint der Anfang der Wikiseite „%(page)
 #, python-format
 msgid "Without an image, the one of the wiki page “%(page)s” is shown."
 msgstr "Ohne eigenes Bild erscheint das der Wikiseite „%(page)s“."
+
+#: phasesix/admin_filters.py:48
+msgid "Taken from the wiki page"
+msgstr "Von der Wikiseite übernommen"
 
 #~ msgid "active"
 #~ msgstr "Aktiv"

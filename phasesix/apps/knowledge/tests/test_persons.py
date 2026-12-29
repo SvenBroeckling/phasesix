@@ -108,6 +108,13 @@ class PersonsTest(KnowledgeTestCase):
                 self.create(expect_error=True, **fields)
         self.assertFalse(Character.objects.exists())
 
+    def test_a_page_with_a_name_too_long_for_a_character_needs_one(self):
+        name = "Thyria " * 14
+        WikiPage.objects.filter(pk=self.page.pk).update(name_de=name, name_en=name)
+        self.assertIn("name: required", self.create(expect_error=True))
+        self.create(name="Thyria")
+        self.assertEqual(Character.objects.get().name, "Thyria")
+
     def test_pages_are_marked_as_persons_and_the_world_names_their_list(self):
         self.write(THYRIA, self.token, True, is_person=True)
         self.write("/worlds/welt.md", self.token, True, persons_page=THYRIA)

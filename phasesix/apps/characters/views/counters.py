@@ -194,6 +194,7 @@ class CharacterSpendProtectionView(CharacterEditView):
     forbidden_response = OK
 
     def edit(self, request, character, **kwargs):
+        character.check_counters()
         protection_type = ProtectionType.objects.get(id=kwargs["protection_type_pk"])
         qs = CharacterRiotGearProtectionUsed.objects.filter(
             character_riot_gear__riot_gear=kwargs["riot_gear_pk"],
@@ -221,6 +222,7 @@ class CharacterUnspendProtectionView(CharacterEditView):
     forbidden_response = OK
 
     def edit(self, request, character, **kwargs):
+        character.check_counters()
         protection_type = ProtectionType.objects.get(id=kwargs["protection_type_pk"])
         obj = CharacterRiotGearProtectionUsed.objects.filter(
             character_riot_gear__riot_gear=kwargs["riot_gear_pk"],
@@ -241,6 +243,7 @@ class CharacterRestoreAllProtectionView(CharacterEditView):
     forbidden_response = OK
 
     def edit(self, request, character, **kwargs):
+        character.check_counters()
         CharacterRiotGearProtectionUsed.objects.filter(
             character_riot_gear__character=character
         ).delete()

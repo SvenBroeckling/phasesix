@@ -29,7 +29,8 @@ User-facing changes of PhaseSix, newest first. The format follows
   of a private world only show to those who may read its wiki.
 - A character sheet opens again if the character's god has no image.
 - The wiki page of a person can show their game values: lineage, occupation, the main values and a link to
-  the character sheet. The box is closed at first, because it contains spoilers.
+  the character sheet. The box is closed at first, because it contains spoilers. On that sheet nobody can
+  change counters, spend protection, brew or use a brew.
 - Game masters copy such a person from the wiki page into one of their own plots, as an NPC. The person on
   the wiki page stays as they are.
 

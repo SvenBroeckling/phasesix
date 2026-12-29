@@ -165,6 +165,8 @@ class CharacterRecipeActionView(View):
             raise PermissionDenied()
 
         mode = kwargs["mode"]
+        if mode in ("brew", "use"):
+            character_recipe.character.check_counters()
         if mode == "brew":
             return self.brew(request, character_recipe)
         elif mode == "use":
