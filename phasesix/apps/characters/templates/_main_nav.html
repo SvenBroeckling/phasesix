@@ -244,7 +244,7 @@
               </li>
             </ul>
           {% else %}
-            <a href="{% url "login" %}"
+            <a href="{% login_url %}"
                class="nav-link d-md-flex flex-md-column align-items-center justify-content-center">
               <i class="fas fa-user" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{% trans 'Login' %}</span>

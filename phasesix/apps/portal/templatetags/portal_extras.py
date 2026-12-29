@@ -1,7 +1,8 @@
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.template import Library, TemplateSyntaxError
+from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst
 from sorl.thumbnail import get_thumbnail
@@ -295,6 +296,24 @@ def create_character_url(context):
         world = None
 
     return phasesix_character_creation_url(world)
+
+
+@register.simple_tag(takes_context=True)
+def login_url(context):
+    """The login page's URL, with the current page as ``next`` so the login returns
+    to it. The account pages (login, sign-up, activation) are no destination: they
+    pass on the ``next`` they were given, which the login page checks."""
+    url = reverse("login")
+    request = context.get("request")
+    if request is None:
+        return url
+    if request.path.startswith("/accounts/"):
+        target = request.POST.get("next") or request.GET.get("next")
+    else:
+        target = request.get_full_path()
+    if not target or target == "/":
+        return url
+    return f"{url}?{urlencode({'next': target}, safe='/')}"
 
 
 @register.filter

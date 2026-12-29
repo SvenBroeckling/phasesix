@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.28.2] - 2026-12-29
+
+### Accounts
+- After logging in you return to the page you came from. The login link in the navigation remembers
+  the page, and a mistyped password no longer loses it.
+
 ## [0.28.1] - 2026-12-25
 
 ### Security
@@ -509,7 +515,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.28.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.28.2...main
+[0.28.2]: https://lorebase.eu/sven/phasesix/compare/0.28.1...0.28.2
 [0.28.1]: https://lorebase.eu/sven/phasesix/compare/0.28.0...0.28.1
 [0.28.0]: https://lorebase.eu/sven/phasesix/compare/0.27.0...0.28.0
 [0.27.0]: https://lorebase.eu/sven/phasesix/compare/0.26.0...0.27.0

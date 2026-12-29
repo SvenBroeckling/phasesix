@@ -1,3 +1,4 @@
+import html
 import re
 
 from django.contrib.auth.models import User
@@ -67,3 +68,53 @@ class LoginAndRegistrationCopyTests(TestCase):
         )
         response = self.client.get(reverse("login"), {"next": "https://evil.example/"})
         self.assertEqual(response.context["next"], "")
+
+
+class LoginReturnsToThePageTests(TestCase):
+    def setUp(self):
+        User.objects.create_user("returning", password="secret-pass")
+
+    def login_link(self, response):
+        return html.unescape(
+            re.search(
+                rf'<a href="({re.escape(reverse("login"))}[^"]*)"', navigation(response)
+            )[1]
+        )
+
+    def hidden_next(self, response):
+        return html.unescape(
+            re.search(r'name="next" value="([^"]*)"', response.content.decode())[1]
+        )
+
+    def test_the_nav_link_returns_to_the_visited_page(self):
+        page = reverse("contact") + "?tab=1&x=2"
+        link = self.login_link(self.client.get(page))
+        target = self.hidden_next(self.client.get(link))
+        self.assertEqual(target, page)
+
+        # A wrong password keeps the destination.
+        data = {"username": "returning", "password": "wrong", "next": target}
+        response = self.client.post(reverse("login"), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.hidden_next(response), page)
+        self.assertEqual(self.login_link(response), link)
+
+        data["password"] = "secret-pass"
+        response = self.client.post(reverse("login"), data)
+        self.assertRedirects(response, page, fetch_redirect_response=False)
+
+    def test_account_pages_are_no_destination(self):
+        login = reverse("login")
+        self.assertEqual(self.login_link(self.client.get(login)), login)
+        register = reverse("django_registration_register")
+        response = self.client.get(register, {"next": "/worlds/"})
+        self.assertEqual(self.login_link(response), f"{login}?next=/worlds/")
+
+    def test_a_foreign_destination_is_dropped(self):
+        data = {
+            "username": "returning",
+            "password": "secret-pass",
+            "next": "https://evil.example/",
+        }
+        response = self.client.post(reverse("login"), data)
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
