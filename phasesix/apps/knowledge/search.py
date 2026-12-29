@@ -2,8 +2,9 @@
 ``GET /llm/search`` (JSON) and ``GET /llm/search.md`` (the tool's Markdown).
 
 Hits are what the token's user may see on the site, own content first
-(user decision 4). A hit gets the path of its document when this server has
-one the user may read, else only its web address.
+(user decision 4). Of the rulebooks only the one of the called brand domain is
+searched, elsewhere the one of Phase Six. A hit gets the path of its document
+when this server has one the user may read, else only its web address.
 """
 
 from apps.campaigns.models import Campaign
@@ -143,7 +144,13 @@ def tool_entries(ctx, query, scope, limit):
     if filters is None:
         return []
     results = service.search(
-        query, user=ctx.user, lang=ctx.lang, own_first=True, limit=limit, **filters
+        query,
+        user=ctx.user,
+        lang=ctx.lang,
+        kind_worlds={"rulebook": ctx.site_world},
+        own_first=True,
+        limit=limit,
+        **filters,
     )
     paths = document_paths(results.hits, ctx.user)
     kind_labels = labels()
@@ -161,7 +168,7 @@ def tool_entries(ctx, query, scope, limit):
     return entries
 
 
-def search_json(user, lang, params):
+def search_json(user, lang, params, site_world=None):
     """The ``GET /llm/search`` payload, or ``(error, status)``."""
     query = (params.get("q") or "").strip()[: service.MAX_QUERY_LENGTH]
     if not query:
@@ -190,6 +197,7 @@ def search_json(user, lang, params):
         query,
         user=user,
         lang=lang,
+        kind_worlds={"rulebook": site_world},
         kinds=kinds or None,
         worlds=worlds,
         own_first=True,

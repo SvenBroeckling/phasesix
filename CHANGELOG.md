@@ -9,6 +9,18 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Worlds
 - The text of chronicles and of adventures in the library is larger on large screens, so the lines are
   shorter. The edges of the pages stay where they are.
+- The columns of a table in a chronicle or an adventure have space between them. On the phone a wide
+  table scrolls by itself, the page stays in place.
+
+### Rules
+- The search finds the rules in the text of the current rulebooks and opens the PDF at the page of the
+  section. Each world's site searches its own book, phasesix.org that of Phase Six. Until a book has been
+  uploaded with its sections, the search names the chapter and opens the PDF at the start.
+- The old web pages of the rule chapters are gone. Their addresses lead to the downloads of the rulebooks.
+
+### API
+- `/api/upload_rulebook` takes the text of the book as `sections` with an online PDF, for the search.
+  An online PDF without it removes the stored sections of that world and language.
 
 ## [0.29.1] - 2026-12-29
 

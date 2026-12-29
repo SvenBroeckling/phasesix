@@ -191,12 +191,14 @@ class Context:
     """Who reads or writes, and in which language ("de" or "en").
 
     ``access_token`` is the ``AccessToken`` the request authenticated with;
-    upload URLs are signed with it.
+    upload URLs are signed with it. ``site_world`` is the world of the brand
+    whose domain was called (``request.world``), None on PhaseSix.
     """
 
     user: object
     lang: str
     access_token: object = None
+    site_world: object = None
 
 
 class Doc:

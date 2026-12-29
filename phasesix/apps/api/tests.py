@@ -1,4 +1,8 @@
+import hashlib
+import json
+import os
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -7,6 +11,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from PIL import Image
 
 from apps.armory.models import (
     Item,
@@ -40,7 +45,7 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
-from apps.rulebook.models import Book, WorldBook
+from apps.rulebook.models import Book, WorldBook, WorldBookSections
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -1454,6 +1459,164 @@ class UploadRulebooksViewTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "Missing field: variant")
+
+    def sections_file(self, pdf=b"%PDF-1.7", raw=None, **data):
+        section = {
+            "level": 1,
+            "path": ["Der Kampf"],
+            "title": "Der Kampf",
+            "pdf_page": 3,
+            "printed_page": "1",
+            "text": "Wer zuerst handelt.",
+        }
+        content = {
+            "format": 1,
+            "world_identifier": "tirakan",
+            "language": "de",
+            "pdf_sha256": hashlib.sha256(pdf).hexdigest(),
+            "page_count": 9,
+            "sections": [
+                {**section, **changes} for changes in data.pop("changes", [{}])
+            ],
+            **data,
+        }
+        return SimpleUploadedFile(
+            "sections.json",
+            json.dumps(content).encode() if raw is None else raw,
+            content_type="application/json",
+        )
+
+    def upload_online(self, sections=None, **data):
+        if sections is not None:
+            data["sections"] = sections
+        with patch(
+            "apps.api.views.convert_from_path",
+            return_value=[Image.new("RGB", (4, 6))],
+        ):
+            return self.upload(variant="online", **data)
+
+    def test_an_online_pdf_brings_its_sections(self):
+        response = self.upload_online(self.sections_file())
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["sections"], 1)
+        stored = self.world_book.sections.get()
+        self.assertEqual(
+            (stored.language, stored.pdf_sha256, stored.sections[0]["pdf_page"]),
+            ("de", hashlib.sha256(b"%PDF-1.7").hexdigest(), 3),
+        )
+
+        # The print PDF and the other language leave them alone, the next
+        # online PDF without sections deletes them.
+        for data, count in (
+            ({"variant": "print"}, 1),
+            ({"variant": "online", "language": "en"}, 1),
+            ({"variant": "online"}, 0),
+        ):
+            with (
+                self.subTest(**data),
+                patch(
+                    "apps.api.views.convert_from_path",
+                    return_value=[Image.new("RGB", (4, 6))],
+                ),
+            ):
+                response = self.upload(**data)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("sections", response.json())
+                self.assertEqual(self.world_book.sections.count(), count)
+
+    def test_invalid_sections_store_neither_file(self):
+        self.upload_online(self.sections_file())
+        self.world_book.refresh_from_db()
+        before = self.world_book.pdf_online_de.name
+        invalid = {
+            "json": {"raw": b"{"},
+            "encoding": {"raw": b'"\xff\xfe'},
+            "surrogate": {"changes": [{"text": "\ud800"}]},
+            "nul": {"changes": [{"text": "a\0b"}]},
+            "list": {"raw": b"[]"},
+            "format": {"format": 2},
+            "world": {"world_identifier": "nexus"},
+            "language": {"language": "en"},
+            "pdf": {"pdf_sha256": "0" * 64},
+            "page count": {"page_count": 0},
+            "page 0": {"changes": [{"pdf_page": 0}]},
+            "page behind the end": {"changes": [{}, {"pdf_page": 10}]},
+            "path": {"changes": [{"path": []}]},
+            "text": {"changes": [{"text": None}]},
+            "too many": {"changes": [{}] * 5001},
+        }
+        for name, data in invalid.items():
+            with self.subTest(name):
+                response = self.upload_online(self.sections_file(**data))
+                self.assertEqual(response.status_code, 400)
+                self.world_book.refresh_from_db()
+                self.assertEqual(self.world_book.pdf_online_de.name, before)
+                self.assertEqual(self.world_book.sections.count(), 1)
+        for data in (
+            {"variant": "print"},
+            {"document": "character_sheet"},
+            # A form field instead of a file.
+            {"variant": "online", "sections": "{}"},
+        ):
+            with self.subTest(**data):
+                response = self.upload(**{"sections": self.sections_file(), **data})
+                self.assertEqual(response.status_code, 400)
+        self.world_book.refresh_from_db()
+        self.assertEqual(self.world_book.pdf_online_de.name, before)
+        self.assertEqual(self.world_book.sections.count(), 1)
+
+    def test_uploads_at_the_same_time_keep_each_others_files(self):
+        def store_english(*args, **kwargs):
+            WorldBook.objects.get(pk=self.world_book.pk).store_online_pdf(
+                "en", SimpleUploadedFile("en.pdf", b"en"), "0" * 64, []
+            )
+            return [Image.new("RGB", (4, 6))]
+
+        def assert_english(count):
+            self.world_book.refresh_from_db()
+            with self.world_book.pdf_online_en.open("rb") as pdf:
+                self.assertEqual(pdf.read(), b"en")
+            languages = self.world_book.sections.values_list("language", flat=True)
+            self.assertEqual(sorted(languages), ["de", "en"][-count:])
+
+        # Loaded before the English upload, stored after it.
+        stale = WorldBook.objects.get(pk=self.world_book.pk)
+        store_english()
+        stale.store_online_pdf("de", SimpleUploadedFile("de.pdf", b"de"), "0" * 64, [])
+        assert_english(2)
+
+        # The English upload arrives while the preview is being made.
+        for variant, count in (("print", 2), ("online", 1)):
+            with (
+                self.subTest(variant=variant),
+                patch("apps.api.views.convert_from_path", side_effect=store_english),
+            ):
+                WorldBook.objects.update(pdf_online_en="")
+                self.assertEqual(self.upload(variant=variant).status_code, 200)
+                assert_english(count)
+
+    def test_a_failure_while_storing_keeps_pdf_and_sections(self):
+        self.upload_online(self.sections_file())
+        self.world_book.refresh_from_db()
+        before = self.world_book.pdf_online_de.name
+        folder = os.path.dirname(self.world_book.pdf_online_de.path)
+        files = set(os.listdir(folder))
+        with (
+            patch.object(
+                WorldBookSections.objects.none().__class__,
+                "create",
+                side_effect=RuntimeError,
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.world_book.store_online_pdf(
+                "de", SimpleUploadedFile("new.pdf", b"new"), "0" * 64, []
+            )
+        self.world_book.refresh_from_db()
+        self.assertEqual(self.world_book.pdf_online_de.name, before)
+        self.assertEqual(self.world_book.sections.count(), 1)
+        self.assertEqual(set(os.listdir(folder)), files)
 
     def test_only_an_active_staff_members_key_may_upload(self):
         for change in ({"is_staff": False}, {"is_active": False}):

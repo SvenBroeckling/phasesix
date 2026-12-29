@@ -26,8 +26,8 @@ class Provider:
     icon = ""
     #: Added to the score of every hit of this kind.
     boost = 0.0
-    #: At most this many hits per object (rulebook sections of one chapter);
-    #: None for no limit.
+    #: At most this many hits per object, or per ``hit_group`` of it (rulebook
+    #: sections of one chapter); None for no limit.
     max_hits_per_object = None
     #: ``{model: function(instance) -> ids of this provider's objects}``: saves
     #: and deletes of these models reindex those objects (a thread's posts).
@@ -52,6 +52,16 @@ class Provider:
                 data = self.document(obj)
             if data:
                 yield lang, data
+
+    def hit_group(self, anchor):
+        """The part of an object ``max_hits_per_object`` counts for, from the
+        ``anchor`` of a document. By default the whole object."""
+        return ""
+
+    def complete(self, hits):
+        """Fill in what the shown ``hits`` need from the live tables, such as
+        the address of a file whose name changes. ``hits`` are
+        ``(Hit, SearchDocument)`` pairs."""
 
     def visible(self, user, world):
         """The objects ``user`` may see on the brand of ``world`` (None for

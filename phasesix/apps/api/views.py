@@ -1,3 +1,4 @@
+import hashlib
 import io
 
 from django.conf import settings
@@ -24,6 +25,7 @@ from apps.pantheon.models import EntityCategory
 from apps.portal.models import Profile
 from apps.potions.models import RecipeCategory
 from apps.rulebook.models import BOOK_VARIANTS, WorldBook
+from apps.rulebook.sections import MAX_BYTES, InvalidSections, parse_sections
 from apps.rules.models import Extension, FoeType, TemplateCategory
 from apps.vehicles.models import VehicleMachinery, VehicleType
 from apps.worlds.models import World
@@ -151,8 +153,10 @@ class UploadRulebooksView(ApiKeyView):
     """Store a PDF built by the rulebook project on the world's WorldBook.
 
     ``document`` is ``rulebook`` (the default; needs ``variant``) or
-    ``character_sheet`` (one sheet per language, no variant). It replaces
-    files the whole site serves, so only a staff member's key may upload.
+    ``character_sheet`` (one sheet per language, no variant). An online PDF
+    may bring its ``sections``, the text for the search as a JSON file; both
+    are stored or neither. It replaces files the whole site serves, so only a
+    staff member's key may upload.
     """
 
     staff_only = True
@@ -164,7 +168,12 @@ class UploadRulebooksView(ApiKeyView):
         variant = request.POST.get("variant")
         language = request.POST.get("language")
         upload = request.FILES.get("file")
+        sections_upload = request.FILES.get("sections")
 
+        if "sections" in request.POST:
+            return JsonResponse(
+                {"error": "'sections' must be a file, not a form field"}, status=400
+            )
         if not world_identifier:
             return JsonResponse(
                 {"error": "Missing field: world_identifier"}, status=400
@@ -229,8 +238,40 @@ class UploadRulebooksView(ApiKeyView):
                 status=400,
             )
 
-        getattr(world_book, pdf_field_name).save(upload.name, upload)
-        world_book.save()
+        is_online = is_rulebook and variant == "online"
+        sections = None
+        pdf_sha256 = ""
+        if sections_upload is not None:
+            if not is_online:
+                return JsonResponse(
+                    {"error": "'sections' belong to an online rulebook only"},
+                    status=400,
+                )
+            if sections_upload.size > MAX_BYTES:
+                return JsonResponse(
+                    {"error": f"'sections' is larger than {MAX_BYTES} bytes"},
+                    status=400,
+                )
+            digest = hashlib.sha256()
+            for chunk in upload.chunks():
+                digest.update(chunk)
+            pdf_sha256 = digest.hexdigest()
+            try:
+                sections = parse_sections(
+                    sections_upload.read(),
+                    world_identifier=world_identifier,
+                    language=language,
+                    pdf_sha256=pdf_sha256,
+                )
+            except InvalidSections as error:
+                return JsonResponse({"error": str(error)}, status=400)
+
+        if is_online:
+            world_book.store_online_pdf(language, upload, pdf_sha256, sections)
+        else:
+            # Only this field: another upload may run at the same time.
+            getattr(world_book, pdf_field_name).save(upload.name, upload, save=False)
+            world_book.save(update_fields=[pdf_field_name])
 
         if not is_rulebook:
             return JsonResponse(
@@ -246,15 +287,17 @@ class UploadRulebooksView(ApiKeyView):
             pdf_path = getattr(world_book, pdf_field_name).path
             image = convert_from_path(pdf_path, last_page=1, dpi=96)[0]
 
+            preview_fields = []
             for lang_code in [code for code, _ in settings.LANGUAGES]:
                 buf = io.BytesIO()
                 image.save(buf, format="PNG")
                 buf.seek(0)
                 preview_field_name = f"preview_image_{lang_code}"
                 getattr(world_book, preview_field_name).save(
-                    f"{world_book.book_title}_{lang_code}.png", buf
+                    f"{world_book.book_title}_{lang_code}.png", buf, save=False
                 )
-            world_book.save()
+                preview_fields.append(preview_field_name)
+            world_book.save(update_fields=preview_fields)
         except Exception as e:
             return JsonResponse(
                 {
@@ -279,5 +322,6 @@ class UploadRulebooksView(ApiKeyView):
                     )
                     for code, _ in settings.LANGUAGES
                 },
+                **({} if sections is None else {"sections": len(sections)}),
             }
         )
