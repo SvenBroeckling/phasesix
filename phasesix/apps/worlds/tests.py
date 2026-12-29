@@ -1,5 +1,8 @@
+import json
 import re
+import tempfile
 from io import BytesIO, StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
@@ -16,6 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import get_resolver, reverse
 from django.utils import translation
 from PIL import Image
+from reversion.models import Version
 
 from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
@@ -2456,3 +2460,334 @@ class WikiPageLinksTests(TestCase):
         action = {"action": "release_wiki_links", "_selected_action": self.world.pk}
         self.client.post(reverse("admin:worlds_world_changelist"), action)
         self.assert_kept(self.foe, self.god, self.copy, self.own)
+
+
+class SavedTextsTests(TestCase):
+    """The commands that move texts into the wiki, and the way back
+    (``apps.worlds.text_backup``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.tests import make_character
+        from apps.rules.models import Foe, FoeType
+
+        cls.user = User.objects.create_user("saved-user")
+        cls.world = World.objects.create(
+            name_de="Core", slug="saved-core", is_core=True, brand_name_de="Core"
+        )
+        cls.page = illustrated_wiki_page(cls.world, "reitdrache")
+        cls.person_page = illustrated_wiki_page(cls.world, "thyria", name_de="Thyria")
+        cls.foe = Foe.objects.create(
+            name_de="Reitdrache",
+            slug="reitdrache",
+            type=FoeType.objects.create(name_de="Tiere"),
+            wiki_page=cls.page,
+            short_description_de="Ein *großes* [[groto|Tier]]. Es fliegt.",
+            image=cls.page.image.name,
+        )
+        cls.person = make_character(cls.user, name="Lehrmeisterin", image="gone.png")
+        cls.person.characternote_set.create(subject="Privat", text="")
+        cls.person.contact_set.create(name="Kontakt")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = str(Path(folder.name) / "texts.json")
+
+    def run_command(self, name, *args, **options):
+        out = StringIO()
+        call_command(name, *args, stdout=out, **options)
+        return out.getvalue()
+
+    def restore(self, *options):
+        return self.run_command("saved_texts", "restore", self.file, *options)
+
+    def state(self):
+        """Every column of the objects but the time of the last change."""
+        rows = []
+        for obj in (self.foe, self.person, self.page, self.person_page):
+            row = type(obj).objects.filter(pk=obj.pk).values().get()
+            del row["modified_at"]
+            rows.append(
+                {k: "" if k == "image" and not v else v for k, v in row.items()}
+            )
+        return rows
+
+    def test_saved_values_come_back_exactly(self):
+        """Also empty ones, a link, and the name of an image whose file is missing."""
+        before = self.state()
+        names = ["foe:reitdrache", f"character:{self.person.slug}", "page:reitdrache"]
+        self.run_command("saved_texts", "save", self.file, *names)
+        with self.assertRaises(CommandError):
+            self.run_command("saved_texts", "save", self.file, *names)
+
+        type(self.foe).objects.filter(pk=self.foe.pk).update(
+            short_description_de=None,
+            short_description_en="New",
+            image="",
+            wiki_page=None,
+        )
+        # The person gets a page. Without it again, it must not take its text.
+        type(self.person).objects.filter(pk=self.person.pk).update(
+            wiki_page=self.person_page, image="", image_focal_x=1
+        )
+        WikiPage.objects.filter(pk=self.page.pk).update(text_de="", image_copyright="X")
+        changed = self.state()
+
+        # Nobody knows whether these changes were meant to be undone.
+        self.assertIn("Left 9", self.restore())
+        self.assertIn("Would restore 9", self.restore("--dry-run", "--overwrite"))
+        self.assertEqual(self.state(), changed)
+        out = self.restore("--overwrite")
+        self.assertIn("Ein *großes*", out)
+        self.assertNotIn("Left", out)
+        self.assertEqual(self.state(), before)
+        self.assertIn("Restored 0", self.restore())
+
+        # An image whose file is gone by now stays away, with all that belongs to it.
+        self.foe.image.save("own.png", SimpleUploadedFile("own.png", b"x"))
+        self.file += "2"
+        self.run_command("saved_texts", "save", self.file, "foe:reitdrache")
+        self.foe.image.delete()
+        type(self.foe).objects.update(image_focal_x=1)
+        self.assertIn("Left 2", self.restore("--overwrite"))
+        # Another object with the same id is left alone.
+        type(self.foe).objects.update(created_at="2020-01-01T00:00Z")
+        self.assertIn("another object", self.restore("--overwrite"))
+
+        for name in ("foe:nobody", "dog:rex", "entity:x", "foe"):
+            with self.subTest(name), self.assertRaises(CommandError):
+                self.run_command("saved_texts", "save", self.file + "3", name)
+
+    def test_the_text_of_a_foe_becomes_the_opening_of_its_page(self):
+        before = self.state()
+        self.run_command("move_text_to_wiki", "reitdrache", self.file, dry_run=True)
+        self.assertEqual(self.state(), before)
+
+        old_text = self.page.text_en
+        self.run_command("move_text_to_wiki", "reitdrache", self.file)
+        self.foe.refresh_from_db()
+        self.page.refresh_from_db()
+        self.assertEqual(self.foe.short_description_de, "")
+        self.assertEqual(
+            self.foe.shown_text(NO_VIEWER).linked,
+            "Ein *großes* [[groto|Tier]]. Es fliegt.",
+        )
+        self.assertNotIn("Wikieinstieg", self.page.text_de)
+        self.assertEqual(self.page.text_en, old_text)
+        self.assertEqual(Version.objects.get_for_object(self.page).count(), 1)
+
+        # What somebody has changed since then stays.
+        WikiPage.objects.filter(pk=self.page.pk).update(text_de="Neuer")
+        out = self.restore()
+        self.assertIn("text_de: changed again", out)
+        self.foe.refresh_from_db()
+        self.assertIn("großes", self.foe.short_description_de)
+        self.restore("--overwrite")
+        self.assertEqual(self.state(), before)
+
+    def test_an_edit_at_the_same_moment_is_not_lost(self):
+        """Between looking the objects up and locking them."""
+        from apps.worlds import text_backup
+
+        move = ("move_text_to_wiki", "reitdrache", self.file)
+        foes = type(self.foe).objects.filter(pk=self.foe.pk)
+        pages = WikiPage.objects.filter(pk=self.page.pk)
+        lock = text_backup.lock
+
+        def edit_then_lock(edit):
+            def edited(*objects):
+                edit()
+                lock(*objects)
+
+            return patch.object(text_backup, "lock", edited)
+
+        with (
+            transaction.atomic(),
+            edit_then_lock(lambda: foes.update(wiki_page=self.person_page)),
+            self.assertRaisesMessage(CommandError, "another wiki page"),
+        ):
+            self.run_command(*move)
+        foes.update(wiki_page=self.page)
+
+        with edit_then_lock(lambda: pages.update(text_de="Alt.\n\nGerade ergänzt.")):
+            self.run_command(*move)
+        self.assertIn("Gerade ergänzt.", pages.get().text_de)
+        self.restore()
+        self.assertEqual(pages.get().text_de, "Alt.\n\nGerade ergänzt.")
+
+        def give_original():
+            from apps.characters.tests import make_character
+
+            page = WikiPage.objects.get(pk=self.person_page.pk)
+            page.character = make_character(None, wiki_page=page)
+            page.save()
+
+        with (
+            edit_then_lock(give_original),
+            self.assertRaisesMessage(CommandError, "has an original already"),
+        ):
+            self.run_command(
+                "create_person_original",
+                self.person.slug,
+                "thyria",
+                self.file + "2",
+            )
+
+    def test_a_damaged_file_restores_nothing(self):
+        self.run_command("saved_texts", "save", self.file, "foe:reitdrache")
+        good = Path(self.file).read_text()
+        content = json.loads(good)
+        del content["records"][0]["before"]["image"]
+        for name, text in (
+            ("cut off", good[:-20]),
+            ("a missing value", json.dumps(content)),
+            ("another file", "[]"),
+        ):
+            Path(self.file).write_text(text)
+            with self.subTest(name), self.assertRaises(CommandError):
+                self.restore()
+
+    def test_a_text_the_page_cannot_show_is_not_moved(self):
+        before = self.state()
+        cases = {
+            "too long": ({"short_description_de": "Wort " * 81}, {}, {}),
+            "two paragraphs": ({"short_description_de": "Eins.\n\nZwei."}, {}, {}),
+            "a private world": ({}, {}, {"is_core": False}),
+            "a picture": ({}, {"text_de": "{{bild}} Text."}, {}),
+            "no text": ({"short_description_de": ""}, {}, {}),
+        }
+        for name, (foe, page, world) in cases.items():
+            with self.subTest(name), transaction.atomic():
+                for obj, values in (
+                    (self.foe, foe),
+                    (self.page, page),
+                    (self.world, world),
+                ):
+                    if values:
+                        type(obj).objects.filter(pk=obj.pk).update(**values)
+                changed = self.state()
+                with self.assertRaises(CommandError):
+                    self.run_command("move_text_to_wiki", "reitdrache", self.file)
+                self.assertEqual(self.state(), changed)
+                self.assertFalse(Path(self.file).exists())
+                transaction.set_rollback(True)
+        self.assertEqual(self.state(), before)
+
+    def test_an_original_is_copied_from_a_character_and_deleted_again(self):
+        Character = type(self.person)
+        before = self.state()
+        args = ("create_person_original", self.person.slug, "thyria", self.file)
+        self.run_command(*args, dry_run=True)
+        self.assertEqual(Character.objects.count(), 1)
+
+        self.run_command(*args)
+        self.person_page.refresh_from_db()
+        original = self.person_page.character
+        self.assertTrue(original.is_original)
+        self.assertTrue(self.person_page.is_person)
+        self.assertEqual(original.name, "Thyria")
+        self.assertEqual(original.shown_image_owner(NO_VIEWER), self.person_page)
+        with self.assertRaises(CommandError):
+            self.run_command(*args[:3], self.file + "2")
+
+        self.assertIn("is deleted", self.restore("--dry-run"))
+        self.assertEqual(Character.objects.count(), 2)
+        with transaction.atomic():
+            # With another original since, the page stays that of a person.
+            from apps.characters.tests import make_character
+
+            other = make_character(None, name="Andere", wiki_page=self.person_page)
+            self.person_page.set_original(other)
+            self.assertIn("Left 2", self.restore())
+            self.person_page.refresh_from_db()
+            self.assertTrue(self.person_page.is_person)
+            transaction.set_rollback(True)
+        self.restore()
+        self.assertEqual(self.state(), before)
+        self.assertEqual(Character.objects.get(), self.person)
+
+    def test_an_original_publishes_only_what_the_command_lists(self):
+        from apps.armory.models import Item, ItemType
+        from apps.rules.models import StatusEffect
+
+        Character = type(self.person)
+        backdrop = SimpleUploadedFile("tower.png", b"x")
+        self.person.backdrop_image.save("tower.png", backdrop, save=False)
+        self.person.backdrop_copyright = "Jemand"
+        for name, value in {
+            "date_of_birth": "119 EC",
+            "health": 1,
+            "stress": 3,
+            "grace": 4,
+            "attitude": 0,
+            "reputation": 220,
+        }.items():
+            setattr(self.person, name, value)
+        self.person.save()
+        kind = ItemType.objects.create(name_de="Dinge")
+        item, brewed = (
+            Item.objects.create(
+                name_de=name, type=kind, weight=1, price=1, is_homebrew=is_homebrew
+            )
+            for name, is_homebrew in (("Fackel", False), ("Geheimding", True))
+        )
+        self.person.characteritem_set.create(item=item, charges_used=2)
+        self.person.characterstatuseffect_set.create(
+            status_effect=StatusEffect.objects.create(name_de="Vergiftet")
+        )
+
+        def create(*options, name="1"):
+            return self.run_command(
+                "create_person_original",
+                self.person.slug,
+                "thyria",
+                self.file + name,
+                *options,
+            )
+
+        # What would get out by accident stops the command, by name.
+        brewed_row = self.person.characteritem_set.create(item=brewed)
+        companion = self.person.characterfoe_set.create(
+            foe=self.foe, name="Rex", health=1, max_health=5
+        )
+        for options in ((), ("--dry-run",), ("--with", "backdrop")):
+            with self.subTest(options), self.assertRaises(CommandError) as raised:
+                create(*options)
+            self.assertIn("Geheimding", str(raised.exception))
+            self.assertIn("Rex", str(raised.exception))
+
+        everything = ("backdrop", "homebrew", "companions", "reputation", "currency")
+        media = set(Path(settings.MEDIA_ROOT).rglob("*.png"))
+        listed = create("--dry-run", "--with", *everything)
+        for text in ("119 EC", "Fackel", "Geheimding", "Rex", "220", "tower"):
+            self.assertIn(text, listed)
+        self.assertEqual(set(Path(settings.MEDIA_ROOT).rglob("*.png")), media)
+        self.assertEqual(Character.objects.count(), 1)
+        with transaction.atomic():
+            create("--with", *everything)
+            copy = Character.objects.get(name="Thyria").characterfoe_set.get()
+            self.assertEqual(copy.health, 5)
+            transaction.set_rollback(True)
+
+        brewed_row.delete()
+        companion.delete()
+        listed = create("--dry-run")
+        self.assertIn("Fackel", listed)
+        attitude = Character._meta.get_field("attitude").verbose_name
+        self.assertIn(f"  {attitude}: 0\n", listed)
+        for text in ("Lehrmeisterin", "220", "tower", "Jemand", "Vergiftet"):
+            self.assertNotIn(text, listed.split("can read:")[1])
+        create(name="2")
+        original = Character.objects.get(name="Thyria")
+        self.assertIsNone(original.cloned_from)
+        self.assertFalse(original.backdrop_image)
+        self.assertEqual(original.date_of_birth, "119 EC")
+        self.assertEqual(
+            (original.health, original.arcana, original.stress, original.grace),
+            (original.max_health, original.max_arcana, 0, 0),
+        )
+        self.assertEqual(original.reputation_available, 0)
+        self.assertEqual(original.characteritem_set.get().charges_used, 0)
+        for rows in ("characternote_set", "contact_set", "characterstatuseffect_set"):
+            self.assertFalse(getattr(original, rows).exists())
