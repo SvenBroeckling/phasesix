@@ -12,7 +12,8 @@ ORIGINALS = "_originals_to_delete"
 
 @receiver(pre_delete, sender=WikiPage)
 def keep_what_copies_show(sender, instance, **kwargs):
-    """The copies take the page's text and image before the delete clears their link."""
+    """The copies take the page's text and image before the delete clears their link,
+    as far as everyone could read them."""
     for character in copies_of([instance]):
         taken = character.take_from_page(instance)
         if taken:

@@ -447,6 +447,9 @@ class CharacterDoc(Doc):
         editable = character.may_edit(self.user)
         fields = self.field_hints() if editable else {}
         text, pictured, inherited = inherited_values(character, self.user)
+        if inherited and not editable:
+            # The path would tell who a figure in disguise is.
+            inherited = list(inherited)
         civic = has_civic_score(character)
         if editable and civic:
             fields["civic_score"] = CIVIC_SCORE_HINT

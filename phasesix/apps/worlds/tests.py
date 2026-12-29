@@ -1,5 +1,6 @@
 import re
 from io import BytesIO, StringIO
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
@@ -8,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.db import connection, transaction
+from django.db.models.fields.files import FieldFile
 from django.templatetags.static import static
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -2209,6 +2211,124 @@ class WikiPageLinksTests(TestCase):
         with self.assertRaises(ValidationError):
             original.save()
 
+    def test_nothing_gets_out_that_not_everyone_could_read(self):
+        """A foe and a player's sheet are public, a plot's character is there for
+        its campaign, which may read its own world."""
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.tests import make_character
+        from apps.plots.models import Plot
+
+        extensions = {
+            f"{name}_extension": Extension.objects.create(
+                name_de=name, identifier=f"links-{name}", type=name[0]
+            )
+            for name in ("world", "epoch")
+        }
+        campaign = Campaign.objects.create(
+            name="Runde",
+            created_by=self.user,
+            currency_map=CurrencyMap.objects.create(name="Taler"),
+            **extensions,
+        )
+        plot = Plot.objects.create(
+            name="Plot", created_by=self.user, campaign=campaign, **extensions
+        )
+        npc = make_character(self.user, name="NSC", wiki_page=self.page, plot=plot)
+        Character = type(npc)
+        Character.objects.filter(pk=self.copy.pk).update(campaign=campaign)
+        type(self.god).objects.update(wiki_page=None)
+        self.own.delete()
+        everyone = {self.foe, self.copy, npc}
+
+        def written(obj):
+            obj = self.fresh(obj)
+            texts = {obj.description} if obj != self.foe else {obj.short_description_en}
+            self.assertEqual(bool(obj.image), texts != {None} and texts != {""})
+            return bool(obj.image)
+
+        def release(*options):
+            out = StringIO()
+            call_command("release_wiki_links", "links-core", *options, stdout=out)
+            return out.getvalue()
+
+        def confirmation(name, obj):
+            self.client.force_login(self.admin)
+            url = reverse(f"admin:worlds_{name}_delete", args=[obj.pk])
+            context = self.client.get(url).context
+            return str(context["deleted_objects"][0])
+
+        for state, world, own_world, open_to in (
+            ("private", {"is_core": False}, None, set()),
+            ("inactive", {"is_active": False}, None, set()),
+            ("inactive, the campaign's", {"is_active": False}, self.world, set()),
+            ("private, the campaign's", {"is_core": False}, self.world, {npc}),
+        ):
+            with self.subTest(state), transaction.atomic():
+                World.objects.filter(pk=self.world.pk).update(**world)
+                Campaign.objects.update(world=own_world)
+                closed = everyone - open_to
+
+                with self.subTest("release"), transaction.atomic():
+                    self.assertIn("Still linked", release("--dry-run"))
+                    self.assertTrue(all(self.fresh(o).wiki_page for o in everyone))
+                    release()
+                    for obj in everyone:
+                        self.assertEqual(written(obj), obj in open_to)
+                        self.assertEqual(
+                            self.fresh(obj).wiki_page is None, obj in open_to
+                        )
+                    # The operator can decide to publish them.
+                    self.assertNotIn("Still linked", release("--publish"))
+                    for obj in everyone:
+                        self.assertTrue(written(obj))
+                        self.assertIsNone(self.fresh(obj).wiki_page)
+                    transaction.set_rollback(True)
+
+                with self.subTest("a plain save"), transaction.atomic():
+                    for obj in map(self.fresh, everyone):
+                        obj.wiki_page = None
+                        obj.save()
+                        self.assertEqual(written(obj), obj in open_to)
+                    transaction.set_rollback(True)
+
+                for name, obj in (("wikipage", self.page), ("world", self.world)):
+                    with self.subTest("delete", obj=name), transaction.atomic():
+                        type(self.foe).objects.update(wiki_page=None)
+                        lost = len(closed - {self.foe})
+                        self.assertTrue(confirmation(name, obj).startswith(f"{lost} "))
+                        self.fresh(obj).delete()
+                        for copy in (self.copy, npc):
+                            self.assertEqual(written(copy), copy in open_to)
+                            self.assertIsNone(self.fresh(copy).wiki_page)
+                        transaction.set_rollback(True)
+                transaction.set_rollback(True)
+
+        # The admin names what stays linked, other people's characters by number.
+        World.objects.update(is_core=False)
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("admin:worlds_world_changelist"),
+            {"action": "release_wiki_links", "_selected_action": self.world.pk},
+            follow=True,
+        )
+        message = str(list(response.context["messages"])[-1])
+        self.assertIn("Thyria", message)
+        self.assertNotIn("Kopie", message)
+        self.assertEqual(self.fresh(self.foe).wiki_page, self.page)
+
+    def test_a_missing_image_file_stops_nothing_but_any_other_error_does(self):
+        copy = self.fresh(self.copy)
+        with patch.object(FieldFile, "open", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                copy.take_from_page(self.page)
+        copy = self.fresh(self.copy)
+        with (
+            patch.object(FieldFile, "open", side_effect=FileNotFoundError),
+            self.assertLogs("apps.worlds.shown", "WARNING"),
+        ):
+            self.assertEqual(copy.take_from_page(self.page), ["description"])
+
     def test_a_text_that_only_looks_like_markdown_stays_the_same(self):
         for text in (
             "3. Mai: *Stern* und unter_strich_ bei [[a_b|Dr. *Wolf*]].",
@@ -2234,6 +2354,8 @@ class WikiPageLinksTests(TestCase):
         self.fresh(self.page).save()
 
         with transaction.atomic():
+            # The form warns of it: the sheet is public, even of a private world.
+            World.objects.update(is_core=False)
             self.fresh(self.page).set_original(new, former=self.user)
             kept = self.fresh(self.original)
             self.assertEqual((kept.created_by, kept.wiki_page), (self.user, None))

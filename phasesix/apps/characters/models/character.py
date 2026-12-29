@@ -37,7 +37,7 @@ from apps.horror.models import Quirk
 from apps.magic.models import SpellOrigin
 from apps.pantheon.models import PriestAction
 from apps.rules.models import Extension, Template
-from apps.worlds.shown import NO_VIEWER, ShowsWikiPage
+from apps.worlds.shown import NO_VIEWER, Reader, ShowsWikiPage
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
@@ -274,6 +274,12 @@ class Character(
     objects = CharacterQuerySet.as_manager()
     image_upload_to = "character_images"
     shown_text_is_markdown = True
+
+    def wiki_audience(self):
+        """The sheet of a plot's character is for its campaign, every other one is
+        public."""
+        campaign = self.plot.campaign if self.plot_id else None
+        return Reader(NO_VIEWER, campaign=campaign)
 
     slug = models.SlugField(_("slug"), max_length=220)
     name = models.CharField(_("name"), max_length=80)

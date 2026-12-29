@@ -65,6 +65,11 @@ class ShownInDocumentsTest(FoeEditTestCase):
                 )
                 if path != self.rider_path:
                     self.assertEqual(head["links"], [self.page_path])
+        # Only its editors learn who a figure in disguise is.
+        stranger = make_character(self.gm, name="Fremde", wiki_page=self.page)
+        text = self.call("read", path=f"/characters/{stranger.slug}.md", lang="en")
+        self.assertIn(LINKED, text)
+        self.assertEqual(read_frontmatter(text)["inherited"], ["description", "image"])
         self.dragon.short_description_en = "Own."
         self.dragon.save()
         text = self.call("read", path="/foes/reitdrache.md", lang="en")

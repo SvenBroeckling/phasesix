@@ -12,9 +12,10 @@ JSON export), or a ``Reader``, which can also stand for a campaign's whole
 group and remembers what it looked up.
 
 Losing the page must not lose what the object showed: ``take_from_page`` writes
-the page's opening and image into the empty fields. A save that clears
-``wiki_page`` does so by itself; ``apps.worlds.wiki_page_links`` does it for pages
-and worlds that go.
+the page's opening and image into the empty fields, but only what everyone the
+object is there for (``wiki_audience``) could read before. The text of a private
+or inactive world would get out otherwise. A save that clears ``wiki_page`` does
+so by itself; ``apps.worlds.wiki_page_links`` does it for pages and worlds that go.
 
 This module imports no models, so any app's models can use it.
 """
@@ -305,7 +306,8 @@ class ShowsWikiPage:
             self.stored_wiki_page_id = self.wiki_page_id
 
     def save(self, **kwargs):
-        """A save that unlinks the wiki page first takes over what it gave."""
+        """A save that unlinks the wiki page first takes over what it gave
+        everyone (``take_from_page``)."""
         update_fields = kwargs.get("update_fields")
         saves_page = update_fields is None or bool(
             {"wiki_page", "wiki_page_id"}.intersection(update_fields)
@@ -342,18 +344,29 @@ class ShowsWikiPage:
                 texts[field] = found
         return texts
 
+    def wiki_audience(self):
+        """The ``Reader`` who stands for everyone this object is shown to. What
+        it can't read must not get into the object's own fields."""
+        return Reader(NO_VIEWER)
+
     def inherits_from(self, page):
         """Whether ``page`` gives this object a text or its image."""
         return page.is_active and bool(
             (page.image and not self.image) or self._texts_from(page)
         )
 
-    def take_from_page(self, page):
+    def would_lose(self, page):
+        """Whether ``page`` gives this object something that ``take_from_page``
+        doesn't write, as it would show it to people who can't read the page."""
+        return self.inherits_from(page) and not self.wiki_audience().may_read(page)
+
+    def take_from_page(self, page, publish=False):
         """Write the opening and a copy of the image of ``page`` into the empty
         fields, and return the names of those it filled; the caller saves. A text
         that isn't translated takes the default language's opening, else another
-        one. An inactive page gave nobody anything, so nothing is taken."""
-        if not self.inherits_from(page):
+        one. An inactive page gave nobody anything, so nothing is taken. Nor is
+        anything the ``wiki_audience`` can't read, except with ``publish``."""
+        if not self.inherits_from(page) or (not publish and self.would_lose(page)):
             return []
         texts = self._texts_from(page)
         for field, text in texts.items():
@@ -362,15 +375,25 @@ class ShowsWikiPage:
             )
         return [*texts, *self._take_image(page)]
 
+    def leave_page(self, publish=False):
+        """Unlink the wiki page after ``take_from_page``, and return the names of
+        the changed fields; the caller saves."""
+        taken = self.take_from_page(self.wiki_page, publish=publish)
+        self.wiki_page = None
+        # ``save`` has nothing left to take.
+        self.stored_wiki_page_id = None
+        return ["wiki_page", *taken]
+
     def _take_image(self, page):
         if self.image or not page.image:
             return []
         try:
             with page.image.open("rb") as file:
                 content = ContentFile(file.read())
-        except OSError:
-            # Without its file the page showed no picture either.
-            logger.exception("The image of wiki page %s can't be read", page.pk)
+        except FileNotFoundError:
+            # Without its file the page showed no picture either. Any other error
+            # stops the caller, or the image would be lost.
+            logger.warning("The image file of wiki page %s is missing", page.pk)
             return []
         self.image.save(Path(page.image.name).name, content, save=False)
         fields = [

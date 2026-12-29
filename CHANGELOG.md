@@ -17,6 +17,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 - Deleting a wiki page or a world takes no text or image away any more. A foe and a god hold on to their
   page until their links are released, which the admin does for a page or a whole world at once. They
   and the copies of a character then keep the text and image they showed.
+- A text or an image that not everyone could read, as in a private or inactive world, is not written into
+  a foe, a god or a character. Such links stay when the others are released. If the page is deleted, the
+  copies of its character lose what they showed, and the admin says beforehand how many there are.
 - The original of a person is deleted with its wiki page. If a page gets another original, the admin asks
   whether the old one is deleted or becomes a character of its own.
 - A wiki page can't be switched off while others show its text or image.
@@ -28,7 +31,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ### Interfaces
 - The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
-  the description and image that a foe, an entity or a character takes from its wiki page.
+  the description and image that a foe, an entity or a character takes from its wiki page. For a character
+  only its editors learn which page that is.
 
 ## [0.30.0] - 2026-12-29
 

@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
@@ -18,7 +18,12 @@ from apps.worlds.models import (
     World,
     WorldLeadImage,
 )
-from apps.worlds.wiki_page_links import originals_of, release_links
+from apps.worlds.wiki_page_links import (
+    losing_copies_of,
+    names_of,
+    originals_of,
+    release_links,
+)
 
 
 class WikiLinksAdminMixin:
@@ -35,21 +40,49 @@ class WikiLinksAdminMixin:
         permissions=["change"],
     )
     def release_wiki_links(self, request, queryset):
-        count = sum(release_links(self.pages_of(queryset)).values())
-        self.message_user(
-            request,
-            ngettext(
-                "%(count)d link released. It keeps the text and image it showed.",
-                "%(count)d links released. They keep the texts and images they showed.",
-                count,
+        released = release_links(self.pages_of(queryset))
+        count = sum(released.counts.values())
+        if count or not released.kept:
+            self.message_user(
+                request,
+                ngettext(
+                    "%(count)d link released. It keeps the text and image it showed.",
+                    "%(count)d links released. They keep the texts and images they "
+                    "showed.",
+                    count,
+                )
+                % {"count": count},
             )
-            % {"count": count},
-        )
+        if released.kept:
+            self.message_user(
+                request,
+                _(
+                    "Still linked: %(names)s. Not everyone can read their wiki page, "
+                    "and releasing them would publish its text and image."
+                )
+                % {"names": names_of(released.kept)},
+                messages.WARNING,
+            )
 
     def get_deleted_objects(self, objs, request):
-        """Also name the originals, which only the signal deletes."""
+        """Also name the originals, which only the signal deletes, and say how many
+        copies end up without their text and image."""
         deleted, counts, perms, protected = super().get_deleted_objects(objs, request)
-        originals = originals_of(self.pages_of(objs))
+        pages = self.pages_of(objs)
+        losing = len(losing_copies_of(pages))
+        if losing:
+            deleted = [
+                ngettext(
+                    "%(count)d copied character loses the text or image it shows, "
+                    "because not everyone can read its wiki page.",
+                    "%(count)d copied characters lose the text or image they show, "
+                    "because not everyone can read their wiki page.",
+                    losing,
+                )
+                % {"count": losing},
+                *deleted,
+            ]
+        originals = originals_of(pages)
         if originals:
             deleted = [
                 *deleted,

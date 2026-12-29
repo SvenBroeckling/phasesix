@@ -11,7 +11,6 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
@@ -660,13 +659,14 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             former.delete()
         else:
             former.created_by = self.former_original
-            former.wiki_page = None
+            # Whoever decides this knows that everybody can see the sheet.
+            former.leave_page(publish=True)
             former.save()
 
     def check_deactivation(self):
         """A page others show the text or image of stays active. A world may go
         inactive: then nobody sees its pages, and the texts come back with it."""
-        from apps.worlds.wiki_page_links import linked_objects
+        from apps.worlds.wiki_page_links import linked_objects, names_of
 
         if (
             self.is_active
@@ -677,31 +677,22 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         # The page as it would be if it stayed active.
         self.is_active = True
         try:
-            foes, entities, characters = (
-                [obj for obj in objects if obj.inherits_from(self)]
+            showing = [
+                obj
                 for objects in linked_objects([self.pk])
-            )
+                for obj in objects
+                if obj.inherits_from(self)
+            ]
         finally:
             self.is_active = False
-        names = [str(obj) for obj in (*foes, *entities)]
-        if characters:
-            # Not by name: they are the characters of other people's games.
-            names.append(
-                ngettext(
-                    "%(count)d copy of its character",
-                    "%(count)d copies of its character",
-                    len(characters),
-                )
-                % {"count": len(characters)}
-            )
-        if names:
+        if showing:
             raise ValidationError(
                 {
                     "is_active": _(
                         "The page has to stay active, because others show its text "
                         "or image: %(names)s. Release its links first."
                     )
-                    % {"names": ", ".join(names)}
+                    % {"names": names_of(showing)}
                 }
             )
 
