@@ -671,7 +671,8 @@ class Character(
         The copy belongs to ``created_by``, else to this one's creator, else to
         the creator of ``plot`` or ``new_campaign``. A copy with a wiki page
         needs one, because without it the copy would be an original itself;
-        only a visitor's own character stays without."""
+        only a visitor's own character stays without. The latest initiative
+        roll stays with this one."""
         created_by = (
             created_by
             or self.created_by
@@ -718,7 +719,6 @@ class Character(
                 bonus_dice_used=self.bonus_dice_used,
                 destiny_dice_used=self.destiny_dice_used,
                 rerolls_used=self.rerolls_used,
-                latest_initiative=self.latest_initiative,
                 quirks_gained=self.quirks_gained,
                 quirks_healed=self.quirks_healed,
                 cloned_from=self,

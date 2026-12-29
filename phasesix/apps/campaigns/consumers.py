@@ -238,7 +238,12 @@ def send_roll(
         roll_obj.save()
 
         latest_initiative = None
-        if save_to == "initiative" and ctx["character"]:
+        # The original of a wiki page isn't played: its roll is only a roll.
+        if (
+            save_to == "initiative"
+            and ctx["character"]
+            and not ctx["character"].is_original
+        ):
             latest_initiative = roll_obj.get_sum()
             ctx["character"].latest_initiative = latest_initiative
             ctx["character"].save()

@@ -55,6 +55,7 @@ from apps.armory.models import (
 from apps.armory.tests import force_keyword
 from apps.characters.forms import AddCharacterToStartPageForm
 from apps.characters.models import (
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterCurrency,
     CharacterItem,
@@ -2048,6 +2049,8 @@ class CharacterCloneCoverageTests(SimpleTestCase):
         "archived_at",
         # Nor is it in the middle of character creation.
         "in_creation",
+        # A copy has not rolled yet.
+        "latest_initiative",
     }
 
     def cloned_fields(self):
@@ -4717,7 +4720,6 @@ class TemplateRemovalTests(TestCase):
             )
 
     def test_nobody_removes_the_variant(self):
-        from django.core.exceptions import PermissionDenied
 
         remove_url = reverse(
             "characters:xhr_constructed_remove_template",
@@ -9715,17 +9717,135 @@ class WikiOriginalTests(TestCase):
         with self.assertRaises(ValidationError):
             PlotElementNpc(plotelement=self.element, character=original).full_clean()
 
-        with self.assertRaises(PermissionDenied):
-            original.modify_health("wound")
-        self.client.force_login(self.users["author"])
-        response = self.client.post(
-            reverse("characters:xhr_rest", kwargs={"pk": original.pk})
-        )
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(original.roll_set.exists())
-        # A copy is played.
-        original.clone(created_by=self.gm).modify_health("wound")
         self.assertRaises(ProtectedError, original.delete)
+
+    @patch.object(Character, "get_attribute_value", return_value=1)
+    @patch.object(CharacterRecipe, "brewing_pool", return_value=1)
+    def test_the_server_refuses_its_counters_and_changes_those_of_a_copy(self, *_):
+        from apps.armory.models import ProtectionType, RiotGearProtection
+        from apps.campaigns.consumers import send_roll
+        from apps.characters.models import CharacterRiotGearProtectionUsed
+
+        gear = RiotGear.objects.create(
+            name_de="Weste",
+            type=RiotGearType.objects.create(name_de="Westen"),
+            weight=1,
+            price=1,
+        )
+        kind = ProtectionType.objects.create(name_de="Ballistik", letter_de="b")
+        RiotGearProtection.objects.create(riot_gear=gear, protection_type=kind, value=3)
+        recipe = Recipe.objects.create(
+            name_de="Trank",
+            category=RecipeCategory.objects.create(name_de="Tränke"),
+            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
+        )
+        self.original.characterattribute_set.create(
+            attribute=Attribute.objects.create(
+                name_de="Schnelligkeit", identifier="quickness"
+            )
+        )
+        # What was rolled before it became an original stays with it.
+        self.original.latest_initiative = 7
+        self.original.save()
+        author = self.users["author"]
+        copy = self.original.clone(created_by=author)
+        self.assertEqual(copy.latest_initiative, 0)
+        extensions = [
+            Extension.objects.create(name_de=name, identifier=name, type="x")
+            for name in ("project2070", "potions")
+        ]
+        for character in (self.original, copy):
+            character.extensions.add(*extensions)
+            worn = character.characterriotgear_set.create(
+                riot_gear=gear, is_equipped=True
+            )
+            CharacterRiotGearProtectionUsed.objects.create(
+                character_riot_gear=worn, protection_type=kind, value=1
+            )
+            character.characterrecipe_set.create(recipe=recipe, prepared_amount=1)
+            Character.objects.filter(pk=character.pk).update(
+                health=3,
+                arcana=2,
+                grace=2,
+                attitude=50,
+                stress=2,
+                bonus_dice_used=1,
+                civic_score_gained=50,
+            )
+
+        def state(character):
+            """All that the counters change."""
+            row = Character.objects.filter(pk=character.pk).values().get()
+            del row["modified_at"]
+            return (
+                row,
+                list(
+                    CharacterRiotGearProtectionUsed.objects.filter(
+                        character_riot_gear__character=character
+                    ).values_list("value")
+                ),
+                list(character.characterrecipe_set.values_list("prepared_amount")),
+                character.reputation_awards.count(),
+                character.roll_set.count(),
+            )
+
+        shield = {"protection_type_pk": kind.pk, "riot_gear_pk": gear.pk}
+        self.client.force_login(author)
+        for view, template, button in (
+            ("xhr_sidebar", "protection", "/protection/"),
+            ("xhr_sidebar", "recipe", "/use/"),
+            ("xhr_detail_fragment", "recipes", "/use/"),
+            ("xhr_sidebar", "combat", 'data-dice-save-to="initiative"'),
+            ("xhr_sidebar", "initiative", 'data-dice-save-to="initiative"'),
+        ):
+            for character, offered in ((self.original, False), (copy, True)):
+                pk = character.pk
+                if template == "recipe":
+                    pk = character.characterrecipe_set.get().pk
+                key = f"{view.removeprefix('xhr_').removeprefix('detail_')}_template"
+                url = reverse(f"characters:{view}", kwargs={"pk": pk, key: template})
+                with self.subTest(template=template, offered=offered):
+                    html = self.client.get(url).content.decode()
+                    self.assertEqual(button in html, offered)
+
+        for name, kwargs, data in (
+            ("modify_health", {"mode": "wound"}, {}),
+            ("modify_arcana", {"mode": "use"}, {}),
+            ("modify_grace", {"mode": "use"}, {}),
+            ("modify_attitude", {"mode": "use"}, {}),
+            ("modify_stress", {"kind": "stress", "mode": "remove"}, {}),
+            ("modify_dice", {"mode": "remove_bonus"}, {}),
+            ("modify_civic_score", {"step": next(iter(CIVIC_SCORE_STEPS))}, {}),
+            ("xhr_modify_reputation", {}, {"amount": "2", "reason": "Mut"}),
+            ("spend_protection", shield, {}),
+            ("unspend_protection", shield, {}),
+            ("restore_protection", {}, {}),
+            ("recipe_action", {"mode": "use"}, {}),
+            ("recipe_action", {"mode": "brew"}, {}),
+            ("xhr_rest", {}, {}),
+        ):
+            for character, refused in ((self.original, True), (copy, False)):
+                pk = character.pk
+                if name == "recipe_action":
+                    pk = character.characterrecipe_set.get().pk
+                before = state(character)
+                with self.subTest(counter=name, original=refused, **kwargs):
+                    response = self.client.post(
+                        reverse(f"characters:{name}", kwargs={"pk": pk, **kwargs}), data
+                    )
+                    self.assertEqual(response.status_code == 403, refused)
+                    self.assertEqual(state(character) == before, refused)
+
+        # Its dice may roll, but the result isn't stored.
+        for character, stored in ((self.original, False), (copy, True)):
+            with self.subTest(counter="initiative", original=not stored):
+                roll = send_roll(
+                    character.pk, "9d6", "Initiative", "", save_to="initiative"
+                )
+                character.refresh_from_db()
+                self.assertEqual(
+                    character.latest_initiative, roll.get_sum() if stored else 7
+                )
 
     def test_copies_have_a_creator_and_no_private_notes(self):
         def add_to_plot():

@@ -731,6 +731,12 @@ class WorldPersons(WorldDoc):
         name = fields.get("name", "")
         if not isinstance(name, str) or len(name) > 80:
             raise ValidationError("name: expected a text of at most 80 characters")
+        name = name.strip()
+        if not name and len(page.name) > 80:
+            raise ValidationError(
+                "name: required, as the page's name is longer than the 80 characters "
+                "a character's may have"
+            )
 
         epochs = original_epochs(world)
         if "epoch" in fields:
@@ -777,7 +783,7 @@ class WorldPersons(WorldDoc):
                 lineage,
                 variant,
                 choose_pronoun(fields["pronoun"]),
-                name=name.strip(),
+                name=name,
                 **details,
             )
             reversion.set_user(self.user)

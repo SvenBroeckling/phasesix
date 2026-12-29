@@ -622,6 +622,8 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
+        # As in the sidebars (``XhrSidebarView``).
+        context["may_count"] = context["may_edit"] and not self.object.is_original
         if self.kwargs["fragment_template"] == "body_modifications":
             # Held body modifications stay visible without bodymod; adding needs it.
             from apps.characters.body_mod_sheet import body_panel

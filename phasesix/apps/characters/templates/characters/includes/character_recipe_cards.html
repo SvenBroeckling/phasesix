@@ -41,7 +41,7 @@
         </ul>
       {% endif %}
 
-      {% if may_edit %}
+      {% if may_count %}
         <div class="btn-group w-100">
           {# A pool of 0 or less needs bonus or destiny dice: the recipe's sidebar has the brew form for them. #}
           <button class="btn btn-sm btn-primary {% if not character_recipe.can_brew %}disabled{% endif %}"
