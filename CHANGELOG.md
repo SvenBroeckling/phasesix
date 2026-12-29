@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-29
+
 ### Worlds
 - The text of chronicles and of adventures in the library is larger on large screens, so the lines are
   shorter. The edges of the pages stay where they are.
@@ -567,7 +569,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.29.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.30.0...main
+[0.30.0]: https://lorebase.eu/sven/phasesix/compare/0.29.1...0.30.0
 [0.29.1]: https://lorebase.eu/sven/phasesix/compare/0.29.0...0.29.1
 [0.29.0]: https://lorebase.eu/sven/phasesix/compare/0.28.2...0.29.0
 [0.28.2]: https://lorebase.eu/sven/phasesix/compare/0.28.1...0.28.2
