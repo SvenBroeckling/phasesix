@@ -1,0 +1,17 @@
+{% load thumbnail %}
+{% comment %}
+  The picture of a wiki page or a world beside its text: ``img`` (get_image), ``object`` and its ``name``.
+  ``is_beside_short_text`` makes it smaller where the text flows around it, ``large_screens_only`` hides it on others.
+{% endcomment %}
+{% thumbnail img.image '1024' as im %}
+  {% widthratio im.height im.width 100 as image_ratio %}
+  <figure class="world-article-figure{% if large_screens_only %} d-none d-lg-block{% endif %} {% if image_ratio|add:0 < 90 %}is-landscape{% elif image_ratio|add:0 > 110 %}is-portrait{% else %}is-square{% endif %}{% if is_beside_short_text %} is-beside-short-text{% endif %}">
+    <a class="world-article-frame toggle-lightbox"
+       href="{{ img.image.url }}"
+       data-gallery="{{ object.slug }}"
+       data-caption="{{ name }}">
+      <img class="world-article-image" src="{{ im.url }}" width="{{ im.width }}" height="{{ im.height }}"{% if large_screens_only %} loading="lazy"{% endif %}
+           alt="{{ name }}"/>
+    </a>
+  </figure>
+{% endthumbnail %}

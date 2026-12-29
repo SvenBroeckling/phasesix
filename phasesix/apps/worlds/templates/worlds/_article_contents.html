@@ -1,0 +1,12 @@
+{% load i18n %}
+{# The table of contents of a wiki page's or a world's text (``article``, see the tag wiki_article), on large screens. #}
+{% if article.contents %}
+  <nav class="wiki-article-contents d-none d-lg-block" aria-labelledby="wiki-contents-title">
+    <h2 id="wiki-contents-title" class="wiki-article-contents-title">{% trans "Contents" %}</h2>
+    <div class="list-group atmospheric-navigation" id="wiki-contents" data-chronicle-toc>
+      {% for heading in article.contents %}
+        <a class="list-group-item list-group-item-action{% if heading.is_sub %} is-sub{% endif %}" href="#{{ heading.id }}">{{ heading.title }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+{% endif %}

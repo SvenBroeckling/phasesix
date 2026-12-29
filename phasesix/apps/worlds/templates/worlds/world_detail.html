@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load portal_extras %}
-{% load static i18n characters_extras rules_extras thumbnail %}
+{% load static i18n characters_extras rules_extras thumbnail world_extras %}
 
 {% block title %}{{ world }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ world }}{% endblock %}
@@ -20,6 +20,8 @@
 {% endblock %}
 
 {% block javascript %}
+  {# Marks the section being read in the contents, as on a chronicle's page. #}
+  <script src="{% static 'plots/js/chronicle_toc.js' %}"></script>
   {% if kickoff_form %}<script src="{% static 'plots/js/plot_kickoff.js' %}"></script>{% endif %}
   {% if user.is_staff %}<script src="{% static 'curators_desk/js/play_order.js' %}"></script>{% endif %}
 {% endblock %}
@@ -37,11 +39,32 @@
   <div data-app="worlds" class="world-sheet">
     <div class="wiki-page atmospheric-world-content">
       {% if kickoff_form %}{% include "worlds/kickoff/_kickoff.html" %}{% endif %}
-      {{ world.description_1|phasesix_markup|replace_wiki_tags:world }}
-      {{ world.description_2|phasesix_markup|replace_wiki_tags:world }}
-      {{ world.description_3|phasesix_markup|replace_wiki_tags:world }}
-
-      {% include "worlds/_wiki_page_index.html" with pages=world.wikipage_set.get_top_level.with_world %}
+      {% wiki_article world world.description_1 world.description_2 world.description_3 as article %}
+      {# Large screens: the columns of a wiki page, the world's picture and the contents beside the text. #}
+      {% with img=world.get_image pages=world.wikipage_set.get_top_level.with_world %}
+        {% if article.html or pages %}
+          <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not article.contents %} has-no-aside{% endif %}">
+            <div class="wiki-article-aside">
+              {% if img %}
+                {% include "worlds/_article_figure.html" with object=world name=world large_screens_only=True %}
+              {% endif %}
+              {% include "worlds/_article_contents.html" %}
+            </div>
+            <div class="wiki-article-body">
+              <div class="world-text clearfix{% if article.is_long %} is-long{% endif %}">
+                {{ article.html }}
+              </div>
+              {# Without a text the pages stand beside the picture. #}
+              {% if not article.html %}
+                {% include "worlds/_wiki_page_index.html" %}
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+        {% if article.html %}
+          {% include "worlds/_wiki_page_index.html" %}
+        {% endif %}
+      {% endwith %}
       {% include "worlds/_chronicle_index.html" %}
     </div>
   </div>

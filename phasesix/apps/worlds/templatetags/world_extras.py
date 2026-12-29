@@ -97,10 +97,13 @@ HEADING_RE = re.compile(r"<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1>", re.DOTALL)
 
 
 @register.simple_tag
-def wiki_article(page):
-    """The page's text as HTML, its headings with an anchor, and its table of
-    contents: the two upper heading levels, from two headings on."""
+def wiki_article(world, *texts):
+    """The ``texts`` of a wiki page or a world as one HTML, their headings
+    with an anchor, whether it is long (as ``WikiPage.has_short_text``
+    counts), and the table of contents: the two upper heading levels, from
+    two headings on."""
     from apps.rules.templatetags.rules_extras import phasesix_markup, replace_wiki_tags
+    from apps.worlds.models import WikiPage
 
     headings, used = [], set()
 
@@ -125,7 +128,9 @@ def wiki_article(page):
         return f"<h{level}{attributes}>{inner}</h{level}>"
 
     # The replaced value is safe HTML; only slugs are added to it.
-    text = replace_wiki_tags(phasesix_markup(page.text), page.world)
+    text = "\n".join(
+        replace_wiki_tags(phasesix_markup(text), world) for text in texts if text
+    )
     text = mark_safe(HEADING_RE.sub(_anchor, text))
     levels = sorted({heading["level"] for heading in headings})[:2]
     contents = [
@@ -133,7 +138,11 @@ def wiki_article(page):
         for heading in headings
         if heading["level"] in levels
     ]
-    return {"html": text, "contents": contents if len(contents) > 1 else []}
+    return {
+        "html": text,
+        "is_long": len(strip_tags(text)) >= WikiPage.SHORT_TEXT_CHARACTERS,
+        "contents": contents if len(contents) > 1 else [],
+    }
 
 
 @register.inclusion_tag("worlds/_language_widget.html", takes_context=True)
