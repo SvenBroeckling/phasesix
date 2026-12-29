@@ -177,7 +177,7 @@
 
   dt {
     color: var(--foe-statblock-accent);
-    font-family: $headings-font-family;
+    font-family: var(--foe-statblock-label-font, #{$headings-font-family});
     font-size: 0.64rem;
     font-weight: 600;
     letter-spacing: 0.12em;
@@ -218,7 +218,7 @@
 
   dt {
     color: var(--foe-statblock-accent);
-    font-family: $headings-font-family;
+    font-family: var(--foe-statblock-label-font, #{$headings-font-family});
     font-weight: 700;
   }
 
@@ -232,7 +232,7 @@
   padding-bottom: 0.3rem;
   border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.35);
   color: var(--foe-statblock-accent);
-  font-family: $headings-font-family;
+  font-family: var(--foe-statblock-label-font, #{$headings-font-family});
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -493,7 +493,9 @@
 @media (min-width: 992px) {
   .foe-page.has-image {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    // The share keeps the text wider than the image on narrow desktops (a string, as Sass
+    // cannot compare the units).
+    grid-template-columns: minmax(0, 1fr) #{"min(32rem, 40%)"};
     gap: 3.5rem;
     align-items: start;
 
