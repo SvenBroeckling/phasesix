@@ -1,10 +1,14 @@
 {% load i18n rules_extras %}
 {% comment %}
-  The stat block of the foe card (rules/_foe_widget.html) and of a wiki page with a foe: role and
+  The stat block of the foe card (rules/_foe_widget.html), of a wiki page with a foe and of the
+  foe's own page (rules/foe_detail.html): role and
   tier (unless `hide_badges`: the card shows them in its heading), the description (unless
   `hide_description`) with the motives and tactics under it for whoever may read
   them (rules/_foe_motives.html; `hide_motives` hides them from more readers), the six values, the traits (group
   size, actions per round, protection, resistances, weaknesses), the features and the actions.
+  `on_foe_page` is the foe's own page: it always gives the actions per round (the card only when they
+  are not 2), names and explains each kind of protection and says what the stress values are.
+  `heading_tag` is the tag of the headings (default: h4).
 {% endcomment %}
 <div class="foe-statblock">
   {% if not hide_badges %}{% include "rules/_foe_badges.html" %}{% endif %}
@@ -27,7 +31,7 @@
       <dt>{% trans "Movement" %}</dt>
       <dd>{{ foe.movement }}</dd>
     </div>
-    <div>
+    <div{% if on_foe_page %} title="{% trans "Stress test succeeded / failed" %}"{% endif %}>
       <dt>{% trans "Stress" %}</dt>
       <dd>
         {% if foe.stress_test_succeeded_stress or foe.stress_test_failed_stress %}
@@ -53,7 +57,7 @@
 
   {% foe_protection foe as protection_rows %}
   {% with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
-    {% if resistances or weaknesses or protection_rows or foe.group_size or foe.actions != 2 %}
+    {% if resistances or weaknesses or protection_rows or foe.group_size or foe.actions != 2 or on_foe_page %}
       <hr class="foe-statblock-rule">
       <dl class="foe-statblock-traits">
         {% if foe.group_size %}
@@ -62,7 +66,7 @@
             <dd>{% blocktrans count counter=foe.group_size %}Stands for {{ counter }} creature{% plural %}Stands for {{ counter }} creatures{% endblocktrans %}</dd>
           </div>
         {% endif %}
-        {% if foe.actions != 2 %}
+        {% if foe.actions != 2 or on_foe_page %}
           <div>
             <dt>{% trans "Actions per round" %}</dt>
             <dd>{{ foe.actions }}</dd>
@@ -71,7 +75,19 @@
         {% if protection_rows %}
           <div>
             <dt>{% trans "Protection" %}</dt>
-            <dd>{% include "rules/_foe_protection.html" with inline=True %}</dd>
+            {% if on_foe_page %}
+              <dd class="foe-statblock-protection">
+                {% for row in protection_rows %}
+                  <div>
+                    <span class="foe-protection-tokens" aria-hidden="true">{% include "rules/_foe_protection_tokens.html" %}</span>
+                    {{ row.protection_type.name }} <span class="foe-protection-value">{{ row.value }}</span>
+                    {% if row.protection_type.description %}<div class="foe-statblock-note">{{ row.protection_type.description }}</div>{% endif %}
+                  </div>
+                {% endfor %}
+              </dd>
+            {% else %}
+              <dd>{% include "rules/_foe_protection.html" with inline=True %}</dd>
+            {% endif %}
           </div>
         {% endif %}
         {% if resistances %}
@@ -94,7 +110,7 @@
 
   {% with actions=foe.foeaction_set.all %}
     {% if actions %}
-      <h4 class="foe-statblock-heading">{% trans "Actions" %}</h4>
+      <{{ heading_tag|default:"h4" }} class="foe-statblock-heading">{% trans "Actions" %}</{{ heading_tag|default:"h4" }}>
       {% for action in actions %}
         <div class="foe-statblock-action">
           <span class="foe-statblock-action-name">{{ action.name }}</span>

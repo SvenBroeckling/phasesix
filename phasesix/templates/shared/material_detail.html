@@ -12,7 +12,8 @@
   - material_stats: game-value tiles, see shared/_material_stat.html
   - material_main: description column (default: object.description, then object.rules)
   - material_cards: one <section class="material-detail-card"> per topic, see shared/_material_card_title.html
-  material_visual, material_related and opengraph can be replaced as a whole.
+  material_visual, material_chips (the header chips), material_body (stats, text and cards),
+  material_related and opengraph can be replaced as a whole.
 {% endcomment %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
@@ -32,14 +33,14 @@
       <div class="in-page-header-content">
         <h1>{{ object }}</h1>
         <div class="in-page-header-subtitle">{% block material_type %}{{ object.type }}{% endblock %}</div>
-        <div class="material-detail-chips">
+        {% block material_chips %}<div class="material-detail-chips">
           {% block material_meta %}{% endblock %}
           {% for extension in object.extensions.all %}
             <span class="material-detail-extension" title="{% trans "Extension" %}">
               <i class="{{ extension.fa_icon_class }}" aria-hidden="true"></i>{{ extension }}
             </span>
           {% endfor %}
-        </div>
+        </div>{% endblock %}
       </div>
 
       {% block material_visual %}
@@ -67,7 +68,7 @@
 
 {% block content %}
   <article class="material-detail">
-    <div class="material-detail-stats">
+    {% block material_body %}<div class="material-detail-stats">
       {% block material_stats %}{% endblock %}
     </div>
 
@@ -90,7 +91,7 @@
       {% block material_cards %}{% endblock %}
       {# Deprecated: pages written for the old sidebar layout; move their sections to material_cards. #}
       <div class="material-detail-card material-detail-card-wide material-detail-legacy">{% block material_properties %}{% endblock %}</div>
-    </div>
+    </div>{% endblock %}
 
     {% block material_related %}
       {% if related_objects %}

@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+  The text of a foe's own page (rules/foe_detail.html): the stat block of its card, then its page
+  in the world description, its extensions and who made it. Takes `foe`.
+{% endcomment %}
+<div class="foe-page-text">
+  {% include "rules/_foe_card_stat_block.html" with hide_badges=True on_foe_page=True heading_tag="h2" %}
+  <div class="foe-page-sources">
+    {% if foe.wiki_page %}
+      <p><span class="foe-page-label">{% trans "World description" %}:</span> <a href="{{ foe.wiki_page.get_absolute_url }}">{{ foe.wiki_page.short_name|default:foe.wiki_page.name }}</a></p>
+    {% endif %}
+    {% with extensions=foe.extensions.all %}
+      {% if extensions %}<p><span class="foe-page-label">{% if extensions|length > 1 %}{% trans "Extensions" %}{% else %}{% trans "Extension" %}{% endif %}:</span> {{ extensions|join:", " }}</p>{% endif %}
+    {% endwith %}
+    {% include "homebrew/_made_by_label.html" with creator=foe.created_by text_class="foe-page-credit" link_class="link-body-emphasis" %}
+  </div>
+</div>
