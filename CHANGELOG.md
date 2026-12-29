@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Security
+- The windows for a rest and for weapon modifications opened for everyone who called them by the number
+  of a character, even for the characters of a plot whose sheet they may not see. The form for the image
+  revealed the name of such a character. All three now refuse access.
+
 ## [0.29.0] - 2026-12-29
 
 ### Rules
