@@ -6,6 +6,8 @@ from django.template.defaultfilters import truncatewords_html
 from django.utils.html import conditional_escape, strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
+from django.utils.translation import get_language
+from transmeta import fallback_language, get_real_fieldname
 
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import markup_html, plain_text, strip_wiki_tags
@@ -93,6 +95,15 @@ def breadcrumbs(page):
     return bc
 
 
+def text_language(obj, field):
+    """The language the translated ``field`` of ``obj`` shows: the active one,
+    or the default one where that translation is empty (``transmeta``)."""
+    language = (get_language() or fallback_language()).split("-")[0]
+    if getattr(obj, get_real_fieldname(field, language), None):
+        return language
+    return fallback_language()
+
+
 HEADING_RE = re.compile(r"<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1>", re.DOTALL)
 
 
@@ -103,7 +114,6 @@ def wiki_article(world, obj, *fields):
     ``lang``), their headings with an anchor, whether it is long (as ``WikiPage.has_short_text``
     counts), and the table of contents: the two upper heading levels, from
     two headings on."""
-    from apps.portal.templatetags.portal_extras import text_language
     from apps.rules.templatetags.rules_extras import phasesix_markup, replace_wiki_tags
     from apps.worlds.models import WikiPage
 

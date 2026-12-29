@@ -1,24 +1,5 @@
 .rules {
   font-size: large;
-
-  // The column gets wide here: larger text keeps the lines shorter. At 1400px 80 characters would
-  // need 1.45rem, more than the lead of a wiki page, so it stops below that.
-  @include media-breakpoint-up(xl) {
-    font-size: 1.25rem;
-  }
-
-  @include media-breakpoint-up(xxl) {
-    font-size: 1.3rem;
-
-    // Headings stay larger than the text.
-    h5 {
-      font-size: 1.42rem;
-    }
-
-    h6 {
-      font-size: 1.35rem;
-    }
-  }
 }
 
 .rules p:empty {

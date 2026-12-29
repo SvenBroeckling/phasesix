@@ -24,7 +24,7 @@
     </div>
 
     <div class="col-12 col-lg-8 col-xl-9">
-      <div class="rules" lang="{{ object|text_language:"rules_file" }}">
+      <div class="rules">
         {% with world=request.world %}
           {{ object.text|render_book_as_template:world|phasesix_markup:False|resolve_rulebook_chapter_links|heading_anchors }}
         {% endwith %}
