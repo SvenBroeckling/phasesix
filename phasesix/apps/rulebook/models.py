@@ -1,38 +1,14 @@
 import io
-import re
 
 from django.conf import settings
 from django.db import models, transaction
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
-from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
 from apps.homebrew.models import HomebrewModel
 from apps.rulebook.font_utils import get_font_choices
 from phasesix.models import ModelWithImage, PhaseSixModel
-
-HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
-
-
-def markdown_sections(text):
-    """``text`` split at its Markdown headings: ``(title, body)`` per section, the
-    part before the first heading with an empty title."""
-    from phasesix.utils import plain_text
-
-    sections = [["", []]]
-    in_fence = False
-    for line in (text or "").splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-        heading = None if in_fence else HEADING_RE.match(line)
-        if heading:
-            sections.append([plain_text(heading.group(2)), []])
-        else:
-            sections[-1][1].append(line)
-    return [(title, "\n".join(body)) for title, body in sections]
 
 
 class ModelWithCreationInfo(PhaseSixModel):
@@ -94,8 +70,6 @@ class WorldBook(models.Model, metaclass=TransMeta):
         blank=True,
         null=True,
     )
-
-    disabled_chapters = models.ManyToManyField("rulebook.Chapter", blank=True)
 
     book_title = models.CharField(gt("book title"), max_length=80)
     book_claim = models.CharField(gt("book claim"), max_length=80)
@@ -183,10 +157,6 @@ class WorldBook(models.Model, metaclass=TransMeta):
     def identifier(self):
         return self.world.identifier
 
-    @property
-    def chapters(self):
-        return self.book.chapter_set.exclude(id__in=self.disabled_chapters.all())
-
     def create_preview_images(self):
         """
         Create preview images for the online variant of this rulebook.
@@ -244,66 +214,3 @@ class Book(ModelWithCreationInfo, ModelWithImage, HomebrewModel, metaclass=Trans
         translate = ("name",)
         verbose_name = gt("book")
         verbose_name_plural = gt("books")
-
-
-class Chapter(
-    ModelWithCreationInfo, ModelWithImage, HomebrewModel, metaclass=TransMeta
-):
-    book = models.ForeignKey(Book, on_delete=models.CASCADE)
-    image_upload_to = "chapter_images"
-    name = models.CharField(gt("name"), max_length=40)
-    number = models.IntegerField(gt("number"), default=1)
-    identifier = models.CharField(gt("identifier"), max_length=40, unique=True)
-    fa_icon_class = models.CharField(gt("fa icon class"), max_length=32)
-
-    rules_file = models.FileField(
-        gt("rules file"), upload_to="rulebook/", blank=True, null=True
-    )
-
-    def __str__(self):
-        return self.name
-
-    class Meta:
-        ordering = ("number",)
-        translate = "name", "rules_file"
-        verbose_name = gt("chapter")
-        verbose_name_plural = gt("chapters")
-
-    def get_absolute_url(self):
-        # The rules are in the books; a chapter has no page of its own.
-        return reverse("rulebook:download")
-
-    def get_image_url(self, geometry="180", crop="center"):
-        return None
-
-    def get_backdrop_image_url(self, geometry="1800x500", crop="center"):
-        if self.image:
-            return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
-            ).url
-
-    @property
-    def text(self):
-        with open(self.rules_file.path) as f:
-            return f.read()
-
-    def sections(self, world_book=None):
-        """The chapter's text in the active language, rendered for
-        ``world_book`` (the default world's when None, as on the generic site)
-        and split at its headings (``markdown_sections``). Empty without a
-        readable file."""
-        from django.template import Context, Template, TemplateSyntaxError
-
-        if not self.rules_file:
-            return []
-        try:
-            text = self.text
-        except OSError:
-            return []
-        if world_book is None:
-            world_book = WorldBook.objects.filter(world__is_default=True).first()
-        try:
-            text = Template(text).render(Context({"world_book": world_book}))
-        except TemplateSyntaxError:
-            pass
-        return markdown_sections(text)

@@ -14,7 +14,7 @@ from apps.forum.models import Board, Thread
 from apps.magic.models import BaseSpell, SpellType, SpellVariant
 from apps.pantheon.models import Entity, EntityCategory
 from apps.plots.models import Plot
-from apps.rulebook.models import Book, Chapter, WorldBook
+from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -24,6 +24,7 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
+from apps.search.models import SearchDocument
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
@@ -323,28 +324,16 @@ class PeopleAndRulebookVisibilityTests(TestCase):
 
         book = Book.objects.create(name_de="Regelwerk")
 
-        def chapter(identifier, text, **fields):
-            return Chapter.objects.create(
-                book=book,
-                identifier=identifier,
-                name_de=identifier.title(),
-                fa_icon_class="fas fa-book",
-                rules_file_de=SimpleUploadedFile(f"{identifier}.md", text.encode()),
-                **fields,
-            )
-
-        cls.old_chapter = chapter(
-            "regeln",
-            "Einleitung.\n\n# Drachenkunde\n\nÜber Drachen.\n\n"
-            "## Drachenzähmung\n\nDrachen zähmen.\n\n## Drachenflug\n\nFliegen.",
-        )
-        chapter("geheim", "# Drachenlore\n\nNur für die Runde.", is_homebrew=True)
         phasesix = World.objects.create(name_de="Phase Six", slug="p6", is_default=True)
         cls.book = WorldBook.objects.create(world=phasesix, book=book)
         cls.tirakan_book = WorldBook.objects.create(world=cls.tirakan, book=book)
-        cls.tirakan_book.disabled_chapters.add(
-            chapter("anhang", "# Drachenanhang\n\nNicht auf Tirakan.")
-        )
+        rules = [
+            (["Regeln", "Drachenkunde"], 1, "Über Drachen."),
+            (["Regeln", "Drachenzähmung"], 2, "Drachen zähmen."),
+            (["Regeln", "Drachenflug"], 3, "Fliegen."),
+        ]
+        cls.store(cls.book, "de", *rules, (["Anhang", "Drachenanhang"], 9, "Nur hier."))
+        cls.store(cls.tirakan_book, "de", *rules)
         rebuild()
 
     def setUp(self):
@@ -381,14 +370,14 @@ class PeopleAndRulebookVisibilityTests(TestCase):
             (self.reader, None, public),
             (self.owner, None, public | owner),
             (self.staff, None, public | staff),
-            # The brand's rulebook disables a chapter; its library shows only
-            # its own world's masters.
+            # The brand has a rulebook of its own; its library shows only its
+            # own world's masters.
             (self.owner, self.tirakan, on_tirakan | owner - {("plot", "Drachenfluch")}),
         ]:
             with self.subTest(user=str(user), world=world):
                 # Never: GM texts, character notes, characters without an
-                # account, homebrew chapters, inactive users' profiles; at most
-                # two sections of one chapter.
+                # account, inactive users' profiles; at most two sections of
+                # one chapter.
                 self.assertEqual(found("drach", user, world=world), expected)
 
     def test_mine_holds_the_users_own_characters_campaigns_and_masters(self):
@@ -434,8 +423,9 @@ class PeopleAndRulebookVisibilityTests(TestCase):
             ).hits
         ]
 
-    def store(self, world_book, language, *sections):
-        with self.captureOnCommitCallbacks(execute=True):
+    @classmethod
+    def store(cls, world_book, language, *sections):
+        with cls.captureOnCommitCallbacks(execute=True):
             world_book.store_online_pdf(
                 language,
                 SimpleUploadedFile("buch.pdf", b"%PDF"),
@@ -453,19 +443,7 @@ class PeopleAndRulebookVisibilityTests(TestCase):
                 ],
             )
 
-    def test_the_old_chapters_find_hits_but_never_show_their_text(self):
-        download = reverse("rulebook:download")
-        hit = ("Regeln › Drachenflug", "Regelwerk", "", download)
-        self.assertEqual(self.rules("fliegen"), [hit])
-
-        # With a PDF they lead to it, without a page.
-        with self.captureOnCommitCallbacks(execute=True):
-            self.book.store_online_pdf("de", SimpleUploadedFile("alt.pdf", b"%PDF"))
-        self.assertEqual(
-            self.rules("fliegen"), [(*hit[:3], self.book.pdf_online_de.url)]
-        )
-
-    def test_the_sections_of_a_book_replace_the_old_chapters(self):
+    def test_the_rules_come_from_the_sections_of_the_brands_book(self):
         self.store(
             self.book,
             "de",
@@ -506,7 +484,7 @@ class PeopleAndRulebookVisibilityTests(TestCase):
                 )
             ],
         )
-        # The other language has no sections, the old chapters have no text in it.
+        # The other language has no sections.
         self.assertEqual(self.rules("schuppen", lang="en"), [])
         self.assertEqual(self.rules("drachen", world=World(pk=0)), [])
 
@@ -536,11 +514,13 @@ class PeopleAndRulebookVisibilityTests(TestCase):
                     [stored.language for stored in book.sections.all()], ["en"]
                 )
                 self.assertEqual(self.rules("schuppen"), [])
-                self.assertEqual(len(self.rules("fliegen")), 1)
                 self.book.refresh_from_db()
 
-    def test_a_new_text_of_an_old_chapter_is_found(self):
-        self.old_chapter.rules_file_de = SimpleUploadedFile("r.md", b"Lindwurm.")
-        with self.captureOnCommitCallbacks(execute=True):
-            self.old_chapter.save()
-        self.assertEqual([hit[0] for hit in self.rules("lindwurm")], ["Regeln"])
+    def test_a_document_left_from_an_old_chapter_opens_the_book_at_the_start(self):
+        SearchDocument.objects.filter(title="Regeln › Drachenflug").update(
+            anchor="old-3:4", url=reverse("rulebook:download")
+        )
+        for world, book in ((None, self.book), (self.tirakan, self.tirakan_book)):
+            with self.subTest(world=world):
+                ((_title, _context, snippet, url),) = self.rules("fliegen", world)
+                self.assertEqual((snippet, url), ("", book.pdf_online_de.url))

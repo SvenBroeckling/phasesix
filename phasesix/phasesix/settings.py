@@ -650,7 +650,6 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     _admin_nav(_("Books"), "library_books", "rulebook_book"),
-                    _admin_nav(_("Chapters"), "menu_book", "rulebook_chapter"),
                     _admin_nav(_("World books"), "auto_stories", "rulebook_worldbook"),
                 ],
             },

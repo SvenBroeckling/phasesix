@@ -76,7 +76,7 @@ def homebrew_models():
     """Concrete models with campaign homebrew, without plots and child rows.
 
     A ``Plot`` only records its source campaign, and child models (a foe's
-    actions, a book's chapters) go with their parents.
+    actions) go with their parents.
     """
     from apps.plots.models import Plot
 

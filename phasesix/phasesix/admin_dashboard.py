@@ -25,7 +25,6 @@ QUICK_LINKS = (
     (_("Character templates"), "assignment_ind", "rules.template"),
     (_("Foes"), "skull", "rules.foe"),
     (_("Extensions"), "extension", "rules.extension"),
-    (_("Chapters"), "menu_book", "rulebook.chapter"),
     (_("Wiki pages"), "article", "worlds.wikipage"),
 )
 
