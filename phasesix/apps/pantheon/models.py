@@ -71,7 +71,7 @@ class Entity(
 
     extensions = models.ManyToManyField("rules.Extension")
     wiki_page = models.ForeignKey(
-        "worlds.WikiPage", null=True, blank=True, on_delete=models.SET_NULL
+        "worlds.WikiPage", null=True, blank=True, on_delete=models.PROTECT
     )
 
     name = models.CharField(_("name"), max_length=256)

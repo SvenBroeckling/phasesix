@@ -461,18 +461,33 @@ def page_reader(context):
 
 
 @register.simple_tag(takes_context=True)
-def shown_text(context, obj):
-    """The text ``obj`` (a foe) shows here as HTML with its wiki links: its own
-    (``wiki_text``), else the opening of its wiki page, whose links resolve in
-    the page's world. ``""`` without any (``apps.worlds.shown``)."""
+def shown_text(context, obj, wiki_links=None):
+    """The text ``obj`` shows here as HTML with its wiki links: its own, else the
+    opening of its wiki page, whose links resolve in the page's world. ``""``
+    without any (``apps.worlds.shown``).
+
+    A foe's own text is plain (``wiki_text``). A character's is Markdown: its
+    template passes the ``wiki_links`` that resolve it."""
     text = obj.shown_text(page_reader(context))
     if text.page is None:
+        if wiki_links is not None:
+            return resolve_wiki_links(phasesix_markup(text.linked), wiki_links)
         return wiki_text(context, text.linked, obj)
     cache = wiki_links_cache(context)
     key = (text.page.world_id,)
     if key not in cache:
         cache[key] = WikiLinks(text.page.world)
     return cache[key].replace(conditional_escape(text.linked))
+
+
+@register.simple_tag(takes_context=True)
+def shown_unlinked_text(context, obj):
+    """The text ``obj`` (a character) shows here as HTML, its wiki links as their
+    labels: for print."""
+    text = obj.shown_text(page_reader(context))
+    if text.page is None:
+        return phasesix_markup(strip_wiki_tags(text.plain))
+    return conditional_escape(text.plain)
 
 
 @register.simple_tag(takes_context=True)

@@ -18,9 +18,14 @@ from apps.forum.models import Board, Post, Thread
 from apps.plots.chronicle import library_plots
 from apps.plots.models import Plot
 from apps.portal.models import Profile
-from apps.search.providers.content import first_paragraph, visible_pages
+from apps.search.providers.content import (
+    first_paragraph,
+    shows_pages,
+    visible_pages,
+)
 from apps.search.registry import Provider, register
 from apps.worlds.models import World
+from apps.worlds.shown import NO_VIEWER
 from phasesix.utils import plain_text
 
 
@@ -41,23 +46,28 @@ class CharacterProvider(Provider):
     label = _("Character")
     label_plural = _("Characters")
     icon = "gi-delapouite-person"
+    related = shows_pages(Character)
 
     def index_queryset(self):
         # Visitors' characters are deleted daily: not worth finding.
         return (
             Character.objects.filter(Q(created_by__isnull=False) | IS_ORIGINAL)
-            .select_related("lineage", "wiki_page")
+            .select_related("lineage", "wiki_page__world")
             .prefetch_related("extensions")
         )
 
     def document(self, character):
+        text = character.shown_text(NO_VIEWER).plain
+        pictured = character.shown_image_owner(NO_VIEWER)
         return {
             "title": character.name,
-            "lead": first_paragraph(character.description),
-            "body": plain_text(character.description),
+            "lead": first_paragraph(text),
+            "body": plain_text(text),
             "context": str(character.lineage or ""),
             "url": character.get_absolute_url(),
-            "image": character.image,
+            "image": pictured.image if pictured else "",
+            # An original is listed under its wiki page, a copy on its own.
+            "twin_page": character.wiki_page_id if character.is_original else None,
             "world": character.wiki_page.world_id
             if character.is_original
             else getattr(

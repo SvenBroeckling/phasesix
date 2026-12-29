@@ -1,12 +1,13 @@
 import re
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.core.management import CommandError, call_command
+from django.db import connection, transaction
 from django.templatetags.static import static
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -18,8 +19,9 @@ from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
 from apps.worlds.middleware import WorldSlugRedirectMiddleware
 from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
-from apps.worlds.shown import NO_VIEWER, Reader, excerpt
-from phasesix.test_utils import illustrated_wiki_page
+from apps.worlds.shown import NO_VIEWER, Reader, as_markdown, excerpt
+from phasesix.test_utils import admin_change_form_data, illustrated_wiki_page
+from phasesix.utils import plain_text, strip_wiki_tags
 
 
 class WikiPagePermissionTests(TestCase):
@@ -1926,6 +1928,8 @@ class ExcerptTests(SimpleTestCase):
             ),
             ("picture", "{{karte|float-end}}\n\nEine Stadt.\n\n---\n\nMehr."),
             ("lines", "\r\n\r\nEine\r\n**Stadt**.\r\n\r\nMehr."),
+            ("underlined heading of two lines", "Groto,\ndie Stadt\n---\nEine Stadt."),
+            ("a list above a rule", "- Eine\n- Stadt.\n---\nMehr."),
         ):
             with self.subTest(name):
                 self.assertEqual(excerpt(text).plain, "Eine Stadt.")
@@ -2066,3 +2070,259 @@ class ShownFromWikiPageTests(TestCase):
         self.assertIsNone(self.foe.shown_image_owner(NO_VIEWER))
         with self.assertRaises(ValueError):
             Reader(None)
+
+
+class WikiPageLinksTests(TestCase):
+    """Foes, gods and characters keep what they show when their wiki page goes, and
+    the original of a person goes with its page (``apps.worlds.wiki_page_links``)."""
+
+    GERMAN = "Der Wikieinstieg über [[thyria|das Tier]]."
+    ENGLISH = "The wiki opening about [[thyria|the beast]]."
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.tests import make_character
+        from apps.pantheon.models import Entity, EntityCategory
+        from apps.rules.models import Foe, FoeType
+
+        cls.user = User.objects.create_user("links-user")
+        cls.admin = User.objects.create_superuser("links-admin")
+        cls.world = World.objects.create(
+            name_de="Core", slug="links-core", is_core=True, brand_name_de="Core"
+        )
+        cls.page = illustrated_wiki_page(cls.world, "thyria", image_focal_x=20)
+        cls.other_page = illustrated_wiki_page(cls.world, "groto")
+        cls.foe = Foe.objects.create(
+            name_de="Thyria",
+            type=FoeType.objects.create(name_de="Menschen"),
+            wiki_page=cls.page,
+            short_description_de="Eigener Text",
+        )
+        cls.god = Entity.objects.create(
+            name_de="Göttin",
+            category=EntityCategory.objects.create(name_de="Götter"),
+            wiki_page=cls.page,
+        )
+        cls.original = make_character(None, name="Thyria", wiki_page=cls.page)
+        cls.page.character = cls.original
+        cls.page.save()
+        # After going back to an older version, a page may not name its original.
+        cls.unnamed = make_character(None, name="Groto", wiki_page=cls.other_page)
+        cls.copy = make_character(cls.user, name="Kopie", wiki_page=cls.page)
+        cls.own = make_character(
+            cls.user, name="Eigen", wiki_page=cls.page, description="Eigener Text"
+        )
+
+    def fresh(self, obj):
+        return type(obj).objects.get(pk=obj.pk)
+
+    def assert_kept(self, *objects):
+        """Each has lost the page, but has its text and a copy of its image."""
+        texts = {
+            self.foe: {
+                "short_description_de": "Eigener Text",
+                "short_description_en": self.ENGLISH,
+            },
+            self.god: {
+                "description_de": self.GERMAN,
+                "description_en": self.ENGLISH,
+            },
+            self.copy: {"description": self.GERMAN},
+            self.own: {"description": "Eigener Text"},
+        }
+        for obj in objects:
+            with self.subTest(obj=str(obj)):
+                obj = self.fresh(obj)
+                self.assertIsNone(obj.wiki_page)
+                self.assertEqual(
+                    {name: getattr(obj, name) for name in texts[obj]}, texts[obj]
+                )
+                self.assertNotEqual(obj.image.name, self.page.image.name)
+                with obj.image.open("rb") as own, self.page.image.open("rb") as pages:
+                    self.assertEqual(own.read(), pages.read())
+                self.assertEqual(obj.image_focal_x, 20)
+
+    def test_foes_and_gods_hold_a_page_until_their_links_are_released(self):
+        from django.db.models import ProtectedError
+
+        from apps.characters.models import Character
+
+        for delete in (
+            self.page.delete,
+            self.world.delete,
+            WikiPage.objects.filter(world=self.world).delete,
+        ):
+            with self.assertRaises(ProtectedError):
+                delete()
+        self.assertEqual(self.fresh(self.copy).description, None)
+
+        out = StringIO()
+        call_command("release_wiki_links", "links-core", "--dry-run", stdout=out)
+        self.assertEqual(self.fresh(self.foe).wiki_page, self.page)
+        call_command("release_wiki_links", "links-core", "thyria", stdout=out)
+        self.assert_kept(self.foe, self.god, self.copy, self.own)
+        self.assertEqual(self.fresh(self.original).wiki_page, self.page)
+        self.world.delete()
+        self.assertFalse(WikiPage.objects.exists())
+        self.assertEqual(
+            set(Character.objects.values_list("name", flat=True)), {"Kopie", "Eigen"}
+        )
+        with self.assertRaises(CommandError):
+            call_command("release_wiki_links", "links-core")
+
+    def test_copies_never_hold_a_page_and_its_original_goes_with_it(self):
+        from apps.characters.models import Character
+
+        for name, delete in (
+            ("a page", lambda: self.page.delete()),
+            ("several pages", lambda: WikiPage.objects.all().delete()),
+            ("a world", lambda: self.world.delete()),
+        ):
+            with self.subTest(name), transaction.atomic():
+                for obj in (self.foe, self.god):
+                    type(obj).objects.filter(pk=obj.pk).update(wiki_page=None)
+                delete()
+                self.assert_kept(self.copy, self.own)
+                left = set(Character.objects.values_list("name", flat=True))
+                gone = {"Thyria"} if name == "a page" else {"Thyria", "Groto"}
+                self.assertEqual(left, {"Thyria", "Groto", "Kopie", "Eigen"} - gone)
+                transaction.set_rollback(True)
+
+    def test_a_save_without_the_page_keeps_what_was_shown(self):
+        for obj in (self.foe, self.god, self.copy):
+            obj = self.fresh(obj)
+            obj.wiki_page = None
+            obj.save()
+            # Emptying a text later keeps it empty.
+            obj = self.fresh(obj)
+            obj.save()
+        self.assert_kept(self.foe, self.god, self.copy)
+        # A page nobody could read gave nothing.
+        WikiPage.objects.filter(pk=self.page.pk).update(is_active=False)
+        own = self.fresh(self.own)
+        own.wiki_page = None
+        own.save()
+        self.assertFalse(own.image)
+        # An original needs somebody who owns it.
+        original = self.fresh(self.unnamed)
+        original.wiki_page = None
+        with self.assertRaises(ValidationError):
+            original.save()
+
+    def test_a_text_that_only_looks_like_markdown_stays_the_same(self):
+        for text in (
+            "3. Mai: *Stern* und unter_strich_ bei [[a_b|Dr. *Wolf*]].",
+            "- kein Punkt",
+            "Ganz normal, mit [[a_b|Link]].",
+        ):
+            with self.subTest(text):
+                self.assertEqual(plain_text(as_markdown(text)), strip_wiki_tags(text))
+        self.assertEqual(as_markdown(self.GERMAN), self.GERMAN)
+
+    def test_another_original_needs_a_decision_about_the_old_one(self):
+        from apps.characters.models import Character
+        from apps.characters.tests import make_character
+
+        new = make_character(None, name="Neu", wiki_page=self.page)
+        for value in (new, None):
+            page = self.fresh(self.page)
+            page.character = value
+            for check in (page.save, page.clean):
+                with self.assertRaises(ValidationError) as raised:
+                    check()
+                self.assertIn("character", raised.exception.error_dict)
+        self.fresh(self.page).save()
+
+        with transaction.atomic():
+            self.fresh(self.page).set_original(new, former=self.user)
+            kept = self.fresh(self.original)
+            self.assertEqual((kept.created_by, kept.wiki_page), (self.user, None))
+            self.assertEqual(kept.description, self.GERMAN)
+            self.assertTrue(kept.image)
+            transaction.set_rollback(True)
+        # Without a user the old one can only go.
+        self.fresh(self.page).set_original(new)
+        self.assertFalse(Character.objects.filter(pk=self.original.pk).exists())
+        self.fresh(self.page).set_original(None)
+        self.assertFalse(Character.objects.filter(pk=new.pk).exists())
+
+    def test_a_page_others_show_stays_active(self):
+        def refused(page):
+            page = self.fresh(page)
+            page.is_active = False
+            try:
+                page.clean()
+            except ValidationError as error:
+                return error.message_dict["is_active"][0]
+            return None
+
+        message = refused(self.page)
+        self.assertIn("Göttin", message)
+        # The characters are other people's: only how many there are.
+        self.assertNotIn("Kopie", message)
+        # The original alone doesn't matter, and neither does who shows its own.
+        self.assertIsNone(refused(self.other_page))
+        self.other_page.text_en = ""
+        self.other_page.image = None
+        self.other_page.save()
+        self.foe.wiki_page = self.other_page
+        self.foe.save()
+        self.assertIsNone(refused(self.other_page))
+        # An inactive page can still be edited.
+        WikiPage.objects.filter(pk=self.page.pk).update(is_active=False)
+        self.assertIsNone(refused(self.page))
+
+    def test_the_admin_asks_shows_the_errors_and_releases_the_links(self):
+        from apps.characters.models import Character
+        from apps.characters.tests import make_character
+
+        self.client.force_login(self.admin)
+        pages = reverse("admin:worlds_wikipage_changelist")
+        change = reverse("admin:worlds_wikipage_change", args=[self.page.pk])
+
+        # The list can't switch off a page that others show.
+        response = self.client.get(pages)
+        formset = response.context["cl"].formset
+        data = {
+            f"{form.prefix}-{name}": form[name].value() or ""
+            for form in formset.forms
+            for name in form.fields
+        }
+        data |= {
+            f"{formset.prefix}-TOTAL_FORMS": len(formset.forms),
+            f"{formset.prefix}-INITIAL_FORMS": len(formset.forms),
+            "_save": "1",
+        }
+        prefix = next(f.prefix for f in formset.forms if f.instance == self.page)
+        del data[f"{prefix}-is_active"]
+        response = self.client.post(pages, data)
+        errors = next(
+            f.errors
+            for f in response.context["cl"].formset.forms
+            if f.instance == self.page
+        )
+        self.assertEqual(set(errors), {"is_active"})
+        self.assertContains(response, "Göttin")
+
+        # Deleting names what holds the page and the original that goes with it.
+        delete = reverse("admin:worlds_wikipage_delete", args=[self.page.pk])
+        context = self.client.get(delete).context
+        self.assertEqual(len(context["protected"]), 2)
+        self.assertIn([self.original.name], context["deleted_objects"])
+
+        new = make_character(None, name="Neu", wiki_page=self.page)
+        for choice, creator in (("keep", self.admin), ("delete", None)):
+            old = self.fresh(self.page).character
+            data = admin_change_form_data(self.client.get(change))
+            data |= {
+                "character": new.pk if choice == "keep" else "",
+                "former_original": choice,
+            }
+            with self.subTest(choice):
+                self.assertEqual(self.client.post(change, data).status_code, 302)
+                old = Character.objects.filter(pk=old.pk).first()
+                self.assertEqual(old and old.created_by, creator)
+
+        action = {"action": "release_wiki_links", "_selected_action": self.world.pk}
+        self.client.post(reverse("admin:worlds_world_changelist"), action)
+        self.assert_kept(self.foe, self.god, self.copy, self.own)

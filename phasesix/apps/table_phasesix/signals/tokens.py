@@ -20,9 +20,10 @@ The characters app knows nothing about this.
 - What the tables show of a source besides ``data`` (its picture, its owners and token frame,
   a foe's role and tier) is cached by Taflor: a change of it sends the tokens again
   (``api.object_changed``), and so does a character joining or leaving a campaign or
-  changing hands. A foe without an image shows its wiki page's (``apps.worlds.shown``), and
-  so do its pets: a change of the page's image, or of who may open the page, sends their
-  tokens again.
+  changing hands. A character or foe without an image shows its wiki page's
+  (``apps.worlds.shown``), and so do a foe's pets: a change of the page's image, or of who
+  may open the page, sends their tokens again. A campaign that changes its world opens
+  other pages to its players: the tokens on its tables are sent again.
 - A renamed character, pet, vehicle or foe renames its tokens (``api.rename_source``), and
   so does a change of what their name is made of: a pet without a name of its own is called
   after its foe, a vehicle without one after the catalogue's vehicle and its character
@@ -46,6 +47,7 @@ from django.utils.translation import get_language
 from taflor_server import api
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
+from apps.campaigns.models import Campaign
 from apps.characters.models import (
     Character,
     CharacterFoe,
@@ -228,12 +230,16 @@ SHOWN_FIELDS = {
         "plot_id",
         "created_by_id",
         "is_pregen",
+        "wiki_page_id",
     ),
     CharacterFoe: ("image", "character_id"),
     Foe: ("image", "role", "tier", "wiki_page_id"),
-    # Foes and their pets without an image show the page's, while its world is open.
+    # Characters, foes and their pets without an image show the page's, while its world
+    # is open.
     WikiPage: ("image", "is_active", "world_id"),
     World: ("is_active", "is_core", "visibility"),
+    # The players of a campaign may open the pages of its world.
+    Campaign: ("world_id",),
 }
 SHOWN_SNAPSHOT = "_table_shown_snapshot"
 
@@ -254,6 +260,7 @@ def _shown(instance, sender):
 @receiver(post_init, sender=Foe)
 @receiver(post_init, sender=WikiPage)
 @receiver(post_init, sender=World)
+@receiver(post_init, sender=Campaign)
 def remember_shown(sender, instance, **kwargs):
     setattr(instance, SHOWN_SNAPSHOT, _shown(instance, sender))
 
@@ -263,6 +270,7 @@ def remember_shown(sender, instance, **kwargs):
 @receiver(post_save, sender=Foe)
 @receiver(post_save, sender=WikiPage)
 @receiver(post_save, sender=World)
+@receiver(post_save, sender=Campaign)
 def shown_saved(sender, instance, created, raw=False, **kwargs):
     before = getattr(instance, SHOWN_SNAPSHOT, None)
     after = _shown(instance, sender)
@@ -276,18 +284,30 @@ def shown_saved(sender, instance, created, raw=False, **kwargs):
 
 
 def shown_with_page_images(record):
-    """The foes without an image of their own whose wiki page is ``record`` or one of the
-    world ``record``, and the pets of these foes that have none either."""
+    """The characters and foes without an image of their own whose wiki page is ``record``
+    or one of the world ``record``, and the pets of these foes that have none either."""
     no_image = Q(image="") | Q(image=None)
     path = "wiki_page" if isinstance(record, WikiPage) else "wiki_page__world"
     foes = list(Foe.objects.filter(no_image, **{path: record}))
-    return foes + list(CharacterFoe.objects.filter(no_image, foe__in=foes))
+    return [
+        *Character.objects.filter(no_image, **{path: record}),
+        *foes,
+        *CharacterFoe.objects.filter(no_image, foe__in=foes),
+    ]
 
 
 def tokens_shown_with(record):
     """The tokens that show something of ``record``: its own, and for a character those of
     its pets and vehicles too (their owners and frames are the character's player's). A
-    wiki page's or world's are those of the foes and pets that show its pages' images."""
+    wiki page's or world's are those of the characters, foes and pets that show its pages'
+    images, a campaign's those of every character, foe and pet on its tables."""
+    if isinstance(record, Campaign):
+        tables = bridge.tables_of(record)
+        return [
+            token
+            for kind in (sources.REF_CHARACTER, sources.REF_FOE, sources.REF_PET)
+            for token in bridge.tokens_of_kind(kind, tables=tables)
+        ]
     if isinstance(record, (WikiPage, World)):
         records = shown_with_page_images(record)
     else:
@@ -309,7 +329,7 @@ def refresh_tokens(record):
 
 @receiver(pre_delete, sender=WikiPage)
 def shown_page_deleted(sender, instance, **kwargs):
-    """The foes lose the image of a deleted page. They are looked up before: the page's
+    """The characters and foes lose the image of a deleted page. They are looked up before: the page's
     links are cleared without a save."""
     if not instance.image:
         return

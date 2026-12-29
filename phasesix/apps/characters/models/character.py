@@ -37,6 +37,7 @@ from apps.horror.models import Quirk
 from apps.magic.models import SpellOrigin
 from apps.pantheon.models import PriestAction
 from apps.rules.models import Extension, Template
+from apps.worlds.shown import NO_VIEWER, ShowsWikiPage
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
@@ -136,7 +137,7 @@ class CharacterQuerySet(models.QuerySet):
         ``template_category_string`` tag)."""
         from apps.characters.models import CharacterTemplate
 
-        return self.select_related("campaign").prefetch_related(
+        return self.select_related("campaign", "wiki_page__world").prefetch_related(
             "extensions",
             models.Prefetch(
                 "charactertemplate_set",
@@ -148,6 +149,11 @@ class CharacterQuerySet(models.QuerySet):
                 to_attr=f"templates_of_category_{template_category}",
             ),
         )
+
+    def with_wiki_page(self):
+        """With the wiki page and its world, for lists that show each character's
+        text or image: one without its own shows the page's."""
+        return self.select_related("wiki_page__world")
 
     def viewable_campaign_ids(self, user):
         """Ids of the campaigns of these characters (PCs' and plot NPCs') that
@@ -259,10 +265,15 @@ class HealthTrackMixin(CounterMixin):
 
 
 class Character(
-    CharacterBreakdownMixin, HealthTrackMixin, ModelWithImage, PhaseSixModel
+    ShowsWikiPage,
+    CharacterBreakdownMixin,
+    HealthTrackMixin,
+    ModelWithImage,
+    PhaseSixModel,
 ):
     objects = CharacterQuerySet.as_manager()
     image_upload_to = "character_images"
+    shown_text_is_markdown = True
 
     slug = models.SlugField(_("slug"), max_length=220)
     name = models.CharField(_("name"), max_length=80)
@@ -487,6 +498,16 @@ class Character(
             )
         if self.pk is None:
             return
+        if (
+            self.wiki_page_id is None
+            and self.stored_wiki_page_id is not None
+            and self.created_by_id is None
+        ):
+            # Only originals have a page and no creator. Without the page anyone
+            # could edit it, and the daily cleanup would delete it.
+            raise ValidationError(
+                _("Without its wiki page an original needs a creator.")
+            )
         pages = apps.get_model("worlds", "WikiPage").objects.filter(character=self.pk)
         if self.is_original:
             pages = pages.exclude(pk=self.wiki_page_id)
@@ -601,10 +622,13 @@ class Character(
     def get_absolute_url(self):
         return reverse("characters:detail", kwargs={"slug": self.slug})
 
-    def get_image_url(self, geometry="180", crop="center"):
-        if self.image:
+    def get_image_url(self, geometry="180", crop="center", viewer=NO_VIEWER):
+        """The character's image, else its wiki page's as far as ``viewer`` may
+        see it (``shown_image_owner``), else a silhouette."""
+        owner = self.shown_image_owner(viewer)
+        if owner is not None:
             return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
+                owner.image, geometry, crop=owner.get_image_crop(crop), quality=99
             ).url
 
         return static_thumbnail(

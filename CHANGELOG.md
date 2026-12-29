@@ -9,8 +9,17 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Characters
 - When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
   character of a player made a second character for that player.
+- A character without a description or an image of its own shows those of the wiki page it is linked to:
+  on the sheet and its PDF, in campaigns and plots, on the tables, on the start page and in the search.
+  The forms say so at the empty field.
 
 ### Worlds
+- Deleting a wiki page or a world takes no text or image away any more. A foe and a god hold on to their
+  page until their links are released, which the admin does for a page or a whole world at once. They
+  and the copies of a character then keep the text and image they showed.
+- The original of a person is deleted with its wiki page. If a page gets another original, the admin asks
+  whether the old one is deleted or becomes a character of its own.
+- A wiki page can't be switched off while others show its text or image.
 - A foe or a god without a description or an image of its own shows those of its wiki page: the first
   paragraph, at most 80 words, and the page's own image. This holds on the cards and pages, in
   campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
@@ -19,7 +28,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ### Interfaces
 - The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
-  the description and image that a foe or an entity takes from its wiki page.
+  the description and image that a foe, an entity or a character takes from its wiki page.
 
 ## [0.30.0] - 2026-12-29
 

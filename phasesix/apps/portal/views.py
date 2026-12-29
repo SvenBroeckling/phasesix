@@ -440,7 +440,7 @@ class IndexView(TemplateView):
             .pc()
             .not_archived()
             .filter(created_by=user)
-            .select_related("campaign", "lineage")
+            .select_related("campaign", "lineage", "wiki_page__world")
             .order_by("-is_favorite", "-modified_at")[: self.OWN_CHARACTERS + 1]
         )
         played = Character.objects.filter(
@@ -623,6 +623,7 @@ class YearlyWrapUpView(TemplateView):
             "lineage",
             "campaign__created_by",
             "plot__campaign__created_by",
+            "wiki_page__world",
         ).in_bulk(character_ids)
 
     @staticmethod

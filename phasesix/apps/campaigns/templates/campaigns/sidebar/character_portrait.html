@@ -1,4 +1,4 @@
-{% load i18n thumbnail static %}
+{% load i18n rules_extras thumbnail static %}
 {% comment %}
   A character's portrait, large, in the site modal (XhrCharacterSidebarView with sidebar_template="character_portrait",
   so the character sidebar's permissions apply). Opened from the portrait of the GM's character panel and of the
@@ -6,14 +6,17 @@
   campaign socket, campaign_socket.js), under the same conditions as in the sidebar.
 {% endcomment %}
 <figure class="character-portrait-lightbox">
-  {% if object.image %}
-    {% thumbnail object.image "1600x1600" upscale=False quality=90 as large %}
+  {% shown_image object as pictured %}
+  {% if pictured %}
+    {% thumbnail pictured.image "1600x1600" upscale=False quality=90 as large %}
       <img class="character-portrait-lightbox-image" src="{{ large.url }}" alt="{{ object.name }}">
     {% endthumbnail %}
   {% else %}
     <img class="character-portrait-lightbox-image" src="{% static 'img/silhuette.png' %}" alt="{{ object.name }}">
   {% endif %}
-  {% if may_edit and object.image %}
+  {# Only a picture all players may see, not one of a private world. #}
+  {% shown_image object players_of=campaign as picture_for_players %}
+  {% if may_edit and picture_for_players %}
     <figcaption class="character-portrait-lightbox-actions">
       <button type="button" class="btn btn-primary show-to-players"
               data-show-command="show_npc"

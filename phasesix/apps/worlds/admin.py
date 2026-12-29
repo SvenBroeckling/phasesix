@@ -1,6 +1,9 @@
+from django import forms
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
+from unfold.widgets import UnfoldAdminSelectWidget
 
 from apps.worlds.models import (
     Language,
@@ -15,6 +18,45 @@ from apps.worlds.models import (
     World,
     WorldLeadImage,
 )
+from apps.worlds.wiki_page_links import originals_of, release_links
+
+
+class WikiLinksAdminMixin:
+    """Deleting wiki pages, alone or with their world: foes and gods hold on to them
+    until their links are released, and the originals of the persons go with them."""
+
+    actions = ("release_wiki_links",)
+
+    def pages_of(self, objs):
+        raise NotImplementedError
+
+    @admin.action(
+        description=_("Release the links of foes, gods and copied characters"),
+        permissions=["change"],
+    )
+    def release_wiki_links(self, request, queryset):
+        count = sum(release_links(self.pages_of(queryset)).values())
+        self.message_user(
+            request,
+            ngettext(
+                "%(count)d link released. It keeps the text and image it showed.",
+                "%(count)d links released. They keep the texts and images they showed.",
+                count,
+            )
+            % {"count": count},
+        )
+
+    def get_deleted_objects(self, objs, request):
+        """Also name the originals, which only the signal deletes."""
+        deleted, counts, perms, protected = super().get_deleted_objects(objs, request)
+        originals = originals_of(self.pages_of(objs))
+        if originals:
+            deleted = [
+                *deleted,
+                _("The originals of the persons on these pages:"),
+                [character.name for character in originals],
+            ]
+        return deleted, counts, perms, protected
 
 
 class WorldLeadImageInline(TabularInline):
@@ -23,7 +65,7 @@ class WorldLeadImageInline(TabularInline):
 
 
 @admin.register(World)
-class WorldAdmin(ModelAdmin):
+class WorldAdmin(WikiLinksAdminMixin, ModelAdmin):
     list_display = (
         "name_de",
         "name_en",
@@ -107,6 +149,9 @@ class WorldAdmin(ModelAdmin):
         ),
     ]
 
+    def pages_of(self, objs):
+        return WikiPage.objects.filter(world__in=objs)
+
 
 class WikiPageImageInline(TabularInline):
     model = WikiPageImage
@@ -129,8 +174,40 @@ class WikiPageEmbeddingInline(TabularInline):
     extra = 0
 
 
+class WikiPageAdminForm(forms.ModelForm):
+    """Asks what happens to the original when the page gets another one or none."""
+
+    # Who keeps an old original (``WikiPageAdmin.get_form``).
+    user = None
+    KEEP = "keep"
+
+    former_original = forms.ChoiceField(
+        label=_("the old original"),
+        choices=[
+            (WikiPage.DELETE, _("Delete it")),
+            (KEEP, _("Keep it as a character of my own")),
+        ],
+        initial=WikiPage.DELETE,
+        required=False,
+        widget=UnfoldAdminSelectWidget,
+        help_text=_(
+            "Only counts if you change or remove the character. If you keep the old "
+            "one, it takes over the text and image of this page, and everybody can "
+            "see its sheet, even if the world is private."
+        ),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if "character" in self.changed_data:
+            keep = self.cleaned_data.get("former_original") == self.KEEP
+            self.instance.former_original = self.user if keep else WikiPage.DELETE
+        return cleaned
+
+
 @admin.register(WikiPage)
-class WikiPageAdmin(ModelAdmin):
+class WikiPageAdmin(WikiLinksAdminMixin, ModelAdmin):
+    form = WikiPageAdminForm
     list_display = (
         "name_de",
         "name_en",
@@ -179,6 +256,7 @@ class WikiPageAdmin(ModelAdmin):
                     ("world", "parent"),
                     ("is_active", "ordering"),
                     ("is_person", "character"),
+                    "former_original",
                 )
             },
         ),
@@ -207,6 +285,14 @@ class WikiPageAdmin(ModelAdmin):
         ),
         (_("Ownership"), {"fields": ("created_by",), "classes": ("collapse",)}),
     ]
+
+    def pages_of(self, objs):
+        return WikiPage.objects.filter(pk__in=[page.pk for page in objs])
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.user = request.user
+        return form
 
 
 @admin.register(WikiPageGameValues)

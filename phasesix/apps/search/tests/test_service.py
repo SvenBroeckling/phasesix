@@ -1,11 +1,12 @@
 from io import StringIO
 
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, User
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import translation
 
 from apps.armory.models import Item, ItemType
+from apps.characters.tests import make_character
 from apps.forum.models import Board, Thread
 from apps.pantheon.models import Entity, EntityCategory
 from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, FoeType
@@ -13,6 +14,7 @@ from apps.search.models import SearchDocument
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
+from apps.worlds.wiki_page_links import release_links
 from phasesix.test_utils import illustrated_wiki_page
 from phasesix.utils import plain_text
 
@@ -107,8 +109,7 @@ class SearchServiceTests(TestCase):
         (hit,) = search("silberorchidee", user=anonymous, kinds=["wiki"]).hits
         self.assertEqual(hit.context, "Tirakan › Das Kaiserreich")
 
-        # A foe whose wiki page is deleted is found on its own (Foe.wiki_page
-        # is set to NULL without a save, so its documents must survive).
+        # A foe whose wiki page is deleted is found on its own.
         foe = Foe.objects.create(
             name_de="Orchideenwächter",
             type=FoeType.objects.create(name_de="Pflanzen"),
@@ -118,6 +119,7 @@ class SearchServiceTests(TestCase):
         rebuild(["foe"])
         self.assertTrue(SearchDocument.objects.filter(twin_page=self.orchid).exists())
         with self.captureOnCommitCallbacks(execute=True):
+            release_links([self.orchid.pk])
             self.orchid.delete()
         self.assertEqual(found("silberorchidee", anonymous, kinds=["wiki"]), set())
         self.assertEqual(
@@ -161,7 +163,7 @@ class SearchServiceTests(TestCase):
             feature.delete()
         self.assertEqual(found("irrlicht", anonymous), set())
 
-    def test_foes_and_entities_follow_the_wiki_page_they_show(self):
+    def test_foes_entities_and_characters_follow_the_wiki_page_they_show(self):
         """Without a text or image of their own they are found by the page's
         opening, while everyone may read the page (``apps.worlds.shown``)."""
         world = World.objects.create(
@@ -179,8 +181,18 @@ class SearchServiceTests(TestCase):
             category=EntityCategory.objects.create(name_de="Götter"),
             wiki_page=page,
         )
-        kinds = ["foe", "entity"]
-        both = {("foe", "Flugtier"), ("entity", "Drachengott")}
+        # A person's original and a player's copy of it.
+        original = make_character(None, name="Reiterin", wiki_page=page)
+        make_character(
+            User.objects.create_user("reiterin"), name="Kopie", wiki_page=page
+        )
+        kinds = ["foe", "entity", "character"]
+        both = {
+            ("foe", "Flugtier"),
+            ("entity", "Drachengott"),
+            ("character", "Reiterin"),
+            ("character", "Kopie"),
+        }
 
         def change(obj, **values):
             with self.captureOnCommitCallbacks(execute=True):
@@ -216,9 +228,25 @@ class SearchServiceTests(TestCase):
         change(page, is_active=False)
         self.assertEqual(indexed(), set())
         change(page, is_active=True)
+        # The original is listed under its page and moves with it to a world.
+        originals = SearchDocument.objects.filter(
+            kind="character", object_id=original.pk
+        )
+        self.assertEqual(
+            set(originals.values_list("twin_page", "world")), {(page.pk, world.pk)}
+        )
+        other = World.objects.create(
+            name_de="Nebenan", slug="nebenan", is_core=True, brand_name_de="N"
+        )
+        change(page, world=other)
+        self.assertEqual(set(originals.values_list("world", flat=True)), {other.pk})
+        # What the page gave stays findable without it.
         with self.captureOnCommitCallbacks(execute=True):
+            release_links([page.pk])
             page.delete()
-        self.assertEqual(indexed(), set())
+        self.assertEqual(
+            indexed(), both - {("entity", "Drachengott"), ("character", "Reiterin")}
+        )
 
     def test_plain_text_drops_markup_and_wiki_tags(self):
         self.assertEqual(
