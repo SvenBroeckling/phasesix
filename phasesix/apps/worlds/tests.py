@@ -2235,11 +2235,19 @@ class WikiPageLinksTests(TestCase):
             name="Plot", created_by=self.user, campaign=campaign, **extensions
         )
         npc = make_character(self.user, name="NSC", wiki_page=self.page, plot=plot)
+        claimed = make_character(
+            self.user,
+            name="Vergeben",
+            wiki_page=self.page,
+            plot=plot,
+            campaign=campaign,
+            is_pregen=True,
+        )
         Character = type(npc)
         Character.objects.filter(pk=self.copy.pk).update(campaign=campaign)
         type(self.god).objects.update(wiki_page=None)
         self.own.delete()
-        everyone = {self.foe, self.copy, npc}
+        everyone = {self.foe, self.copy, npc, claimed}
 
         def written(obj):
             obj = self.fresh(obj)
@@ -2298,7 +2306,7 @@ class WikiPageLinksTests(TestCase):
                         lost = len(closed - {self.foe})
                         self.assertTrue(confirmation(name, obj).startswith(f"{lost} "))
                         self.fresh(obj).delete()
-                        for copy in (self.copy, npc):
+                        for copy in (self.copy, npc, claimed):
                             self.assertEqual(written(copy), copy in open_to)
                             self.assertIsNone(self.fresh(copy).wiki_page)
                         transaction.set_rollback(True)

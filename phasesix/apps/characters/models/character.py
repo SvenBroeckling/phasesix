@@ -277,8 +277,8 @@ class Character(
 
     def wiki_audience(self):
         """The sheet of a plot's character is for its campaign, every other one is
-        public."""
-        campaign = self.plot.campaign if self.plot_id else None
+        public, also that of a predefined character once a player has it."""
+        campaign = self.plot.campaign if self.is_plot_character else None
         return Reader(NO_VIEWER, campaign=campaign)
 
     slug = models.SlugField(_("slug"), max_length=220)
