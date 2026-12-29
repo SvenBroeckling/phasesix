@@ -210,8 +210,9 @@
 
 /* Long-form world and wiki pages */
 
-/* Without a side navigation the article keeps a readable measure in the page center. */
-.world-sheet > .wiki-page {
+/* A chronicle keeps a readable measure in the page center. A wiki page (.is-wide) has the edges of
+   its header. */
+.world-sheet > .wiki-page:not(.is-wide) {
   max-width: 64rem;
   margin-inline: auto;
 }
@@ -317,7 +318,7 @@
 
     // A markdown heading next to the image would sit indented while its section wraps
     // below the image: start every heading of the article below the image instead.
-    .world-article-figure ~ .clearfix :is(h1, h2, h3, h4, h5, h6) {
+    .wiki-article-aside:has(.world-article-figure) ~ .wiki-article-body :is(h1, h2, h3, h4, h5, h6) {
       clear: left;
     }
 
@@ -344,6 +345,109 @@
 
     &.is-portrait {
       max-width: 14rem;
+    }
+  }
+
+  // Large screens: three equal columns, the text over two of them and the picture, a foe's values
+  // and the contents in the third. The subpages below take the same three, so everything on the
+  // page ends at the same edges.
+  @include media-breakpoint-up(lg) {
+    --wiki-gap: 2rem;
+    --wiki-sticky-top: calc(var(--page-toolbar-height, 0px) + 1.5rem);
+
+    .wiki-article,
+    &.is-wide .wiki-page-index-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--wiki-gap);
+    }
+
+    .wiki-article-body {
+      grid-column: 1 / span 2;
+      grid-row: 1;
+      min-width: 0;
+
+      :is(h1, h2, h3, h4, h5, h6) {
+        scroll-margin-top: var(--wiki-sticky-top);
+      }
+    }
+
+    .wiki-article-aside {
+      grid-column: 3;
+      grid-row: 1;
+
+      > * + * {
+        margin-top: 1.5rem;
+      }
+
+      // In view beside a longer text, below the page's sticky tabs.
+      > .world-article-figure:last-child,
+      > .wiki-article-contents {
+        position: sticky;
+        top: var(--wiki-sticky-top);
+      }
+    }
+
+    // Nothing beside the text: it takes the whole width, a longer one in two columns.
+    .wiki-article.has-no-aside .wiki-article-body {
+      grid-column: 1 / -1;
+
+      .wiki-text.is-long {
+        columns: 2;
+        column-gap: var(--wiki-gap);
+      }
+    }
+
+    // No text: the subpages beside the picture, in the columns of the text. Without subpages the
+    // picture starts at the left edge.
+    .wiki-article.has-no-text {
+      .wiki-page-index {
+        margin-top: 0 !important;
+      }
+
+      &:not(.has-no-aside) .wiki-page-index-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      &:not(:has(.wiki-page-index)) .wiki-article-aside {
+        grid-column: 1;
+      }
+    }
+
+    // Its shape and the length of the text set the width only where the text flows around it.
+    .wiki-article-aside .world-article-figure:is(.is-landscape, .is-square, .is-portrait) {
+      float: none;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+    }
+
+    // The spells and characters embedded below take the same columns.
+    &.is-wide > .column-container.column-layout-2 {
+      column-count: 3;
+      column-gap: var(--wiki-gap);
+    }
+
+    .wiki-article-contents-title {
+      margin-bottom: 0.75rem;
+      font-size: 1.15rem;
+    }
+
+    .wiki-article-contents .list-group {
+      max-height: calc(100vh - var(--wiki-sticky-top) - 4rem);
+      overflow-y: auto;
+    }
+
+    .wiki-article-contents .list-group-item {
+      flex-shrink: 0;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.95rem;
+      line-height: 1.3;
+
+      &.is-sub {
+        padding-left: 1.75rem;
+        font-size: 0.9rem;
+      }
     }
   }
 

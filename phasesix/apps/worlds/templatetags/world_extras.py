@@ -1,6 +1,11 @@
+import html
+import re
+
 from django.template import Library
 from django.template.defaultfilters import truncatewords_html
-from django.utils.html import conditional_escape
+from django.utils.html import conditional_escape, strip_tags
+from django.utils.safestring import mark_safe
+from django.utils.text import slugify
 
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import markup_html, plain_text, strip_wiki_tags
@@ -86,6 +91,49 @@ def breadcrumbs(page):
         bc += pages[::-1]
 
     return bc
+
+
+HEADING_RE = re.compile(r"<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1>", re.DOTALL)
+
+
+@register.simple_tag
+def wiki_article(page):
+    """The page's text as HTML, its headings with an anchor, and its table of
+    contents: the two upper heading levels, from two headings on."""
+    from apps.rules.templatetags.rules_extras import phasesix_markup, replace_wiki_tags
+
+    headings, used = [], set()
+
+    def _anchor(match):
+        level, attributes, inner = match.groups()
+        title = html.unescape(strip_tags(inner)).strip()
+        existing = re.search(r"\sid=[\"']([^\"']+)[\"']", attributes)
+        if not title:
+            return match.group(0)
+        if existing:
+            anchor = html.unescape(existing.group(1))
+        else:
+            # The prefix keeps a heading's anchor apart from the ids of the page.
+            base = anchor = f"section-{slugify(title) or len(used) + 1}"
+            number = 2
+            while anchor in used:
+                anchor = f"{base}-{number}"
+                number += 1
+            attributes += f' id="{anchor}"'
+        used.add(anchor)
+        headings.append({"level": int(level), "id": anchor, "title": title})
+        return f"<h{level}{attributes}>{inner}</h{level}>"
+
+    # The replaced value is safe HTML; only slugs are added to it.
+    text = replace_wiki_tags(phasesix_markup(page.text), page.world)
+    text = mark_safe(HEADING_RE.sub(_anchor, text))
+    levels = sorted({heading["level"] for heading in headings})[:2]
+    contents = [
+        {**heading, "is_sub": heading["level"] != levels[0]}
+        for heading in headings
+        if heading["level"] in levels
+    ]
+    return {"html": text, "contents": contents if len(contents) > 1 else []}
 
 
 @register.inclusion_tag("worlds/_language_widget.html", takes_context=True)

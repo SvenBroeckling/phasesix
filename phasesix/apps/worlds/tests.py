@@ -1355,6 +1355,42 @@ class WikiPageCharacterCardTests(TestCase):
                 )
 
 
+class WikiPageContentsTests(TestCase):
+    """A wiki page's headings have anchors, which its table of contents links."""
+
+    def test_the_contents_link_the_two_upper_heading_levels(self):
+        world = World.objects.create(name_de="Inhalt", slug="inhalt", is_core=True)
+        page = WikiPage.objects.create(
+            name_de="Reiche",
+            slug="reiche",
+            world=world,
+            text_de="## Die [[reiche|Reiche]] & Völker\n\n### Orks\n\n#### Tief\n\n## Orks",
+        )
+        html = self.client.get(page.get_absolute_url()).content.decode()
+        for anchor, title in (
+            ("section-die-reiche-volker", "Die Reiche &amp; Völker"),
+            ("section-orks", "Orks"),
+            ("section-orks-2", "Orks"),
+        ):
+            self.assertEqual(html.count(f'id="{anchor}"'), 1)
+            self.assertIn(f'href="#{anchor}">{title}</a>', html)
+        self.assertIn('id="section-tief"', html)
+        self.assertNotIn('href="#section-tief"', html)
+
+        # One heading needs no contents.
+        WikiPage.objects.filter(pk=page.pk).update(text_de="## Orks")
+        html = self.client.get(page.get_absolute_url()).content.decode()
+        self.assertNotIn("wiki-article-contents", html)
+
+        # The subpages are listed once, with a text and without one.
+        WikiPage.objects.create(name_de="Kind", slug="kind", world=world, parent=page)
+        for text in ("## Orks", ""):
+            WikiPage.objects.filter(pk=page.pk).update(text_de=text)
+            with self.subTest(text=text):
+                response = self.client.get(page.get_absolute_url())
+                self.assertContains(response, 'class="wiki-page-index mt-5"', count=1)
+
+
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in
     the page's world, never homebrew or another world's."""
