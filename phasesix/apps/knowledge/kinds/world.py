@@ -36,6 +36,7 @@ from apps.knowledge.docs import (
 from apps.plots.chronicle import world_chronicles
 from apps.rules.models import Extension, Foe, without_hidden
 from apps.worlds.models import WikiPage, WikiPageImage, World
+from apps.worlds.shown import Reader
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
 
@@ -587,13 +588,14 @@ class WorldFoes(WorldDoc):
 
         world = self.world_object
         scope, foes = world_foes(world)
-        foes = foes.distinct()
+        foes = foes.select_related("wiki_page__world").distinct()
+        reader = Reader(self.user)
         entries = sorted(
             (
                 Entry(
                     link("foe", slug=foe.slug),
                     foe.name,
-                    joined(foe_tags(foe), shorten(foe.short_description)),
+                    joined(foe_tags(foe), shorten(foe.shown_text(reader).plain)),
                 )
                 for foe in foes
             ),

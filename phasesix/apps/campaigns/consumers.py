@@ -21,6 +21,7 @@ from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
 from apps.table_phasesix import dice, showcase
 from apps.table_phasesix.rolls import broadcast_roll, landing_token, without_foe_name
+from apps.worlds.shown import NO_VIEWER, Reader, shown_image_owner
 
 logger = logging.getLogger(__name__)
 
@@ -433,7 +434,11 @@ class DiceConsumer(WebsocketConsumer):
             ).first()
         except (TypeError, ValueError):
             return
-        if item is None or not item.image:
+        if item is None:
+            return
+        # What everyone in the campaign may see: a foe may show its wiki page's.
+        pictured = shown_image_owner(item, Reader(NO_VIEWER, campaign=campaign))
+        if pictured is None:
             return
 
         async_to_sync(self.channel_layer.group_send)(
@@ -442,14 +447,15 @@ class DiceConsumer(WebsocketConsumer):
                 "type": "plot_item_reveal",
                 # Who sits at one of the campaign's tables sees it there.
                 "table_user_ids": sorted(showcase.users_at_tables(campaign)),
-                "message": {"image_url": item.image.url, "name": item.name},
+                "message": {"image_url": pictured.image.url, "name": item.name},
             },
         )
         # The campaign's tables show it too, in their showcase; a failure there
         # must not cost the campaign page its reveal.
         try:
             showcase.show_on_campaign_tables(
-                campaign, showcase.showcase(self.showcase_kinds[message_type], item)
+                campaign,
+                showcase.showcase(self.showcase_kinds[message_type], item, campaign),
             )
         except Exception:
             logger.exception("Could not show %s on the campaign's tables", item)

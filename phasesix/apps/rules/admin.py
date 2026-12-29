@@ -27,7 +27,7 @@ from apps.rules.models import (
     TemplateModifier,
     TemplateWorldImage,
 )
-from phasesix.admin_filters import ShortShortDescriptionListFilter
+from phasesix.admin_filters import FoeDescriptionListFilter
 
 
 @admin.register(Extension)
@@ -534,7 +534,7 @@ class FoeAdmin(ModelAdmin):
         "mind",
     )
     list_filter = (
-        ShortShortDescriptionListFilter,
+        FoeDescriptionListFilter,
         "type",
         "role",
         "tier",
@@ -569,7 +569,11 @@ class FoeAdmin(ModelAdmin):
                     "extensions",
                     "hidden_in_worlds",
                     ("resistances", "weaknesses"),
-                )
+                ),
+                "description": _(
+                    "Without a short description or an image of its own, the foe "
+                    "shows the opening and the image of its wiki page."
+                ),
             },
         ),
         (

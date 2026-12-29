@@ -8,8 +8,10 @@
 {% endcomment %}
 
 {% block opengraph %}
-  {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.short_description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
+  {% shown_image object as pictured %}
+  {% if pictured %}{% image_url pictured "1200x630" as og_image %}{% endif %}
+  {% shown_plain_text object as description %}
+  {% include "shared/opengraph.html" with og_title=object og_description=description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
 {% endblock %}
 
 {% block material_type %}{{ object.type }}{% if object.role %}, {{ object.get_role_display }}{% endif %}{% if object.tier %}{% foe_tier_steps object as steps %}, {% blocktrans with tier=object.tier maximum=steps|length %}Tier {{ tier }} of {{ maximum }}{% endblocktrans %}{% endif %}{% endblock %}
@@ -19,10 +21,11 @@
 {% block material_visual %}{% endblock %}
 
 {% block material_body %}
-  {% thumbnail object.image "1024" upscale=False as picture %}
+  {% shown_image object as pictured %}
+  {% thumbnail pictured.image "1024" upscale=False as picture %}
     <div class="foe-page {% if picture.width > picture.height %}has-wide-image{% else %}has-image{% endif %}">
-      <a class="foe-page-image toggle-lightbox" href="{% image_url object "1400" %}" data-caption="{{ object }}" aria-label="{% trans "Open image" %}">
-        <img src="{{ picture.url }}" alt="{{ object }}" width="{{ picture.width }}" height="{{ picture.height }}" {% focal_image_attrs object %}>
+      <a class="foe-page-image toggle-lightbox" href="{% image_url pictured "1400" %}" data-caption="{{ object }}" aria-label="{% trans "Open image" %}">
+        <img src="{{ picture.url }}" alt="{{ object }}" width="{{ picture.width }}" height="{{ picture.height }}" {% focal_image_attrs pictured %}>
       </a>
       {% include "rules/_foe_page_text.html" with foe=object %}
     </div>

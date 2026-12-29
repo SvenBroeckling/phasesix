@@ -62,6 +62,7 @@ from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_wo
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.worlds import resolve
+from apps.worlds.shown import Reader, inherited_text_matches
 from apps.worlds.wiki_links import WikiLinks, ordered_worlds
 
 PROMPT_NOTES = """\
@@ -137,12 +138,31 @@ def _world_ref(extensions, user):
     return link("world", world=worlds[0].slug) if worlds else None
 
 
-def _wiki_link_paths(extensions, user, *texts):
+def _wiki_link_paths(extensions, user, *texts, page=None):
     """The paths of the wiki pages that ``[[slug|Label]]`` links in ``texts``
     name, across the object's worlds, the first world with the page winning
-    (``apps.worlds.wiki_links``); None without any."""
-    pages = WikiLinks(worlds=_object_worlds(extensions, user)).linked_pages(*texts)
+    (``apps.worlds.wiki_links``); None without any. ``page`` is the wiki page
+    a text is inherited from: its links resolve in its own world first."""
+    worlds = _object_worlds(extensions, user)
+    if page is not None:
+        worlds = [page.world, *worlds]
+    pages = WikiLinks(worlds=worlds).linked_pages(*texts)
     return [page_path(page) for page in pages] or None
+
+
+def inherited_values(obj, user):
+    """``(text, image owner, inherited)``: what ``obj`` shows ``user`` of its own
+    or its wiki page (``apps.worlds.shown``). ``inherited`` is the frontmatter
+    value that names the fields that show the page's, with its path; None
+    without any."""
+    reader = Reader(user)
+    text, pictured = obj.shown_text(reader), obj.shown_image_owner(reader)
+    inherited = {}
+    if text.page is not None:
+        inherited[obj.shown_text_field] = page_path(text.page)
+    if pictured is not None and pictured is not obj:
+        inherited["image"] = page_path(pictured)
+    return text, pictured, inherited or None
 
 
 def _plot_ref(plot, user):
@@ -678,12 +698,15 @@ def readable_foe(user, slug):
     raise Http404("No such foe.")
 
 
-def foe_entry(foe):
-    """A foe's row: its role and tier (``foe_tags``), then its description."""
+def foe_entry(foe, reader):
+    """A foe's row for ``reader`` (``apps.worlds.shown``): its role and tier
+    (``foe_tags``), then the description it shows."""
     return Entry(
         link("foe", slug=foe.slug),
         foe.name,
-        _with_visibility(foe, joined(foe_tags(foe), _short(foe.short_description))),
+        _with_visibility(
+            foe, joined(foe_tags(foe), _short(foe.shown_text(reader).plain))
+        ),
     )
 
 
@@ -923,6 +946,7 @@ def search_data(ctx, query):
     then matches in the description.
     """
     user = ctx.user
+    reader = Reader(user)
     characters = listed_characters(user).select_related(
         "lineage", "campaign", "plot__campaign"
     )
@@ -936,12 +960,14 @@ def search_data(ctx, query):
         ),
         (participated_campaigns(user), ["name"], ["abstract"], campaign_entry),
         (
-            visible_foes(user),
+            visible_foes(user).select_related("wiki_page__world"),
             ["name_de", "name_en"],
             ["short_description_de", "short_description_en"],
-            foe_entry,
+            lambda foe: foe_entry(foe, reader),
         ),
     ]
+    # The foes that show a wiki page's text with ``query`` in it.
+    inherited = {Foe: Q(pk__in=inherited_text_matches(Foe, query, reader))}
     for queryset, names, _texts, entry in kinds:
         starts = _any(names, "istartswith", query)
         matches = (
@@ -952,7 +978,9 @@ def search_data(ctx, query):
         yield from map(entry, matches[:SEARCH_LIMIT])
     for queryset, names, texts, entry in kinds:
         matches = (
-            queryset.filter(_any(texts, "icontains", query))
+            queryset.filter(
+                _any(texts, "icontains", query) | inherited.get(queryset.model, Q())
+            )
             .exclude(_any(names, "icontains", query))
             .order_by(names[0])
         )

@@ -8,7 +8,7 @@ import logging
 from functools import partial
 
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_save, pre_delete
 
 from apps.search import registry, service
 
@@ -57,7 +57,8 @@ def related_changed(sender, instance, raw=False, **kwargs):
     for provider in registry.providers():
         ids_of = provider.related.get(sender)
         if ids_of is not None:
-            # The ids now: after a delete the instance is gone on commit.
+            # The ids now: a delete clears the links to the instance before
+            # ``post_delete``, so this runs before it.
             ids = [pk for pk in ids_of(instance) if pk is not None]
             transaction.on_commit(partial(_sync, provider, ids))
 
@@ -71,4 +72,4 @@ def connect():
     for model in related:
         uid = f"search-related-{model._meta.label_lower}"
         post_save.connect(related_changed, sender=model, dispatch_uid=f"{uid}-save")
-        post_delete.connect(related_changed, sender=model, dispatch_uid=f"{uid}-delete")
+        pre_delete.connect(related_changed, sender=model, dispatch_uid=f"{uid}-delete")

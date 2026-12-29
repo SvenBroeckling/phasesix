@@ -34,10 +34,35 @@ class ShortDescriptionListFilter(ShortValueListFilter):
     field_name = "description"
 
 
-class ShortShortDescriptionListFilter(ShortValueListFilter):
+class FoeDescriptionListFilter(ShortValueListFilter):
+    """Tells the short descriptions that are missing from those the foe takes
+    from its wiki page (``apps.worlds.shown``)."""
+
     title = _("Short or no short description")
     parameter_name = "short_short_description"
     field_name = "short_description"
+
+    def lookups(self, request, model_admin):
+        return [
+            *super().lookups(request, model_admin),
+            ("inherited", _("Taken from the wiki page")),
+        ]
+
+    def queryset(self, request, queryset):
+        inherited, missing = Q(), Q()
+        for lang in ("de", "en"):
+            own, text = f"{self.field_name}_{lang}", f"wiki_page__text_{lang}"
+            from_page = Q(
+                Q(**{f"{own}__isnull": True}) | Q(**{f"{own}__regex": r"^\s*$"}),
+                wiki_page__is_active=True,
+                **{f"{text}__regex": r"\S"},
+            )
+            inherited |= from_page
+            missing |= Q(**{f"{lang}_length__lte": 10}) & ~from_page
+        if self.value() == "inherited":
+            return queryset.filter(inherited)
+        short = super().queryset(request, queryset)
+        return short.filter(missing) if self.value() == "yes" else short
 
 
 class ShortRulesListFilter(ShortValueListFilter):

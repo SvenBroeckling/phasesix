@@ -40,7 +40,9 @@ from taflor_server import api
 from transmeta import get_real_fieldname
 
 from apps.table_phasesix import bridge
+from apps.table_phasesix.providers.tokens import table_reader
 from apps.table_phasesix.wiki_text import without_wiki_images
+from apps.worlds.shown import NO_VIEWER
 
 #: A folder entry (Taflor ``LibraryPicker``): the client opens it with its ``path``.
 FOLDER = "folder"
@@ -216,13 +218,14 @@ class Element:
             "path": self.id,
         }
 
-    def offers(self, query=""):
+    def offers(self, query="", reader=NO_VIEWER):
         """The entries of the element itself, in the picker's order; with ``query``
         (folded with ``str.casefold``) only those whose name contains it. Pictures are
-        made only for the entries listed."""
+        made only for the entries listed; ``reader`` is who sees a foe's picture from its
+        wiki page."""
         entries = [
             entry
-            for entry in self._offers()
+            for entry in self._offers(reader)
             if not query or query in entry["name"].casefold()
         ]
         for entry in entries:
@@ -231,7 +234,7 @@ class Element:
                 entry["image_url"] = picture()
         return entries
 
-    def _offers(self):
+    def _offers(self, reader):
         entries = []
         if has_text(self.gm_notes):
             entries.append(
@@ -283,7 +286,9 @@ class Element:
                     "foe",
                     _("Foe"),
                     "foe",
-                    picture=partial(foe.get_image_url, geometry=THUMBNAIL_GEOMETRY),
+                    picture=partial(
+                        foe.get_image_url, geometry=THUMBNAIL_GEOMETRY, viewer=reader
+                    ),
                     count=min(max(count, 1), MAX_COUNT),
                 )
             )
@@ -331,7 +336,9 @@ def plot_tree(plot):
             ),
             Prefetch(
                 "plotelementfoe_set",
-                PlotElementFoe.objects.select_related("foe").order_by("pk"),
+                PlotElementFoe.objects.select_related("foe__wiki_page__world").order_by(
+                    "pk"
+                ),
             ),
         ).order_by("ordering", "pk")
     )
@@ -364,7 +371,9 @@ def plot_tree(plot):
     unassigned.handouts = list(plot.unassigned_handouts().order_by("pk"))
     unassigned.foes = [
         (foe, 1)
-        for foe in plot.unassigned_foes().order_by(get_real_fieldname("name"), "pk")
+        for foe in plot.unassigned_foes()
+        .select_related("wiki_page__world")
+        .order_by(get_real_fieldname("name"), "pk")
     ]
     if unassigned.has_offers():
         root.children.append(unassigned)
@@ -403,9 +412,11 @@ class AdventureLibrary:
         ]
 
     def browse(self, table, user, query, path):
-        plot = table_plot(bridge.scope_of(table))
+        scope = bridge.scope_of(table)
+        plot = table_plot(scope)
         if plot is None:
             return []
+        reader = table_reader(scope)
         elements = plot_tree(plot)
         folder = self._folder(elements, path)
         if folder is None:
@@ -413,10 +424,12 @@ class AdventureLibrary:
         query = (query or "").strip().casefold()
         if query:
             return [
-                entry for element in folder.walk() for entry in element.offers(query)
+                entry
+                for element in folder.walk()
+                for entry in element.offers(query, reader)
             ]
         entries = [child.folder() for child in folder.children]
-        return entries + folder.offers()
+        return entries + folder.offers(reader=reader)
 
     @staticmethod
     def _folder(elements, path):

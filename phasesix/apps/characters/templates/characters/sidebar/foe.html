@@ -1,10 +1,11 @@
-{% load i18n portal_extras %}
+{% load i18n portal_extras rules_extras %}
 
 <div class="sidebar-stack">
+  {% shown_image object as pictured %}
   <figure class="sidebar-image is-portrait">
     <img width="600" height="600"
-         src="{% image_url object geometry="600x600" crop="center" %}"
-         alt="{{ object }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
+         src="{% image_url pictured|default:object geometry="600x600" crop="center" %}"
+         alt="{{ object }}" {% focal_image_attrs pictured|default:object editor=False image_url="600x600" %}>
   </figure>
   {% include "rules/_foe_badges.html" with foe=object.foe %}
 

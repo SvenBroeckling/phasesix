@@ -6,13 +6,14 @@
   (rules/_foe_motives.html): a player's pet that is a game master's foe shows none.
 {% endcomment %}
 {% foe_motives_shown foe as motives_shown %}
-{% if motives_shown or foe.short_description or foe.wiki_page %}
+{% shown_text foe as lore %}
+{% if motives_shown or lore or foe.wiki_page %}
   <section class="sidebar-section panel-about">
     <h3 class="sidebar-section-title">{% blocktrans %}About {{ name }}{% endblocktrans %}</h3>
     {% include "rules/_foe_motives.html" %}
-    {% if foe.short_description %}
+    {% if lore %}
       <div class="sidebar-prose">
-        <p>{% wiki_text foe.short_description foe %}</p>
+        <p>{{ lore }}</p>
       </div>
     {% endif %}
     {% if foe.wiki_page %}

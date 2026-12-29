@@ -17,9 +17,10 @@
   {% include "rules/_foe_protection.html" %}
   {% include "rules/_foe_defences.html" with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
   {% if show_description %}
-    {% if foe.short_description %}
+    {% shown_text foe as lore %}
+    {% if lore %}
       <div class="sidebar-prose foe-stats-description">
-        <p>{% wiki_text foe.short_description foe %}</p>
+        <p>{{ lore }}</p>
       </div>
     {% endif %}
     {% include "rules/_foe_motives.html" %}

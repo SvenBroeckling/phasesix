@@ -48,6 +48,11 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
     def may_edit(self, user):
         return self.character.may_edit(user)
 
+    def shown_image_owner(self, viewer):
+        """The pet itself if it has an image, else its foe or the foe's wiki
+        page (``apps.worlds.shown``), else None."""
+        return self if self.image else self.foe.shown_image_owner(viewer)
+
     def get_image_url(self, geometry="180", crop="center"):
         # Prefer custom image if available; otherwise fall back to the base Foe image
         if self.image:

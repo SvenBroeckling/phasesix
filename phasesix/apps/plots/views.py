@@ -1517,7 +1517,7 @@ def foe_picker_context(request, plot, element=None):
     foes = (
         Foe.objects.for_plot(plot)
         .exclude(id__in=taken)
-        .select_related("type")
+        .select_related("type", "wiki_page__world")
         .order_by("name_de")
     )
     lore = Q(is_homebrew=True, homebrew_plot__isnull=False)

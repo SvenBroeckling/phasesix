@@ -2,20 +2,23 @@ import re
 from io import BytesIO
 
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.templatetags.static import static
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import get_resolver, reverse
+from django.utils import translation
 from PIL import Image
 
 from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
 from apps.worlds.middleware import WorldSlugRedirectMiddleware
 from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
+from apps.worlds.shown import NO_VIEWER, Reader, excerpt
+from phasesix.test_utils import illustrated_wiki_page
 
 
 class WikiPagePermissionTests(TestCase):
@@ -1822,3 +1825,159 @@ class WorldSlugRenameTests(TestCase):
         self.assertEqual(
             response.context["brand_og_image"], static("img/og/sternlos.jpg")
         )
+
+
+class ExcerptTests(SimpleTestCase):
+    """The opening of a wiki page shown elsewhere (``apps.worlds.shown``)."""
+
+    def test_it_is_the_first_paragraph_without_headings_tables_and_pictures(self):
+        for name, text in (
+            ("heading", "# Groto\n\nEine Stadt."),
+            ("underlined heading", "Groto\n=====\nEine Stadt.\n\nMehr."),
+            ("table", "Volk | Lage\n---|---\nZwerge | Süden\n\nEine Stadt."),
+            (
+                "table with a border",
+                "| Volk | [[a|b]] |\n|--|--|\n| x | y |\n\nEine Stadt.",
+            ),
+            ("picture", "{{karte|float-end}}\n\nEine Stadt.\n\n---\n\nMehr."),
+            ("lines", "\r\n\r\nEine\r\n**Stadt**.\r\n\r\nMehr."),
+        ):
+            with self.subTest(name):
+                self.assertEqual(excerpt(text).plain, "Eine Stadt.")
+        for text in (None, "", "# Groto", "a | b\n--|--\n1 | 2"):
+            with self.subTest(text=text):
+                self.assertEqual(excerpt(text), ("", ""))
+
+    def test_links_are_labels_in_plain_text_and_stay_in_the_other(self):
+        found = excerpt(
+            "Bei [[groto|*Groto*]] & [[asgoran]], <b>x</b> [web](http://y)."
+        )
+        self.assertEqual(found.plain, "Bei Groto & asgoran, x web.")
+        self.assertEqual(found.linked, "Bei [[groto|Groto]] & [[asgoran]], x web.")
+
+    def test_it_ends_with_a_sentence_after_at_most_80_words(self):
+        # The third sentence would pass the limit; the abbreviations end none.
+        sentence = "Wort " * 30 + "am 3. Mai z. B. [[a|bei Dr. Wolf]]."
+        found = excerpt(" ".join([sentence] * 3))
+        self.assertEqual(
+            len(found.plain.split()), 2 * len(excerpt(sentence).plain.split())
+        )
+        self.assertTrue(found.plain.endswith("bei Dr. Wolf."))
+        self.assertTrue(found.linked.endswith("[[a|bei Dr. Wolf]]."))
+        endless = excerpt("wort " * 100).plain
+        self.assertEqual(endless, "wort " * 80 + "…")
+
+
+class ShownFromWikiPageTests(TestCase):
+    """What an object without a text or image shows of its wiki page, and to whom."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import Foe, FoeType
+
+        cls.owner = User.objects.create_user("shown-owner")
+        cls.other = User.objects.create_user("shown-other")
+        cls.world = World.objects.create(
+            name_de="Core", slug="shown-core", is_core=True, brand_name_de="Core"
+        )
+        cls.page = illustrated_wiki_page(cls.world, "reitdrache")
+        cls.foe = Foe.objects.create(
+            name_de="Reitdrache",
+            type=FoeType.objects.create(name_de="Tiere"),
+            wiki_page=cls.page,
+        )
+
+    def test_the_languages_follow_own_text_then_the_page_then_german(self):
+        own_de, own_en = "Eigener Text", "Own text"
+        page_de, page_en = (
+            "Der Wikieinstieg über das Tier.",
+            "The wiki opening about the beast.",
+        )
+        cases = (
+            # own de, own en, page en, shown in German, shown in English
+            (own_de, own_en, True, own_de, own_en),
+            ("", "", True, page_de, page_en),
+            (" ", None, False, page_de, page_de),
+            (own_de, "", True, own_de, page_en),
+            (own_de, "", False, own_de, own_de),
+            ("", own_en, True, page_de, own_en),
+        )
+        text_en = self.page.text_en
+        for de, en, has_english, german, english in cases:
+            self.foe.short_description_de, self.foe.short_description_en = de, en
+            self.page.text_en = text_en if has_english else ""
+            for language, expected in (("de", german), ("en", english)):
+                with self.subTest(de=de, en=en, language=language):
+                    with translation.override(language):
+                        shown = self.foe.shown_text(NO_VIEWER)
+                    self.assertEqual(shown.plain, expected)
+                    self.assertEqual(
+                        shown.page is not None, expected in (page_de, page_en)
+                    )
+
+    def test_only_readers_of_the_page_see_its_text_and_image(self):
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+
+        campaign = Campaign.objects.create(
+            name="Shown",
+            created_by=self.owner,
+            world=self.world,
+            world_extension=Extension.objects.create(
+                name_de="W", identifier="shown-w", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="E", identifier="shown-e", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+            visibility=Campaign.Visibility.PARTICIPANTS,
+        )
+        elsewhere = World.objects.create(
+            name_de="Private", slug="shown-private", brand_name_de="P"
+        )
+        readers = {
+            "owner": self.owner,
+            "other": self.other,
+            "anonymous": AnonymousUser(),
+            "nobody": NO_VIEWER,
+            "campaign": Reader(NO_VIEWER, campaign=campaign),
+        }
+        everyone = set(readers)
+        private = {"is_core": False, "visibility": World.Visibility.PRIVATE}
+        public = {"is_core": False, "visibility": World.Visibility.PUBLIC}
+        for name, world, active, expected in (
+            ("core", {"is_core": True}, True, everyone),
+            ("published", public, True, everyone),
+            ("private", private, True, {"owner", "campaign"}),
+            ("inactive page", public, False, set()),
+            ("inactive world", {**public, "is_active": False}, True, {"owner"}),
+        ):
+            values = {"created_by": self.owner, "is_active": True, **world}
+            World.objects.filter(pk=self.world.pk).update(**values)
+            WikiPage.objects.filter(pk=self.page.pk).update(is_active=active)
+            foe = type(self.foe).objects.get(pk=self.foe.pk)
+            with self.subTest(name):
+                self.assertEqual(
+                    {who for who, by in readers.items() if foe.shown_text(by).page},
+                    expected,
+                )
+                self.assertEqual(
+                    {who for who, by in readers.items() if foe.shown_image_owner(by)},
+                    expected,
+                )
+        # A campaign's group sees the campaign's own world, not any private one.
+        World.objects.filter(pk=self.world.pk).update(is_active=True, **private)
+        WikiPage.objects.filter(pk=self.page.pk).update(is_active=True)
+        campaign.world = elsewhere
+        foe = type(self.foe).objects.get(pk=self.foe.pk)
+        self.assertIsNone(foe.shown_image_owner(Reader(NO_VIEWER, campaign=campaign)))
+
+    def test_only_the_pages_own_image_counts(self):
+        child = WikiPage.objects.create(
+            name_de="Kind", slug="kind", world=self.world, parent=self.page
+        )
+        self.foe.wiki_page = child
+        self.assertEqual(child.get_image()["image"], self.page.image)
+        self.assertIsNone(self.foe.shown_image_owner(NO_VIEWER))
+        with self.assertRaises(ValueError):
+            Reader(None)

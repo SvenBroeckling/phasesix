@@ -5,6 +5,7 @@ from taflor_server import api
 
 from apps.table_phasesix import bridge
 from apps.table_phasesix.host import showcase_image_url
+from apps.worlds.shown import NO_VIEWER, Reader
 
 #: What the showcase calls what it shows.
 KIND_NPC = "npc"
@@ -13,9 +14,13 @@ KIND_HANDOUT = "handout"
 KIND_LOCATION = "location"
 
 
-def showcase(kind, obj):
-    """The showcase of ``obj`` (an NPC, foe, handout or location)."""
-    return {"kind": kind, "name": obj.name, "image_url": showcase_image_url(obj)}
+def showcase(kind, obj, campaign):
+    """The showcase of ``obj`` (an NPC, foe, handout or location) for ``campaign``."""
+    return {
+        "kind": kind,
+        "name": obj.name,
+        "image_url": showcase_image_url(obj, Reader(NO_VIEWER, campaign=campaign)),
+    }
 
 
 def show_on_campaign_tables(campaign, item):

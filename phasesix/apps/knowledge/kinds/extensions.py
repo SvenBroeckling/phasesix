@@ -21,6 +21,7 @@ from apps.knowledge.kinds.plots import foe_tags, joined
 from apps.knowledge.kinds.world import readable_extensions, readable_worlds, shorten
 from apps.rules.models import Extension, Foe
 from apps.worlds.models import World
+from apps.worlds.shown import Reader
 
 TYPE_LABELS = {
     Extension.TYPE_EXTENSION: "genre extension",
@@ -114,14 +115,15 @@ class ExtensionFoes(Doc):
 
     def read(self):
         extension = readable_extension(self.user, self.identifier)
+        reader = Reader(self.user)
         entries = sorted(
             (
                 Entry(
                     link("foe", slug=foe.slug),
                     foe.name,
-                    joined(foe_tags(foe), shorten(foe.short_description)),
+                    joined(foe_tags(foe), shorten(foe.shown_text(reader).plain)),
                 )
-                for foe in canon_foes(extension)
+                for foe in canon_foes(extension).select_related("wiki_page__world")
             ),
             key=lambda e: e.title.lower(),
         )

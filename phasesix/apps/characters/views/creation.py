@@ -399,10 +399,11 @@ class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
             return {}
         if entity is None:
             return {}
+        pictured = entity.shown_image_owner(self.request.user)
         return {
             "title": entity.name,
-            "description": entity.description,
-            "image": entity.image,
+            "description": entity.shown_text(self.request.user).plain,
+            "image": pictured.image if pictured else None,
         }
 
     def name_info(self, value):

@@ -20,7 +20,9 @@ The characters app knows nothing about this.
 - What the tables show of a source besides ``data`` (its picture, its owners and token frame,
   a foe's role and tier) is cached by Taflor: a change of it sends the tokens again
   (``api.object_changed``), and so does a character joining or leaving a campaign or
-  changing hands.
+  changing hands. A foe without an image shows its wiki page's (``apps.worlds.shown``), and
+  so do its pets: a change of the page's image, or of who may open the page, sends their
+  tokens again.
 - A renamed character, pet, vehicle or foe renames its tokens (``api.rename_source``), and
   so does a change of what their name is made of: a pet without a name of its own is called
   after its foe, a vehicle without one after the catalogue's vehicle and its character
@@ -56,6 +58,7 @@ from apps.rules.models import Foe
 from apps.table_phasesix import bridge
 from apps.table_phasesix.providers import tokens as sources
 from apps.vehicles.models import Vehicle
+from apps.worlds.models import WikiPage, World
 
 # -- mirrored data ----------------------------------------------------------------------
 
@@ -227,7 +230,10 @@ SHOWN_FIELDS = {
         "is_pregen",
     ),
     CharacterFoe: ("image", "character_id"),
-    Foe: ("image", "role", "tier"),
+    Foe: ("image", "role", "tier", "wiki_page_id"),
+    # Foes and their pets without an image show the page's, while its world is open.
+    WikiPage: ("image", "is_active", "world_id"),
+    World: ("is_active", "is_core", "visibility"),
 }
 SHOWN_SNAPSHOT = "_table_shown_snapshot"
 
@@ -246,6 +252,8 @@ def _shown(instance, sender):
 @receiver(post_init, sender=Character)
 @receiver(post_init, sender=CharacterFoe)
 @receiver(post_init, sender=Foe)
+@receiver(post_init, sender=WikiPage)
+@receiver(post_init, sender=World)
 def remember_shown(sender, instance, **kwargs):
     setattr(instance, SHOWN_SNAPSHOT, _shown(instance, sender))
 
@@ -253,6 +261,8 @@ def remember_shown(sender, instance, **kwargs):
 @receiver(post_save, sender=Character)
 @receiver(post_save, sender=CharacterFoe)
 @receiver(post_save, sender=Foe)
+@receiver(post_save, sender=WikiPage)
+@receiver(post_save, sender=World)
 def shown_saved(sender, instance, created, raw=False, **kwargs):
     before = getattr(instance, SHOWN_SNAPSHOT, None)
     after = _shown(instance, sender)
@@ -265,10 +275,23 @@ def shown_saved(sender, instance, created, raw=False, **kwargs):
     )
 
 
+def shown_with_page_images(record):
+    """The foes without an image of their own whose wiki page is ``record`` or one of the
+    world ``record``, and the pets of these foes that have none either."""
+    no_image = Q(image="") | Q(image=None)
+    path = "wiki_page" if isinstance(record, WikiPage) else "wiki_page__world"
+    foes = list(Foe.objects.filter(no_image, **{path: record}))
+    return foes + list(CharacterFoe.objects.filter(no_image, foe__in=foes))
+
+
 def tokens_shown_with(record):
     """The tokens that show something of ``record``: its own, and for a character those of
-    its pets and vehicles too (their owners and frames are the character's player's)."""
-    records = [record]
+    its pets and vehicles too (their owners and frames are the character's player's). A
+    wiki page's or world's are those of the foes and pets that show its pages' images."""
+    if isinstance(record, (WikiPage, World)):
+        records = shown_with_page_images(record)
+    else:
+        records = [record]
     if isinstance(record, Character):
         records += list(CharacterFoe.objects.filter(character=record))
         records += list(CharacterVehicle.objects.filter(character=record))
@@ -282,6 +305,21 @@ def refresh_tokens(record):
     """Send the tokens of ``record`` (and of a character's pets and vehicles) again."""
     for token in tokens_shown_with(record):
         api.object_changed(token)
+
+
+@receiver(pre_delete, sender=WikiPage)
+def shown_page_deleted(sender, instance, **kwargs):
+    """The foes lose the image of a deleted page. They are looked up before: the page's
+    links are cleared without a save."""
+    if not instance.image:
+        return
+    tokens = tokens_shown_with(instance)
+    if tokens:
+        transaction.on_commit(
+            lambda: [api.object_changed(token) for token in tokens],
+            using=kwargs["using"],
+            robust=True,
+        )
 
 
 # -- renamed sources ----------------------------------------------------------------------

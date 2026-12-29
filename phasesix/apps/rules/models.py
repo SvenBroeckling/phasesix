@@ -22,6 +22,7 @@ from apps.homebrew.models import (
     own_homebrew_q,
 )
 from apps.worlds.models import World
+from apps.worlds.shown import NO_VIEWER, ShowsWikiPage
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import (
     MaterialDetailMixin,
@@ -1253,9 +1254,12 @@ FOE_TIER_MIN = 1
 FOE_TIER_MAX = 4
 
 
-class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class Foe(
+    ShowsWikiPage, HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
+):
     objects = FoeQuerySet.as_manager()
     image_upload_to = "foe_images"
+    shown_text_field = "short_description"
 
     class Role(models.TextChoices):
         """What a foe does in an encounter; the rulebook explains each role."""
@@ -1288,6 +1292,7 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         "extensions",
         "foefeature_set",
         "foeprotection_set__protection_type",
+        "wiki_page__world",
     )
 
     extensions = models.ManyToManyField("rules.Extension")
@@ -1422,10 +1427,13 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def get_absolute_url(self):
         return reverse("rules:foe_detail", kwargs={"slug": self.slug})
 
-    def get_image_url(self, geometry="180", crop="center"):
-        if self.image:
+    def get_image_url(self, geometry="180", crop="center", viewer=NO_VIEWER):
+        """The foe's image, else its wiki page's as far as ``viewer`` may see
+        it (``shown_image_owner``), else a silhouette."""
+        owner = self.shown_image_owner(viewer)
+        if owner is not None:
             return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
+                owner.image, geometry, crop=owner.get_image_crop(crop), quality=99
             ).url
 
         return static_thumbnail(
@@ -1437,7 +1445,9 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def as_dict(self):
         return {
             "name": self.name,
-            "short_description": self.short_description,
+            # No viewer: a page of a private world stays out of the dump.
+            "short_description": self.shown_text(NO_VIEWER).linked
+            or self.short_description,
             "type": self.type.name,
             "health": self.health,
             "movement": self.movement,
