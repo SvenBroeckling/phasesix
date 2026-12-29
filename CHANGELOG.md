@@ -12,6 +12,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The page of a foe shows its values, features and actions as its card does, only larger, with a
   large image that opens in full size with a click. A portrait image stands beside the text and a
   landscape one above it. Without an image the text runs in two columns.
+- On Tirakan the labels and headings in the values of a foe are set in the normal text font, because
+  the blackletter capitals were hard to read.
 
 ## [0.28.2] - 2026-12-29
 

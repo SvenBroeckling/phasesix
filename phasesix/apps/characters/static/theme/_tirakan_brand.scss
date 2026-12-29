@@ -27,6 +27,12 @@
     --sidebar-small-font: #{$font-family-sans-serif};
 }
 
+// A foe's stat block (_rules.scss): its small labels and headings in the text face, in capitals Morris Roman is hard to
+// read.
+.foe-statblock {
+    --foe-statblock-label-font: #{$font-family-sans-serif};
+}
+
 .sidebar-hero,
 .sidebar-breakdown,
 .panel-vitals {
