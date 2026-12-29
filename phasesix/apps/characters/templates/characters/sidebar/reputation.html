@@ -30,7 +30,9 @@
         {% trans "Choose templates" %}
       </button>
     </div>
+  {% endif %}
 
+  {% if may_count %}
     <section class="sidebar-section" aria-labelledby="reputation-award-title">
       <h3 class="sidebar-section-title" id="reputation-award-title">{% trans "Award reputation" %}</h3>
       <form class="sidebar-form"

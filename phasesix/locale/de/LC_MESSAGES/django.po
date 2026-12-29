@@ -18160,6 +18160,158 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: apps/worlds/models.py
+msgid "persons page"
+msgstr "Personenseite"
+
+#: apps/worlds/models.py
+msgid "The wiki page of this world that lists its persons."
+msgstr "Die Wikiseite dieser Welt, die ihre Personen auflistet."
+
+#: apps/worlds/models.py
+msgid "The persons page must be a page of this world."
+msgstr "Die Personenseite muss eine Seite dieser Welt sein."
+
+#: apps/worlds/models.py
+msgid "is a person"
+msgstr "ist eine Person"
+
+#: apps/worlds/models.py
+msgid "The page is about a person. It needs no character for that."
+msgstr "Die Seite handelt von einer Person. Einen Charakter braucht sie dafür nicht."
+
+#: apps/worlds/models.py
+msgid "The original of the person: a character with this wiki page, but without a creator, a campaign and a plot."
+msgstr "Das Original der Person: ein Charakter mit dieser Wikiseite, aber ohne Ersteller, Kampagne und Plot."
+
+#: apps/worlds/models.py
+msgid "This page lists the persons of its present world."
+msgstr "Diese Seite listet die Personen ihrer jetzigen Welt auf."
+
+#: apps/worlds/models.py
+msgid "The original needs this wiki page and may have no creator, no campaign and no plot."
+msgstr "Das Original braucht diese Wikiseite und darf weder Ersteller noch Kampagne noch Plot haben."
+
+#: apps/characters/models/character.py
+msgid "The wiki page of the person this character is."
+msgstr "Die Wikiseite der Person, die dieser Charakter darstellt."
+
+#: apps/characters/models/character.py
+msgid "The original of a wiki page can't be played. Use a copy of it."
+msgstr "Das Original einer Wikiseite kann man nicht spielen. Nimm eine Kopie davon."
+
+#: apps/characters/models/character.py
+msgid "This character is the original of a wiki page. Choose another original on that page first."
+msgstr "Dieser Charakter ist das Original einer Wikiseite. Wähle dort zuerst ein anderes Original."
+
+#: apps/rules/admin.py
+msgid "Without a short description or an image of its own, the foe shows the opening and the image of its wiki page."
+msgstr "Ohne eigene Kurzbeschreibung oder eigenes Bild zeigt der Gegner den Anfang und das Bild seiner Wikiseite."
+
+#: apps/pantheon/admin.py
+msgid "Without a description or an image of its own, the entity shows the opening and the image of its wiki page."
+msgstr "Ohne eigene Beschreibung oder eigenes Bild zeigt die Gottheit den Anfang und das Bild ihrer Wikiseite."
+
+#: apps/worlds/templates/worlds/_person_values.html
+msgid "Contains spoilers"
+msgstr "Enthält Spoiler"
+
+#: apps/worlds/templates/worlds/_person_values.html
+msgid "Copy to my plot"
+msgstr "In mein Abenteuer kopieren"
+
+#: apps/worlds/templates/worlds/_person_values.html
+msgid "Copy to my plot…"
+msgstr "In mein Abenteuer kopieren…"
+
+#: apps/campaigns/templates/campaigns/modals/person_plot_picker.html
+msgid "You have no plot in this world yet."
+msgstr "Du hast in dieser Welt noch kein Abenteuer."
+
+#: apps/campaigns/templates/campaigns/modals/person_plot_picker.html
+msgid "No plot matches."
+msgstr "Kein Abenteuer passt."
+
+#: apps/campaigns/templates/campaigns/modals/person_plot_picker.html
+msgid "The copy could not be made. Reload the page and try again."
+msgstr "Das Kopieren hat nicht geklappt. Lade die Seite neu und versuche es noch einmal."
+
+#: apps/campaigns/templates/campaigns/modals/_person_plot_row.html
+msgid "Already copied"
+msgstr "Schon kopiert"
+
+#: apps/campaigns/templates/campaigns/modals/_person_plot_row.html
+msgid "Go to plot"
+msgstr "Zum Abenteuer"
+
+#: apps/campaigns/templates/campaigns/modals/person_plot_picker.html
+#, python-format
+msgid "The plot gets a copy of <strong>%(name)s</strong> as an NPC, in no scene yet. You can change the copy, the original stays as it is."
+msgstr "Das Abenteuer bekommt eine Kopie von <strong>%(name)s</strong> als NSC, noch in keiner Szene. Die Kopie kannst du ändern, das Original bleibt, wie es ist."
+
+#: apps/campaigns/templates/campaigns/modals/_person_plot_row.html
+#, python-format
+msgid "Copy to %(name)s"
+msgstr "Nach %(name)s kopieren"
+
+msgid "Release the links of foes, gods and copied characters"
+msgstr "Verknüpfungen von Gegnern, Göttern und kopierten Charakteren lösen"
+
+#, python-format
+msgid "%(count)d link released. It keeps the text and image it showed."
+msgid_plural "%(count)d links released. They keep the texts and images they showed."
+msgstr[0] "%(count)d Verknüpfung gelöst. Text und Bild, die dort zu sehen waren, bleiben erhalten."
+msgstr[1] "%(count)d Verknüpfungen gelöst. Texte und Bilder, die dort zu sehen waren, bleiben erhalten."
+
+msgid "The originals of the persons on these pages:"
+msgstr "Die Originale der Personen auf diesen Seiten:"
+
+msgid "the old original"
+msgstr "das alte Original"
+
+msgid "Delete it"
+msgstr "Löschen"
+
+msgid "Keep it as a character of my own"
+msgstr "Als eigenen Charakter behalten"
+
+msgid "Only counts if you change or remove the character. If you keep the old one, it takes over the text and image of this page, and everybody can see its sheet, even if the world is private."
+msgstr "Gilt nur, wenn du den Charakter änderst oder entfernst. Behältst du den alten, übernimmt er Text und Bild dieser Seite, und alle können seinen Bogen sehen, auch wenn die Welt privat ist."
+
+msgid "The page has another original. Decide whether it is deleted or becomes a character of its own."
+msgstr "Die Seite hat ein anderes Original. Entscheide, ob es gelöscht oder ein eigener Charakter wird."
+
+#, python-format
+msgid "%(count)d copied character"
+msgid_plural "%(count)d copied characters"
+msgstr[0] "%(count)d kopierter Charakter"
+msgstr[1] "%(count)d kopierte Charaktere"
+
+#, python-format
+msgid "Still linked: %(names)s. Not everyone can read their wiki page, and releasing them would publish its text and image."
+msgstr "Noch verknüpft: %(names)s. Ihre Wikiseite können nicht alle lesen, und beim Lösen würden Text und Bild öffentlich."
+
+#, python-format
+msgid "%(count)d copied character loses the text or image it shows, because not everyone can read its wiki page."
+msgid_plural "%(count)d copied characters lose the text or image they show, because not everyone can read their wiki page."
+msgstr[0] "%(count)d kopierter Charakter verliert den Text oder das Bild, das er zeigt, weil nicht alle seine Wikiseite lesen können."
+msgstr[1] "%(count)d kopierte Charaktere verlieren den Text oder das Bild, das sie zeigen, weil nicht alle ihre Wikiseite lesen können."
+
+#, python-format
+msgid "The page has to stay active, because others show its text or image: %(names)s. Release its links first."
+msgstr "Die Seite muss aktiv bleiben, weil ihr Text oder Bild noch an anderer Stelle erscheint: %(names)s. Löse zuerst die Verknüpfungen."
+
+msgid "Without its wiki page an original needs a creator."
+msgstr "Ohne seine Wikiseite braucht ein Original einen Besitzer."
+
+#, python-format
+msgid "While this is empty, the opening of the wiki page “%(page)s” is shown."
+msgstr "Solange das Feld leer ist, erscheint der Anfang der Wikiseite „%(page)s“."
+
+#, python-format
+msgid "Without an image, the one of the wiki page “%(page)s” is shown."
+msgstr "Ohne eigenes Bild erscheint das der Wikiseite „%(page)s“."
+
 #~ msgid "active"
 #~ msgstr "Aktiv"
 

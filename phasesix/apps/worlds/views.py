@@ -44,6 +44,7 @@ from apps.worlds.forms import (
 )
 from apps.worlds.models import WikiPage, World
 from apps.worlds.opengraph import wiki_page_opengraph, world_opengraph
+from apps.worlds.persons import person_values
 
 
 class WorldListView(ListView):
@@ -316,6 +317,7 @@ class WikiPageDetailView(VisibleMixin, DetailView):
             wikipageembedding__wiki_page=self.object
         ).viewable_campaign_ids(self.request.user)
         context["opengraph"] = wiki_page_opengraph(self.object)
+        context["person"] = person_values(self.object, self.request.user)
         return context
 
 

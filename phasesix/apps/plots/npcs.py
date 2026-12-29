@@ -4,15 +4,11 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 
-from apps.armory.models import CurrencyMap, CurrencyMapUnit
-from apps.characters.models import (
-    Character,
-    CharacterAttribute,
-    CharacterSkill,
-    Pronoun,
-)
+from apps.armory.models import CurrencyMap
+from apps.characters.bare import create_bare_character
+from apps.characters.models import Pronoun
 from apps.homebrew.models import exclude_foreign_homebrew
-from apps.rules.models import Attribute, Extension, Lineage, Skill
+from apps.rules.models import Extension, Lineage
 
 # Suggestions for the role field; any other text is fine too.
 NPC_ROLE_SUGGESTIONS = (
@@ -131,37 +127,20 @@ def create_quick_npc(
     extensions = _plot_extensions(plot)
     lineage = lineage or default_lineage(plot)
     currency_map = _currency_map(plot)
-    npc = Character.objects.create(
+    npc = create_bare_character(
+        extensions,
+        currency_map,
+        lineage,
+        variant or plot_variants(plot, lineage, is_pregen).first(),
         name=name,
         description=quick_npc_description(role, note),
-        lineage=lineage,
-        health=lineage.base_max_health,
-        arcana=lineage.base_max_arcana,
         pronoun=pronoun or default_pronoun(),
         size=size,
         weight=weight,
-        currency_map=currency_map,
         created_by=created_by,
         plot=plot,
         is_pregen=is_pregen,
-        may_appear_on_start_page=False,
     )
-    npc.extensions.add(*extensions)
-    common_unit = CurrencyMapUnit.objects.filter(
-        currency_map=currency_map, is_common=True
-    ).first()
-    if common_unit is not None:
-        npc.charactercurrency_set.create(currency_map_unit=common_unit, quantity=0)
-    CharacterSkill.objects.bulk_create(
-        CharacterSkill(character=npc, skill=skill) for skill in Skill.objects.all()
-    )
-    CharacterAttribute.objects.bulk_create(
-        CharacterAttribute(character=npc, attribute=attribute)
-        for attribute in Attribute.objects.all()
-    )
-    variant = variant or plot_variants(plot, lineage, is_pregen).first()
-    if variant is not None:
-        npc.set_variant(variant)
     if element is not None and not is_pregen:
         element.npc.add(npc)
     return npc

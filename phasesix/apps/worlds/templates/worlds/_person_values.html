@@ -1,0 +1,44 @@
+{% load i18n %}
+{% comment %}
+  The game values of the person a wiki page is about (`person`, worlds.persons.person_values): closed,
+  because they tell more than the article. `box_class` says where the box is shown.
+{% endcomment %}
+<details class="card world-lore-panel wiki-person-values {{ box_class }}">
+  <summary>
+    <span class="wiki-person-values-title">{% trans "Game Values" %}</span>
+    <span class="wiki-person-values-note">{% trans "Contains spoilers" %}</span>
+  </summary>
+  <div class="card-body">
+    <dl class="foe-statblock-traits">
+      <div>
+        <dt>{% trans "Lineage" %}</dt>
+        <dd>{{ person.original.lineage_and_variant }}</dd>
+      </div>
+      {% if person.occupations %}
+        <div>
+          <dt>{% trans "Occupation" %}</dt>
+          <dd>{{ person.occupations|join:", " }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+    <hr class="foe-statblock-rule">
+    <dl class="foe-statblock-stats">
+      {% for label, value in person.values %}
+        <div>
+          <dt>{{ label }}</dt>
+          <dd>{{ value }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    <a class="btn btn-outline-primary mt-3 w-100" href="{{ person.original.get_absolute_url }}">
+      {% trans "Character Sheet" %}
+    </a>
+    {% if person.may_copy %}
+      <button type="button" class="btn btn-primary mt-2 w-100"
+              data-modal-url="{% url 'campaigns:xhr_person_plot_picker' wiki_page_pk=object.pk %}"
+              data-modal-title="{% trans 'Copy to my plot' %}">
+        <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Copy to my plot…" %}
+      </button>
+    {% endif %}
+  </div>
+</details>

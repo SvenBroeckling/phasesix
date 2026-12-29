@@ -35,6 +35,7 @@
       {% trans "Stress Test" as roll_header %}{% trans "Willpower + Logic" as roll_description %}{% trans "Roll Stress Test" as roll_label %}
       {% include "characters/sidebar/_roll_button.html" with dice=object.stress_test_dice header=roll_header description=roll_description label=roll_label character=object.id %}
 
+      {% if may_count %}
       {% trans "Stress" as stepper_label %}{% trans "Lower stress" as minus_label %}{% trans "Raise stress" as plus_label %}
       {% url 'characters:modify_stress' pk=object.id kind="stress" mode='remove' as minus_url %}
       {% url 'characters:modify_stress' pk=object.id kind="stress" mode='gain' as plus_url %}
@@ -49,6 +50,7 @@
       {% url 'characters:modify_stress' pk=object.id kind="quirks_healed" mode='gain' as minus_url %}
       {% url 'characters:modify_stress' pk=object.id kind="quirks_gained" mode='gain' as plus_url %}
       {% include "characters/sidebar/_stepper.html" with label=stepper_label icon="gi gi-lorc-monster-grasp" events="refresh-character-horror,sidebar-right-refresh" %}
+      {% endif %}
     </div>
   {% endif %}
 
