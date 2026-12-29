@@ -13,7 +13,7 @@
       <span class="story-seal-tag">{% trans "Spoiler" %}</span>
       <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
     </summary>
-    <div class="story-seal-body story-prose">
+    <div class="story-seal-body story-prose" lang="{{ plot.language }}">
       {{ text|phasesix_markup|resolve_wiki_links:wiki_links }}
     </div>
   </details>

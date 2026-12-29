@@ -3,7 +3,7 @@
 {% if element.player_summary or gm_view and element.gm_notes %}
   <div class="story-beat{% if not element.player_summary %} story-beat--quiet{% endif %}">
     {% if element.player_summary %}
-      <div class="story-prose">{{ element.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+      <div class="story-prose" lang="{{ plot.language }}">{{ element.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
     {% endif %}
     {% include "plots/_chronicle_spoiler.html" with text=element.gm_notes %}
   </div>

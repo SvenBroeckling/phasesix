@@ -30,7 +30,10 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
     template_name = "characters/modals/rest.html"
 
     def get_context_data(self, **kwargs):
-        character = Character.objects.get(id=kwargs["pk"])
+        character = get_object_or_404(Character, id=kwargs["pk"])
+        # As the POST (CharacterEditView): only who may edit the character.
+        if not character.may_edit(self.request.user):
+            raise PermissionDenied()
         context = super().get_context_data(**kwargs)
         context["object"] = character
         return context

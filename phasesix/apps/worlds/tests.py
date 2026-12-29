@@ -1402,6 +1402,28 @@ class WikiPageContentsTests(TestCase):
                     for link in (f'id="{anchor}"', f'href="#{anchor}"'):
                         self.assertContains(response, link, count=1 if texts[0] else 0)
 
+        # Equal headings in different descriptions get different anchors.
+        World.objects.filter(pk=world.pk).update(
+            description_1_de="## Norden", description_2_de="## Norden"
+        )
+        response = self.client.get(world.get_absolute_url())
+        for anchor in ("section-norden", "section-norden-2"):
+            for link in (f'id="{anchor}"', f'href="#{anchor}"'):
+                self.assertContains(response, link, count=1)
+
+    def test_a_text_names_the_language_it_is_written_in(self):
+        world = World.objects.create(name_de="Sprache", slug="sprache", is_core=True)
+        page = WikiPage.objects.create(
+            name_de="Seite", slug="seite", world=world, text_de="Ein Text."
+        )
+        for text_en, language in (("", "de"), ("A text.", "en")):
+            WikiPage.objects.filter(pk=page.pk).update(text_en=text_en)
+            with self.subTest(text_en=text_en):
+                response = self.client.get(
+                    page.get_absolute_url(), headers={"accept-language": "en"}
+                )
+                self.assertContains(response, f'has-initial" lang="{language}"')
+
 
 class WikiPageSpellEmbeddingTests(TestCase):
     """A wiki page's embedded spell origin lists the origin's canon spells in

@@ -21,6 +21,18 @@
   }
 }
 
+// The tiles are as wide as their words: "Straightforward" is longer than half of a fixed width.
+.plot-scope-stats {
+  display: flex;
+  flex-wrap: wrap;
+
+  > .material-detail-stat {
+    flex: 1 0 auto;
+    min-width: 8.5rem;
+    max-width: 100%;
+  }
+}
+
 // On a detail page's stat tile the pips are a little larger.
 .plot-scope-tile .plot-scope-pips {
   gap: 0.25rem;

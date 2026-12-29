@@ -15,7 +15,7 @@
           <div class="card-body">
             <p class="chronicle-handout-type"><i class="fas fa-scroll" aria-hidden="true"></i> {% trans "Handout" %}</p>
             <h3 class="h5 card-title">{{ item.name }}</h3>
-            <div class="chronicle-text">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+            <div class="chronicle-text" lang="{{ plot.language }}">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
           </div>
         </article>
       {% else %}
@@ -30,7 +30,7 @@
           {% endif %}
           <div class="card-body">
             <h3 class="h5 card-title">{{ item.name }}</h3>
-            <div class="chronicle-text">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+            <div class="chronicle-text" lang="{{ plot.language }}">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
           </div>
         </article>
       {% endif %}

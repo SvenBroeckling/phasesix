@@ -1,3 +1,12 @@
+// Running text: left-aligned, because justified lines leave gaps between the words, with only long
+// words hyphenated and no single word on the last line.
+@mixin running-text {
+    text-align: start;
+    text-wrap: pretty;
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+}
+
 .pointer {
     cursor: pointer;
 }
