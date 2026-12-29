@@ -10,6 +10,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.template import Context
 from django.template import Template as Template_
+from django.template.loader import get_template
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -301,9 +302,9 @@ class NpcOnlyQuerySetTests(TestCase):
         self.assertFalse(Lineage.objects.filter(name_de="Echsen").exists())
 
 
-def png_file(name):
+def png_file(name, size=(4, 3)):
     buffer = BytesIO()
-    Image.new("RGB", (4, 3), "red").save(buffer, format="PNG")
+    Image.new("RGB", size, "red").save(buffer, format="PNG")
     return SimpleUploadedFile(name, buffer.getvalue())
 
 
@@ -520,6 +521,10 @@ class FoeWidgetRenderingTests(TestCase):
         ):
             with self.subTest(case):
                 self.assertEqual(foe_motives_shown(Context(context), foe), shown)
+                # The stat block of the card and of the foe's page.
+                block = get_template("rules/_foe_card_stat_block.html").template
+                html = block.render(Context({**context, "foe": foe}))
+                self.assertEqual("Lauert." in html, shown)
 
 
 class FoeEncounterFieldsTests(TestCase):
@@ -1127,9 +1132,8 @@ class RulesDetailViewTests(TestCase):
         response = self.get(self.foe)
 
         self.assertContains(response, "Schlag")
-        # The detail list fills its cell with a dash; no empty effect markup.
-        self.assertContains(response, "<dd>&ndash;</dd>", html=True)
-        self.assertNotContains(response, '<div class="foe-statblock-action-effect">\n')
+        # Only the setUp action has an effect; no empty effect markup.
+        self.assertContains(response, "foe-statblock-action-effect", count=1)
         self.assertEqual(
             FoeAction.objects.get(name_de="Schlag").as_dict()["effect"], ""
         )
@@ -1144,6 +1148,44 @@ class RulesDetailViewTests(TestCase):
         # Material pages show only the world's content and never homebrew.
         self.assertEqual(self.get(self.foe, host="nexus.test").status_code, 404)
         self.assertEqual(self.get(self.homebrew_foe).status_code, 404)
+
+    def test_foe_detail_shows_the_image_and_what_the_card_leaves_out(self):
+        """The card leaves out the default of two actions and what a kind of
+        protection does."""
+        self.assertEqual(self.foe.actions, 2)
+        protection_type = ProtectionType.objects.create(
+            name_de="Normaler Schutz", description_de="Verhindert einen Treffer."
+        )
+        FoeProtection.objects.create(
+            foe=self.foe, protection_type=protection_type, value=3
+        )
+        left_out = ("Aktionen pro Runde", "Verhindert einen Treffer.")
+        card = self.client.get(
+            reverse("rules:foe_list"), headers={"host": "tirakan.test"}
+        )
+        for text in left_out:
+            self.assertNotContains(card, text)
+        for size, shape in (
+            (None, None),
+            ((20, 30), "has-image"),
+            ((30, 20), "has-wide-image"),
+        ):
+            with self.subTest(size=size):
+                if size:
+                    self.foe.image.save("foe.png", png_file("foe.png", size=size))
+                response = self.get(self.foe)
+
+                for text in left_out:
+                    self.assertContains(response, text)
+                if shape is None:
+                    self.assertNotContains(response, "foe-page-image")
+                    self.assertNotContains(response, "toggle-lightbox")
+                    continue
+                self.assertContains(response, f'class="foe-page {shape}"')
+                self.assertContains(
+                    response,
+                    f'class="foe-page-image toggle-lightbox" href="{self.foe.get_image_url("1400")}"',
+                )
 
     def test_template_detail_shows_no_requirements(self):
         """Template prerequisites are abolished: no Requirements or Unlocks card."""

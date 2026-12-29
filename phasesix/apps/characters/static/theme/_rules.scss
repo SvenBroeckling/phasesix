@@ -354,3 +354,168 @@
     min-height: 11rem;
   }
 }
+
+/* A foe's own page (rules/foe_detail.html): the card's stat block at reading size, straight on
+   the page, and the whole picture. */
+
+.foe-page-text {
+  max-width: 44rem;
+  overflow-wrap: break-word;
+
+  .foe-statblock-lore {
+    // Holds the initial of a description of one line.
+    display: flow-root;
+    color: inherit;
+    font-size: 1.06rem;
+    font-style: normal;
+    line-height: 1.65;
+    hyphens: auto;
+    // The author's paragraphs.
+    white-space: pre-line;
+
+    &::first-letter {
+      float: left;
+      margin: 0.08em 0.07em 0 0;
+      color: rgba(var(--bs-primary-rgb), 0.95);
+      font-family: $headings-font-family;
+      font-size: 3.4em;
+      line-height: 0.8;
+    }
+  }
+
+  .foe-statblock-lore + .foe-motives {
+    margin-top: 1.25rem;
+  }
+
+  .foe-motives,
+  .foe-statblock-traits,
+  .foe-statblock-action {
+    font-size: 1rem;
+  }
+
+  .foe-motives,
+  .foe-statblock-stats,
+  .foe-statblock-traits > div,
+  .foe-statblock-action {
+    break-inside: avoid;
+  }
+
+  .foe-statblock-rule {
+    margin: 1.25rem 0;
+  }
+
+  // The line under the values stays with them in the two columns.
+  .foe-statblock-stats + .foe-statblock-rule {
+    break-before: avoid;
+  }
+
+  .foe-statblock-stats {
+    row-gap: 1.1rem;
+
+    dt {
+      // Three columns with "Gewandtheit" fit a phone only at the card's size.
+      font-size: clamp(0.64rem, 1.6vw, 0.75rem);
+    }
+
+    dd {
+      font-size: 1.9rem;
+    }
+  }
+
+  .foe-statblock-traits > div {
+    align-items: baseline;
+  }
+
+  .foe-statblock-traits > div + div {
+    margin-top: 0.4rem;
+  }
+
+  .foe-statblock-heading {
+    margin: 1.6rem 0 0.8rem;
+    font-size: 0.9rem;
+    break-after: avoid;
+  }
+
+  .foe-statblock-action {
+    margin-bottom: 0.75rem;
+  }
+}
+
+.foe-statblock-protection {
+  flex: 1 1 14rem;
+
+  .foe-protection-tokens {
+    margin-right: 0.35rem;
+  }
+}
+
+.foe-statblock-note {
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+.foe-page-label {
+  color: rgba(var(--bs-primary-rgb), 0.95);
+  font-weight: 600;
+}
+
+.foe-page-sources {
+  margin-top: 1.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  break-inside: avoid;
+
+  p {
+    margin: 0;
+  }
+}
+
+.foe-page-image {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 1.5rem;
+
+  img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 85vh;
+  }
+}
+
+.foe-page-related {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.4);
+}
+
+@media (min-width: 992px) {
+  .foe-page.has-image {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    gap: 3.5rem;
+    align-items: start;
+
+    // First in the page for the phone, on the right here, in view beside a longer text.
+    .foe-page-image {
+      position: sticky;
+      top: calc(var(--page-toolbar-height, 0px) + 1rem);
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+    }
+
+    .foe-page-text {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  // Nothing beside the text: two columns keep the lines short.
+  .foe-page:not(.has-image) .foe-page-text {
+    max-width: none;
+    columns: 2;
+    column-gap: 3.5rem;
+  }
+}

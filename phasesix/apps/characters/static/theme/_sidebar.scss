@@ -2159,14 +2159,7 @@
   flex: 0 0 auto;
 }
 
-// The detail page's protection card: the kind's tokens before its name, the value after it
-// for screen readers and for counting at a glance.
-.foe-protection-list .foe-protection-tokens {
-  justify-content: flex-start;
-  margin-right: 0.35rem;
-  font-size: 1.1em;
-}
-
+// The points as a number after the kind's name, on the foe's own page.
 .foe-protection-value {
   margin-left: 0.15rem;
   color: var(--bs-secondary-color);

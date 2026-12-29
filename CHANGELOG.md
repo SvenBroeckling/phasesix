@@ -9,6 +9,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Rules
 - A spell with a duration but no unit shows only the duration, without "None" after it. This holds
   on the cards, the detail page, the character sheet and in the rulebook.
+- The page of a foe shows its values, features and actions as its card does, only larger, with a
+  large image that opens in full size with a click. A portrait image stands beside the text and a
+  landscape one above it. Without an image the text runs in two columns.
 
 ## [0.28.2] - 2026-12-29
 

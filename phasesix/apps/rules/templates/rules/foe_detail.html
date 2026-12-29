@@ -1,118 +1,41 @@
 {% extends "shared/material_detail.html" %}
-{% load i18n portal_extras rules_extras %}
+{% load i18n portal_extras rules_extras thumbnail %}
+{% comment %}
+  A foe's own page: the stat block of its card (rules/_foe_card_stat_block.html) at reading size,
+  straight on the page without a frame, and the whole picture (styles: .foe-page in _rules.scss).
+  A portrait or square picture stands beside the text, a landscape one above it; without a
+  picture beside it, the text runs in two columns.
+{% endcomment %}
 
 {% block opengraph %}
   {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
   {% include "shared/opengraph.html" with og_title=object og_description=object.short_description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
 {% endblock %}
 
-{% block material_sigil %}<i class="gi gi-lorc-monster-grasp"></i>{% endblock %}
+{% block material_type %}{{ object.type }}{% if object.role %}, {{ object.get_role_display }}{% endif %}{% if object.tier %}{% foe_tier_steps object as steps %}, {% blocktrans with tier=object.tier maximum=steps|length %}Tier {{ tier }} of {{ maximum }}{% endblocktrans %}{% endif %}{% endblock %}
 
-{% block material_meta %}{% include "rules/_foe_badges.html" with foe=object %}{% endblock %}
+{% block material_chips %}{% endblock %}
 
-{% block material_stats %}
-  {% trans "Wounds" as label %}{% include "shared/_material_stat.html" with label=label value=object.health icon="gi gi-skoll-hearts" %}
-  {% if object.group_size %}
-    {% trans "Group size" as label %}{% blocktrans count counter=object.group_size asvar hint %}Stands for {{ counter }} creature{% plural %}Stands for {{ counter }} creatures{% endblocktrans %}
-    {% include "shared/_material_stat.html" with label=label value=object.group_size icon="gi gi-delapouite-meeple-group" hint=hint %}
-  {% endif %}
-  {% trans "Movement" as label %}{% include "shared/_material_stat.html" with label=label value=object.movement icon="gi gi-lorc-run" %}
-  {% trans "Actions per round" as label %}{% include "shared/_material_stat.html" with label=label value=object.actions icon="gi gi-lorc-hourglass" %}
-  {% trans "Strength" as label %}{% include "shared/_material_stat.html" with label=label value=object.strength icon="gi gi-lorc-muscle-up" %}
-  {% trans "Dexterity" as label %}{% include "shared/_material_stat.html" with label=label value=object.dexterity icon="gi gi-lorc-feather" %}
-  {% trans "Mind" as label %}{% include "shared/_material_stat.html" with label=label value=object.mind icon="gi gi-lorc-brain" %}
-  {% if object.stress_test_succeeded_stress or object.stress_test_failed_stress %}
-    {% trans "Stress test succeeded / failed" as hint %}
-    <div class="material-detail-stat" title="{{ hint }}">
-      <span class="material-detail-stat-label"><i class="gi gi-lorc-brain-freeze" aria-hidden="true"></i>{% trans "Stress" %}</span>
-      <span class="material-detail-stat-value">{{ object.stress_test_succeeded_stress }} / {{ object.stress_test_failed_stress }}</span>
-    </div>
-  {% endif %}
-{% endblock %}
+{% block material_visual %}{% endblock %}
 
-{% block material_main %}
-  {% if object.short_description %}
-    <div class="material-detail-description">{% wiki_text object.short_description object %}</div>
-  {% endif %}
-  {% include "rules/_foe_motives.html" with foe=object %}
-{% endblock %}
-
-{% block material_cards %}
-  {% with features=object.foefeature_set.all %}
-    {% if features %}
-      <section class="material-detail-card{% if features|length > 3 %} material-detail-card-wide{% endif %}">
-        {% trans "Features" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-rune-sword" %}
-        <dl class="material-detail-list">
-          {% for feature in features %}
-            <div class="material-detail-list-item">
-              <dt>{{ feature.name }} <span class="foe-feature-kind is-{{ feature.kind }}"><i class="gi {{ feature.kind|foe_feature_icon }}" aria-hidden="true"></i>{{ feature.get_kind_display }}</span></dt>
-              <dd>{{ feature.description|phasesix_markup }}</dd>
-            </div>
-          {% endfor %}
-        </dl>
-      </section>
-    {% endif %}
-  {% endwith %}
-
-  {% with actions=object.foeaction_set.all %}
-    {% if actions %}
-      <section class="material-detail-card{% if actions|length > 3 %} material-detail-card-wide{% endif %}">
-        {% trans "Actions" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-crossed-swords" %}
-        <dl class="material-detail-list">
-          {% for action in actions %}
-            <div class="material-detail-list-item">
-              <dt>{{ action.name }} <span class="foe-statblock-skill" title="{% trans "Skill" %}">{{ action.skill }}</span></dt>
-              <dd>{% if action.effect %}{{ action.effect|phasesix_markup }}{% else %}&ndash;{% endif %}</dd>
-            </div>
-          {% endfor %}
-        </dl>
-      </section>
-    {% endif %}
-  {% endwith %}
-
-  {% foe_protection object as protection_rows %}
-  {% if protection_rows %}
-    <section class="material-detail-card">
-      {% trans "Protection" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-bordered-shield" %}
-      <dl class="material-detail-list foe-protection-list">
-        {% for row in protection_rows %}
-          <div class="material-detail-list-item">
-            <dt>
-              <span class="foe-protection-tokens" aria-hidden="true">{% include "rules/_foe_protection_tokens.html" %}</span>
-              {{ row.protection_type.name }} <span class="foe-protection-value">{{ row.value }}</span>
-            </dt>
-            {% if row.protection_type.description %}<dd>{{ row.protection_type.description }}</dd>{% endif %}
-          </div>
-        {% endfor %}
-      </dl>
-    </section>
-  {% endif %}
-
-  {% with resistances=object.resistances.all weaknesses=object.weaknesses.all %}
-    {% if resistances or weaknesses %}
-      <section class="material-detail-card">
-        {% trans "Resistances and weaknesses" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-shield-alt" %}
-        <dl class="material-detail-list">
-          {% if resistances %}
-            <dt>{% trans "Resistances" %}</dt>
-            <dd>{{ resistances|join:", " }}</dd>
-          {% endif %}
-          {% if weaknesses %}
-            <dt>{% trans "Weaknesses" %}</dt>
-            <dd>{{ weaknesses|join:", " }}</dd>
-          {% endif %}
-        </dl>
-      </section>
-    {% endif %}
-  {% endwith %}
-
-  {% if object.wiki_page %}
-    <section class="material-detail-card">
-      {% trans "World description" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-book-open" %}
-      <a class="foe-card-lore-link mt-0" href="{{ object.wiki_page.get_absolute_url }}">
-        <span>{{ object.wiki_page.short_name|default:object.wiki_page.name }}</span>
-        <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+{% block material_body %}
+  {% thumbnail object.image "1024" upscale=False as picture %}
+    <div class="foe-page {% if picture.width > picture.height %}has-wide-image{% else %}has-image{% endif %}">
+      <a class="foe-page-image toggle-lightbox" href="{% image_url object "1400" %}" data-caption="{{ object }}" aria-label="{% trans "Open image" %}">
+        <img src="{{ picture.url }}" alt="{{ object }}" width="{{ picture.width }}" height="{{ picture.height }}" {% focal_image_attrs object %}>
       </a>
-    </section>
+      {% include "rules/_foe_page_text.html" with foe=object %}
+    </div>
+  {% empty %}
+    <div class="foe-page">{% include "rules/_foe_page_text.html" with foe=object %}</div>
+  {% endthumbnail %}
+{% endblock %}
+
+{% block material_related %}
+  {% if related_objects %}
+    <nav class="foe-page-related" aria-label="{% trans "More of this type" %}">
+      <span class="foe-page-label">{% trans "More of this type" %}:</span>
+      {% for related in related_objects %}<a href="{{ related.get_absolute_url }}">{{ related }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+    </nav>
   {% endif %}
 {% endblock %}
