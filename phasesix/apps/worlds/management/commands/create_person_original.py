@@ -1,10 +1,19 @@
+from collections import Counter
+
 import reversion
 from cachalot.api import cachalot_disabled
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.characters.originals import EXTRAS, copy_as_original, readable_facts
+from apps.characters.original_values import read_values
+from apps.characters.originals import (
+    EXTRAS,
+    KEEP_ENTITY,
+    copied_files,
+    copy_as_original,
+    readable_facts,
+)
 from apps.pantheon.models import Entity
 from apps.worlds import text_backup
 
@@ -36,9 +45,17 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--entity",
-            type=int,
             metavar="ID",
-            help="The entity the original follows, instead of the character's own.",
+            help="The entity the original follows instead of the character's own, or "
+            "'none'.",
+        )
+        parser.add_argument(
+            "--values",
+            metavar="FILE",
+            help="A JSON file with the approved values that differ from the "
+            "character's (see apps.characters.original_values). If the finished "
+            "original isn't exactly as the file expects, nothing is created. What "
+            "differs from the character is marked with an asterisk.",
         )
         parser.add_argument(
             "--dry-run",
@@ -49,25 +66,36 @@ class Command(BaseCommand):
     # Everything read here gets saved, checked or published: never from the cache,
     # which can lag behind a commit (text_backup.lock).
     @cachalot_disabled()
-    def handle(self, *args, character, page, file, extras, entity, dry_run, **options):
+    def handle(
+        self, *args, character, page, file, extras, entity, values, dry_run, **options
+    ):
         try:
             source = text_backup.find(f"character:{character}")
             page = text_backup.find(f"page:{page}")
-            if entity is not None:
-                entity = self.find_entity(entity)
+            entity = KEEP_ENTITY if entity is None else self.find_entity(entity)
+            if values is not None:
+                values = read_values(values, page, source)
+                if values.names_entity:
+                    if entity is not KEEP_ENTITY:
+                        raise ValueError(
+                            "The file names the entity (deity), so leave out --entity."
+                        )
+                    entity = values.entity()
             if dry_run:
-                facts = self.try_out(source, page, extras, entity)
+                facts = self.try_out(source, page, extras, entity, values)
             else:
                 with text_backup.saved(file, page), reversion.create_revision():
-                    original = copy_as_original(source, page, extras, entity)
+                    original = copy_as_original(source, page, extras, entity, values)
                     reversion.set_comment(f"Original copied from {source}.")
                 facts = readable_facts(original)
         except ValidationError as error:
-            raise CommandError(" ".join(error.messages)) from error
+            raise CommandError("\n".join(error.messages)) from error
         except (OSError, ValueError) as error:
             raise CommandError(str(error)) from error
 
-        if entity is not None:
+        if entity is None:
+            self.stdout.write("The original follows no entity.")
+        elif entity is not KEEP_ENTITY:
             # Doesn't name the other one: this output may be shown around.
             compared = (
                 "the same as" if entity.pk == source.entity_id else "not the one of"
@@ -81,31 +109,45 @@ class Command(BaseCommand):
             f"{verb} {source} ({source.pk}) as the original of {page} ({page.pk}) in "
             f"{page.world}. Everyone who can read the page can read:"
         )
-        for label, text in facts:
-            self.stdout.write(f"  {label}: {text}")
+        known = dict(readable_facts(source)) if values is not None else None
+        for label, texts in facts:
+            if known is not None:
+                texts = self.mark_new(texts, known.get(label, ()))
+            self.stdout.write(f"  {label}: {', '.join(texts)}")
+        if known is not None:
+            self.stdout.write("* differs from the copied character.")
         if not dry_run:
             self.stdout.write(
                 f"Created {original.get_absolute_url()} ({original.pk}). The page's "
                 f"old state is in {file}."
             )
 
+    def mark_new(self, texts, known):
+        """Doesn't say what the character has instead: that may be secret."""
+        known = Counter(known)
+        marked = []
+        for text in texts:
+            marked.append(text if known[text] > 0 else f"*{text}")
+            known[text] -= 1
+        return marked
+
     def find_entity(self, pk):
+        if pk == "none":
+            return None
+        if not pk.isdigit():
+            raise ValueError(f"--entity {pk}: expected an id or 'none'.")
         entity = Entity.objects.filter(pk=pk).first()
         if entity is None:
             raise ValueError(f"There is no entity {pk}.")
         return entity
 
-    def try_out(self, source, page, extras, entity):
+    def try_out(self, source, page, extras, entity, values):
         """Create the original, look at it and take everything back."""
         with transaction.atomic():
-            original = copy_as_original(source, page, extras, entity)
+            original = copy_as_original(source, page, extras, entity, values)
             facts = readable_facts(original)
             # The database forgets the copied files, the disk doesn't.
-            for file in (
-                original.backdrop_image,
-                *(foe.image for foe in original.characterfoe_set.all()),
-            ):
-                if file:
-                    file.storage.delete(file.name)
+            for file in copied_files(original):
+                file.storage.delete(file.name)
             transaction.set_rollback(True)
         return facts

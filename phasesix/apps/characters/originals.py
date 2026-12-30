@@ -168,12 +168,15 @@ def _content(character):
                     yield installed.machinery
 
 
-def check_source(source, extras=()):
+def check_source(source, extras=(), copy=None):
     """Raise ``ValidationError`` if a copy of ``source`` would publish homebrew or
-    companions that ``extras`` doesn't name."""
+    companions that ``extras`` doesn't name. ``copy`` is the copy if it has other
+    values: what it doesn't take along may be homebrew."""
     problems = []
     homebrew = {
-        str(item) for item in _content(source) if getattr(item, "is_homebrew", False)
+        str(item)
+        for item in _content(copy or source)
+        if getattr(item, "is_homebrew", False)
     }
     if homebrew and HOMEBREW not in extras:
         problems.append(f"it has homebrew: {', '.join(sorted(homebrew))}")
@@ -184,15 +187,17 @@ def check_source(source, extras=()):
         raise ValidationError(f"{source} can't be copied, {' and '.join(problems)}.")
 
 
-def check_entity(source, entity):
+def check_entity(source, entity, extensions=None):
     """Raise ``ValidationError`` if ``source`` couldn't have ``entity`` on the site:
-    the creation form offers the entities of the character's extensions, and only
-    with the pantheon."""
-    if "pantheon" not in source.extension_enabled:
+    the creation form offers the entities of the character's extensions (or of
+    ``extensions``), and only with the pantheon."""
+    if extensions is None:
+        extensions = source.extensions.all()
+    if not extensions.filter(identifier="pantheon").exists():
         raise ValidationError(
             f"{source} doesn't have the extension Pantheon and so no entity."
         )
-    usable = Entity.objects.for_extensions(source.extensions.all())
+    usable = Entity.objects.for_extensions(extensions)
     if not usable.filter(pk=entity.pk).exists():
         raise ValidationError(
             f"{entity} ({entity.pk}) is in none of the extensions of {source}."
@@ -209,25 +214,33 @@ def check_entity(source, entity):
         raise ValidationError(f"{entity} ({entity.pk}) is the homebrew of others.")
 
 
+#: ``copy_as_original``: the original follows the entity of its source.
+KEEP_ENTITY = object()
+
+
 @transaction.atomic
-def copy_as_original(source, page, extras=(), entity=None):
+def copy_as_original(source, page, extras=(), entity=KEEP_ENTITY, values=None):
     """Create the original of the person ``page`` is about as a fresh copy of the
     character ``source``, which may belong to a closed plot: the original's sheet is
     open to everyone who can read the page. It gets the page's name and has no text
     and image of its own. ``extras`` names what it takes along besides its values
-    (``EXTRAS``). ``entity`` replaces the one of ``source`` before the copy exists,
-    so nothing public ever names the other one. ``page`` is locked by the caller or
-    here."""
+    (``EXTRAS``). ``entity`` (None for none) replaces the one of ``source`` before
+    the copy exists, so nothing public ever names the other one. ``values``
+    (``OriginalValues``) are the approved ones that differ from ``source``, given to
+    the original before its page names it. ``page`` is locked by the caller or here."""
     page = WikiPage.objects.select_for_update().get(pk=page.pk)
     if page.character_id is not None:
         raise ValidationError("The page has an original already.")
     # Changed below, but never saved. The lock keeps others from giving it homebrew
     # or a companion between the check and the copy.
     source = Character.objects.select_for_update().get(pk=source.pk)
-    if entity is not None:
-        check_entity(source, entity)
+    if entity is not KEEP_ENTITY:
+        if entity is not None:
+            extensions = None if values is None else values.extensions_of(source)
+            check_entity(source, entity, extensions)
         source.entity = entity
-    check_source(source, extras)
+    if values is None:
+        check_source(source, extras)
     source.name = page.name
     source.description = None
     source.image = None
@@ -237,6 +250,30 @@ def copy_as_original(source, page, extras=(), entity=None):
         source.backdrop_copyright = source.backdrop_copyright_url = None
         source.backdrop_image_focal_x = source.backdrop_image_focal_y = 50
     original = source.clone(is_pregen=False)
+    files = copied_files(original)
+    try:
+        return _finish_original(original, source, page, extras, values)
+    except Exception:
+        # The database forgets the copied files, the disk doesn't.
+        for file in files:
+            file.storage.delete(file.name)
+        raise
+
+
+def copied_files(original):
+    """The files on the disk that a new ``original`` has of its own."""
+    files = [
+        original.backdrop_image,
+        *(foe.image for foe in original.characterfoe_set.all()),
+    ]
+    return [file for file in files if file]
+
+
+def _finish_original(original, source, page, extras, values):
+    """Turn a clone of ``source`` into the original and set it as the page's."""
+    if values is not None:
+        values.apply(original)
+        check_source(source, extras, copy=Character.objects.get(pk=original.pk))
     for rows in DROPPED_ROWS:
         getattr(original, rows).all().delete()
     for rows, names in PLAY_ROW_FIELDS.items():
@@ -272,12 +309,14 @@ def copy_as_original(source, page, extras=(), entity=None):
     if REPUTATION not in extras:
         # What its templates cost, so nothing is left over or missing.
         original.set_initial_reputation()
+    if values is not None:
+        values.check(original)
     _set_original(page, original)
     return original
 
 
 def readable_facts(original):
-    """``(label, text)`` for all that the readers of its page can find out about
+    """``(label, [text, …])`` for all that the readers of its page can find out about
     ``original``. Every field with a value counts, so none is forgotten."""
     facts = []
     for field in Character._meta.concrete_fields:
@@ -288,8 +327,8 @@ def readable_facts(original):
         if value is False or value in (None, ""):
             continue
         if field.is_relation or value != field.get_default():
-            facts.append((str(field.verbose_name), str(value)))
-    facts.append(("extensions", ", ".join(map(str, original.extensions.all()))))
+            facts.append((str(field.verbose_name), [str(value)]))
+    facts.append(("extensions", [*map(str, original.extensions.all())]))
     for rows, name in COPIED_ROWS.items():
         texts = []
         for row in getattr(original, rows).all():
@@ -315,8 +354,8 @@ def readable_facts(original):
             texts.append(text)
         if texts:
             label = getattr(original, rows).model._meta.get_field(name).verbose_name
-            facts.append((str(label), ", ".join(texts)))
+            facts.append((str(label), texts))
     money = [str(row) for row in original.charactercurrency_set.filter(quantity__gt=0)]
     if money:
-        facts.append(("currency", ", ".join(money)))
+        facts.append(("currency", money))
     return facts
