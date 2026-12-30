@@ -6,6 +6,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-30
+
+### Worlds
+- An inactive wiki page is only there for those who may edit the world. Until now everyone who could read the
+  world found it in the lists and could open it. Its active subpages stay, and their path leaves it out,
+  in the search results too.
+- `create_person_original` can take the approved values of a person from a file (`--values`). It creates
+  nothing if the finished sheet differs from them.
+
 ## [0.32.0] - 2026-12-30
 
 ### Campaigns
@@ -19,9 +28,6 @@ User-facing changes of PhaseSix, newest first. The format follows
 - Approved openings of several foes and gods can be moved into the wiki from one file
   (`move_texts_to_wiki`, which replaces `move_text_to_wiki`), and `list_entity_openings` compares the texts
   of all gods with their wiki pages. `saved_texts restore` can take back single objects.
-- An inactive wiki page is only there for those who may edit the world. Until now everyone who could read the
-  world found it in the lists and could open it. Its active subpages stay, and their path leaves it out,
-  in the search results too.
 
 ## [0.31.0] - 2026-12-30
 
@@ -632,7 +638,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.32.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.33.0...main
+[0.33.0]: https://lorebase.eu/sven/phasesix/compare/0.32.0...0.33.0
 [0.32.0]: https://lorebase.eu/sven/phasesix/compare/0.31.0...0.32.0
 [0.31.0]: https://lorebase.eu/sven/phasesix/compare/0.30.1...0.31.0
 [0.30.1]: https://lorebase.eu/sven/phasesix/compare/0.30.0...0.30.1
