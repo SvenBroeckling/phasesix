@@ -31,6 +31,7 @@ from django.apps import apps
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db.models import Q
+from django.utils import translation
 from django.utils.html import strip_tags
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -270,6 +271,20 @@ def opening_problem(text):
     if words > EXCERPT_WORDS:
         return f"it has {words} words, {EXCERPT_WORDS} at most"
     return ""
+
+
+def shown_texts(obj):
+    """``{language: text}`` with wiki links: what everyone sees at ``obj``, or the
+    opening if it is a wiki page."""
+    texts = {}
+    for language, _name in settings.LANGUAGES:
+        if hasattr(obj, "shown_text"):
+            with translation.override(language):
+                texts[language] = obj.shown_text(NO_VIEWER).linked
+        else:
+            field = get_real_fieldname("text", language)
+            texts[language] = excerpt(getattr(obj, field)).linked
+    return texts
 
 
 def excerpt(text):

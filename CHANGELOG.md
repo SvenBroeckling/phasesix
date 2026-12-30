@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-30
+
 ### Campaigns
 - Two actions at the same moment no longer get in each other's way. Two brews used the same ingredients, a
   new content warning vanished when another one was moved, homebrew was deleted although a character had
@@ -14,6 +16,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Worlds
 - The page a world names for its persons lists all of them below its text, sorted by name. The cards say who
   has game values.
+- Approved openings of several foes and gods can be moved into the wiki from one file
+  (`move_texts_to_wiki`, which replaces `move_text_to_wiki`), and `list_entity_openings` compares the texts
+  of all gods with their wiki pages. `saved_texts restore` can take back single objects.
 
 ## [0.31.0] - 2026-12-30
 
@@ -624,7 +629,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.31.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.32.0...main
+[0.32.0]: https://lorebase.eu/sven/phasesix/compare/0.31.0...0.32.0
 [0.31.0]: https://lorebase.eu/sven/phasesix/compare/0.30.1...0.31.0
 [0.30.1]: https://lorebase.eu/sven/phasesix/compare/0.30.0...0.30.1
 [0.30.0]: https://lorebase.eu/sven/phasesix/compare/0.29.1...0.30.0

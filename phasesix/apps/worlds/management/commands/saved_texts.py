@@ -2,6 +2,7 @@ from cachalot.api import cachalot_disabled
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.worlds import text_backup
+from apps.worlds.shown import shown_texts
 
 
 class Command(BaseCommand):
@@ -32,7 +33,7 @@ class Command(BaseCommand):
             "objects",
             nargs="*",
             help="Only these objects of the file, named as for 'save'. A foe and its "
-            "page are two objects.",
+            "page are two objects, and the other one stays as it is.",
         )
         restore.add_argument(
             "--dry-run", action="store_true", help="Only say what would change."
@@ -57,8 +58,11 @@ class Command(BaseCommand):
                 self.stdout.write(f"Saved {len(objects)} objects to {file}.")
                 return
             records = text_backup.read(file)
+            others = []
             if options["objects"]:
-                records = text_backup.only(records, options["objects"])
+                chosen = text_backup.only(records, options["objects"])
+                others = text_backup.other_halves(records, chosen)
+                records = chosen
         except (OSError, ValueError, KeyError) as error:
             raise CommandError(str(error)) from error
         changes, skipped = text_backup.restore(
@@ -72,3 +76,12 @@ class Command(BaseCommand):
             self.stdout.write(f"Left {len(skipped)} as they are:")
             for line in skipped:
                 self.stdout.write(f"  {line}")
+        for other in others:
+            kind = text_backup.kind_of(other)
+            self.stdout.write(
+                f"\n{kind} {other.pk} ({other}) is in the file too and "
+                f"{'would stay' if options['dry_run'] else 'stays'} as it is. "
+                "It shows now:"
+            )
+            for language, text in shown_texts(other).items():
+                self.stdout.write(f"  {language}: {text or '(empty)'}")
