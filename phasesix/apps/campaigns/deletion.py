@@ -27,6 +27,7 @@ from django.db.models import Case, IntegerField, Value, When
 from apps.homebrew.models import HomebrewModel, has_lore
 from apps.plots.lore import CHILD_ROWS, child_models
 from apps.table_phasesix import bridge
+from phasesix.transactions import atomic_without_cache
 
 
 def delete_campaign(campaign):
@@ -39,7 +40,8 @@ def delete_campaign(campaign):
     from apps.campaigns.models import Campaign
     from apps.plots.models import Plot
 
-    with transaction.atomic():
+    # What uses the homebrew is read after the lock, so not from the cache.
+    with atomic_without_cache():
         campaign = Campaign.objects.select_for_update().filter(pk=campaign.pk).first()
         if campaign is None:
             return 0

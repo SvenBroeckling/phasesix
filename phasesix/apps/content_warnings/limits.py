@@ -23,10 +23,11 @@ from dataclasses import dataclass
 
 from django.apps import apps
 from django.core.exceptions import PermissionDenied
-from django.db import models, transaction
+from django.db import models
 
 from apps.content_warnings.lists import get_or_add_topic, lock_campaign, prune_topics
 from apps.content_warnings.models import CampaignTopic, ContentWarning, Limit
+from phasesix.transactions import atomic_without_cache
 
 LINE = Limit.Level.LINE
 VEIL = Limit.Level.VEIL
@@ -127,7 +128,7 @@ class Viewer:
             raise PermissionDenied
         if level not in Limit.Level.values:
             raise ValueError(f"Unknown level: {level!r}")
-        with transaction.atomic():
+        with atomic_without_cache():
             lock_campaign(self.campaign.pk)
             target = get_or_add_topic(self.campaign, name)
             _set_limit(self.campaign, self.user, target, level)
@@ -228,7 +229,7 @@ def _set_limit(campaign, user, target, level):
     if level is not None and level not in Limit.Level.values:
         raise ValueError(f"Unknown level: {level!r}")
     fields = _target_fields(campaign, target)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         if level is None:
             Limit.objects.filter(campaign=campaign, user=user, **fields).delete()
@@ -276,7 +277,7 @@ def forget_former_participant(campaign_id, user_id):
     )
     if takes_part:
         return
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign_id)
         _count, deleted = Limit.objects.filter(
             campaign_id=campaign_id, user_id=user_id

@@ -90,6 +90,7 @@ from apps.table_phasesix.cloning import clone_plot_table
 from apps.worlds.models import WikiPage
 from apps.worlds.shown import NO_VIEWER, Reader
 from apps.worlds.wiki_links import WikiLinks
+from phasesix.transactions import atomic_without_cache
 from phasesix.utils import archive_response
 
 
@@ -658,7 +659,8 @@ class XhrDeleteCampaignHomebrewView(CampaignHomebrewMixin, View):
         return self.render_confirmation()
 
     def post(self, request, *args, **kwargs):
-        with transaction.atomic():
+        # Who uses it is read after the lock, so not from the cache.
+        with atomic_without_cache():
             # Locked, so no character takes it up between the check and the delete.
             locked = (
                 self.model.objects.select_for_update().filter(pk=self.object.pk).first()
