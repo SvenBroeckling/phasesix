@@ -8,7 +8,12 @@ from apps.armory.models import CurrencyMap, CurrencyMapUnit
 from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.bare import create_bare_character
 from apps.characters.models import Character
-from apps.homebrew.models import exclude_homebrew
+from apps.homebrew.models import (
+    exclude_foreign_homebrew,
+    exclude_homebrew,
+    lore_plot_of,
+)
+from apps.pantheon.models import Entity
 from apps.rules.models import Extension, Lineage
 from apps.worlds.models import WikiPage
 
@@ -179,19 +184,49 @@ def check_source(source, extras=()):
         raise ValidationError(f"{source} can't be copied, {' and '.join(problems)}.")
 
 
+def check_entity(source, entity):
+    """Raise ``ValidationError`` if ``source`` couldn't have ``entity`` on the site:
+    the creation form offers the entities of the character's extensions, and only
+    with the pantheon."""
+    if "pantheon" not in source.extension_enabled:
+        raise ValidationError(
+            f"{source} doesn't have the extension Pantheon and so no entity."
+        )
+    usable = Entity.objects.for_extensions(source.extensions.all())
+    if not usable.filter(pk=entity.pk).exists():
+        raise ValidationError(
+            f"{entity} ({entity.pk}) is in none of the extensions of {source}."
+        )
+    # A game master's view: homebrew of its own still needs HOMEBREW (check_source).
+    usable = exclude_foreign_homebrew(
+        usable,
+        character=source,
+        campaign=source.pc_or_npc_campaign,
+        plot=lore_plot_of(source),
+        secrets=True,
+    )
+    if not usable.filter(pk=entity.pk).exists():
+        raise ValidationError(f"{entity} ({entity.pk}) is the homebrew of others.")
+
+
 @transaction.atomic
-def copy_as_original(source, page, extras=()):
+def copy_as_original(source, page, extras=(), entity=None):
     """Create the original of the person ``page`` is about as a fresh copy of the
     character ``source``, which may belong to a closed plot: the original's sheet is
     open to everyone who can read the page. It gets the page's name and has no text
     and image of its own. ``extras`` names what it takes along besides its values
-    (``EXTRAS``). ``page`` is locked by the caller or here."""
+    (``EXTRAS``). ``entity`` replaces the one of ``source`` before the copy exists,
+    so nothing public ever names the other one. ``page`` is locked by the caller or
+    here."""
     page = WikiPage.objects.select_for_update().get(pk=page.pk)
     if page.character_id is not None:
         raise ValidationError("The page has an original already.")
     # Changed below, but never saved. The lock keeps others from giving it homebrew
     # or a companion between the check and the copy.
     source = Character.objects.select_for_update().get(pk=source.pk)
+    if entity is not None:
+        check_entity(source, entity)
+        source.entity = entity
     check_source(source, extras)
     source.name = page.name
     source.description = None

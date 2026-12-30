@@ -2791,3 +2791,62 @@ class SavedTextsTests(TestCase):
         self.assertEqual(original.characteritem_set.get().charges_used, 0)
         for rows in ("characternote_set", "contact_set", "characterstatuseffect_set"):
             self.assertFalse(getattr(original, rows).exists())
+
+    def test_an_original_can_follow_another_entity(self):
+        from apps.pantheon.models import Entity, EntityCategory
+        from apps.rules.models import Extension
+
+        Character = type(self.person)
+        pantheon, elsewhere = (
+            Extension.objects.create(name_de=name, identifier=name)
+            for name in ("pantheon", "elsewhere")
+        )
+        demons = EntityCategory.objects.create(name_de="Dämonen")
+
+        def entity(name, extension=pantheon, **fields):
+            created = Entity.objects.create(name_de=name, category=demons, **fields)
+            created.extensions.add(extension)
+            return created
+
+        own, other = entity("Thzularn"), entity("Brahas")
+        self.person.entity = own
+        self.person.save()
+
+        def create(entity_id, *options):
+            return self.run_command(
+                "create_person_original",
+                self.person.slug,
+                "thyria",
+                self.file,
+                "--entity",
+                str(entity_id),
+                *options,
+            )
+
+        def refused(entity_id, message):
+            with (
+                self.subTest(message),
+                self.assertRaisesMessage(CommandError, message),
+            ):
+                create(entity_id)
+
+        refused(other.pk, "doesn't have the extension Pantheon")
+        self.person.extensions.add(pantheon)
+        refused(0, "There is no entity 0")
+        refused(entity("Fremd", elsewhere).pk, "none of the extensions")
+        foreign = entity("Hausgott", is_homebrew=True)
+        refused(foreign.pk, "homebrew of others")
+        mine = entity("Eigener", is_homebrew=True, homebrew_character=self.person)
+        refused(mine.pk, "it has homebrew: Eigener")
+        self.assertEqual(Character.objects.count(), 1)
+
+        self.assertIn("the same as the copied", create(own.pk, "--dry-run"))
+        before = self.state()
+        for options in (("--dry-run",), ()):
+            out = create(other.pk, *options)
+            self.assertIn(f"follows Brahas ({other.pk}), not the one of", out)
+            self.assertNotIn("Thzularn", out)
+        self.assertEqual(Character.objects.get(name="Thyria").entity, other)
+        self.assertNotIn("Brahas", Path(self.file).read_text())
+        self.restore()
+        self.assertEqual(self.state(), before)
