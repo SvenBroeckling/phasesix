@@ -672,7 +672,8 @@
 // The card's foot: the read link, and the plot's complexity and length on the right, quiet
 // (.plot-scope-line, plots/includes/_plot_scope.html). On a narrow card the two scope
 // items wrap within their corner instead of below the link.
-.chronicle-index-foot {
+.chronicle-index-foot,
+.wiki-page-index-foot {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -695,6 +696,15 @@
   color: var(--bs-secondary-color);
   font-size: 0.8rem;
   line-height: 1.4;
+}
+
+// A person's card: there are game values on their page, none of them here.
+.wiki-page-index-note {
+  padding: 1.1rem 1.25rem 1.25rem 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: end;
 }
 
 .chronicle-text > :last-child {

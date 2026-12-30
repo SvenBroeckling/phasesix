@@ -18212,6 +18212,14 @@ msgstr "Ohne eigene Kurzbeschreibung oder eigenes Bild zeigt der Gegner den Anfa
 msgid "Without a description or an image of its own, the entity shows the opening and the image of its wiki page."
 msgstr "Ohne eigene Beschreibung oder eigenes Bild zeigt die Gottheit den Anfang und das Bild ihrer Wikiseite."
 
+#: apps/worlds/templates/worlds/_wiki_page_index.html
+msgid "All persons"
+msgstr "Alle Personen"
+
+#: apps/worlds/templates/worlds/_wiki_page_index.html
+msgid "With game values"
+msgstr "Mit Spielwerten"
+
 #: apps/worlds/templates/worlds/_person_values.html
 msgid "Contains spoilers"
 msgstr "Enthält Spoiler"

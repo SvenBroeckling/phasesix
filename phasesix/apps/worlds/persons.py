@@ -1,11 +1,41 @@
-"""The game values of a person on their wiki page: a few of the original's."""
+"""The persons of a world: the list on the page the world names for it
+(``World.persons_page``), and the game values on a person's own page."""
 
 from types import SimpleNamespace
 
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
 from apps.campaigns.person_plots import may_copy_person, person_original
+from apps.characters.character_objects import name_order
+from apps.worlds.models import WikiPage
+from apps.worlds.shown import as_markdown, excerpt
+
+
+def listed_persons(page):
+    """The persons ``page`` lists: if it is its world's ``persons_page``, the
+    other active pages of the world that are about a person or have an original,
+    by their shown name, else none. Who may view the page may view them, and
+    the sheet of an original too.
+
+    Each has its ``opening``, without pictures: one within the text would cost
+    a query and a thumbnail per card.
+    """
+    world = page.world
+    if world.persons_page_id != page.pk:
+        return []
+    persons = list(
+        WikiPage.objects.filter(world=world, is_active=True)
+        .filter(Q(is_person=True) | Q(character__isnull=False))
+        .exclude(pk=page.pk)
+        .order_by(*name_order(WikiPage))
+    )
+    for person in persons:
+        # One instance for all: it remembers the slugs for the links in the openings.
+        person.world = world
+        person.opening = as_markdown(excerpt(person.text).linked)
+    return persons
 
 
 def main_values(original):

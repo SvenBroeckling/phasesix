@@ -44,7 +44,7 @@ from apps.worlds.forms import (
 )
 from apps.worlds.models import WikiPage, World
 from apps.worlds.opengraph import wiki_page_opengraph, world_opengraph
-from apps.worlds.persons import person_values
+from apps.worlds.persons import listed_persons, person_values
 
 
 class WorldListView(ListView):
@@ -318,6 +318,11 @@ class WikiPageDetailView(VisibleMixin, DetailView):
         ).viewable_campaign_ids(self.request.user)
         context["opengraph"] = wiki_page_opengraph(self.object)
         context["person"] = person_values(self.object, self.request.user)
+        context["persons"] = persons = listed_persons(self.object)
+        # A person below the list's page is on the list already.
+        context["subpages"] = self.object.wikipage_set.with_world().exclude(
+            pk__in=[person.pk for person in persons]
+        )
         return context
 
 
