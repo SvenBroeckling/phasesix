@@ -13,13 +13,19 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.characters.models.character import IS_ORIGINAL
 from apps.forum.models import Board, Post, Thread
 from apps.plots.chronicle import library_plots
 from apps.plots.models import Plot
 from apps.portal.models import Profile
-from apps.search.providers.content import first_paragraph
+from apps.search.providers.content import (
+    first_paragraph,
+    shows_pages,
+    visible_pages,
+)
 from apps.search.registry import Provider, register
 from apps.worlds.models import World
+from apps.worlds.shown import NO_VIEWER
 from phasesix.utils import plain_text
 
 
@@ -31,32 +37,40 @@ def world_of_extensions(extension_ids):
 @register
 class CharacterProvider(Provider):
     """Player characters (every sheet is public) and plot NPCs (only for those
-    who may edit them, ``Character.may_view_sheet``). The index never names a
-    character's campaign: a participants-only campaign stays unnamed."""
+    who may edit them, ``Character.may_view_sheet``) and the originals of the
+    wiki pages (for who finds the page). The index never names a character's
+    campaign: a participants-only campaign stays unnamed."""
 
     kind = "character"
     model = Character
     label = _("Character")
     label_plural = _("Characters")
     icon = "gi-delapouite-person"
+    related = shows_pages(Character)
 
     def index_queryset(self):
-        # Characters without an account are deleted daily: not worth finding.
+        # Visitors' characters are deleted daily: not worth finding.
         return (
-            Character.objects.filter(created_by__isnull=False)
-            .select_related("lineage")
+            Character.objects.filter(Q(created_by__isnull=False) | IS_ORIGINAL)
+            .select_related("lineage", "wiki_page__world")
             .prefetch_related("extensions")
         )
 
     def document(self, character):
+        text = character.shown_text(NO_VIEWER).plain
+        pictured = character.shown_image_owner(NO_VIEWER)
         return {
             "title": character.name,
-            "lead": first_paragraph(character.description),
-            "body": plain_text(character.description),
+            "lead": first_paragraph(text),
+            "body": plain_text(text),
             "context": str(character.lineage or ""),
             "url": character.get_absolute_url(),
-            "image": character.image,
-            "world": getattr(
+            "image": pictured.image if pictured else "",
+            # An original is listed under its wiki page, a copy on its own.
+            "twin_page": character.wiki_page_id if character.is_original else None,
+            "world": character.wiki_page.world_id
+            if character.is_original
+            else getattr(
                 world_of_extensions(
                     [extension.pk for extension in character.extensions.all()]
                 ),
@@ -66,15 +80,16 @@ class CharacterProvider(Provider):
         }
 
     def visible(self, user, world):
-        player_characters = Q(plot__isnull=True) | Q(campaign__isnull=False)
+        public = (Q(plot__isnull=True) | Q(campaign__isnull=False)) & ~IS_ORIGINAL
+        public |= IS_ORIGINAL & Q(wiki_page__in=visible_pages(user))
         if not user.is_authenticated:
-            return Character.objects.filter(player_characters)
+            return Character.objects.filter(public)
         # A plot NPC: its creator, the game master of the plot's campaign and,
         # for a plot without a campaign (a master's), staff (Plot.may_edit).
         npcs = Q(created_by=user) | Q(plot__campaign__created_by=user)
         if user.is_staff:
-            npcs |= Q(plot__campaign__isnull=True)
-        return Character.objects.filter(player_characters | npcs)
+            npcs |= Q(plot__isnull=False, plot__campaign__isnull=True)
+        return Character.objects.filter(public | npcs)
 
     def owned(self, user):
         return Character.objects.filter(

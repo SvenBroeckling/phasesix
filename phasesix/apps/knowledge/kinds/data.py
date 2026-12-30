@@ -58,10 +58,17 @@ from apps.knowledge.kinds.plots import (
     joined,
     variant_names,
 )
-from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_worlds
+from apps.knowledge.kinds.world import (
+    image_prompt_path,
+    original_path,
+    page_path,
+    readable_pages,
+    readable_worlds,
+)
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.worlds import resolve
+from apps.worlds.shown import Reader, inherited_text_matches
 from apps.worlds.wiki_links import WikiLinks, ordered_worlds
 
 PROMPT_NOTES = """\
@@ -87,6 +94,12 @@ without it the gear is free. Health, arcana, stress and other counters stay \
 on the sheet; only a Sternlos character's civic score (frontmatter \
 `civic_score`, with the world extension project2070) can be written in its \
 document.
+
+The original of a person of a world's wiki (`is_original`) belongs to its \
+`wiki_page`: who may edit the page edits it, and nobody plays it. Its counters \
+are refused, `civic_score` too. Create one in the world's list of persons \
+(/worlds/<world>/persons/index.md). A copy has the same `wiki_page` and names \
+its `original`; changing one leaves the other as it is.
 
 A plot's predefined characters wait for players to pick one when they \
 join; `is_pregen` in a plot character's document turns a plot NPC into one \
@@ -137,12 +150,31 @@ def _world_ref(extensions, user):
     return link("world", world=worlds[0].slug) if worlds else None
 
 
-def _wiki_link_paths(extensions, user, *texts):
+def _wiki_link_paths(extensions, user, *texts, page=None):
     """The paths of the wiki pages that ``[[slug|Label]]`` links in ``texts``
     name, across the object's worlds, the first world with the page winning
-    (``apps.worlds.wiki_links``); None without any."""
-    pages = WikiLinks(worlds=_object_worlds(extensions, user)).linked_pages(*texts)
+    (``apps.worlds.wiki_links``); None without any. ``page`` is the wiki page
+    a text is inherited from: its links resolve in its own world first."""
+    worlds = _object_worlds(extensions, user)
+    if page is not None:
+        worlds = [page.world, *worlds]
+    pages = WikiLinks(worlds=worlds).linked_pages(*texts)
     return [page_path(page) for page in pages] or None
+
+
+def inherited_values(obj, user):
+    """``(text, image owner, inherited)``: what ``obj`` shows ``user`` of its own
+    or its wiki page (``apps.worlds.shown``). ``inherited`` is the frontmatter
+    value that names the fields that show the page's, with its path; None
+    without any."""
+    reader = Reader(user)
+    text, pictured = obj.shown_text(reader), obj.shown_image_owner(reader)
+    inherited = {}
+    if text.page is not None:
+        inherited[obj.shown_text_field] = page_path(text.page)
+    if pictured is not None and pictured is not obj:
+        inherited["image"] = page_path(pictured)
+    return text, pictured, inherited or None
 
 
 def _plot_ref(plot, user):
@@ -212,7 +244,9 @@ def listed_characters(user):
 def character_entry(character, viewable_campaign_ids=frozenset()):
     """The character's index entry; it names the campaign only when its id is in
     ``viewable_campaign_ids`` (``CharacterQuerySet.viewable_campaign_ids``)."""
-    if character.is_plot_npc:
+    if character.is_original:
+        kind = "original of a wiki page"
+    elif character.is_plot_npc:
         kind = "NPC"
     elif character.is_unclaimed_pregen:
         kind = "predefined character"
@@ -223,6 +257,22 @@ def character_entry(character, viewable_campaign_ids=frozenset()):
     if campaign and campaign.pk in viewable_campaign_ids:
         description += f" in {campaign.name}"
     return Entry(link("character", slug=character.slug), character.name, description)
+
+
+def person_refs(character, user):
+    """The frontmatter that tells an original from its copies: ``is_original``,
+    the ``wiki_page`` and, for a copy, the page's ``original``. Of a copy only
+    who may edit it learns the page: it may be a figure in disguise."""
+    refs = {"is_original": character.is_original}
+    if character.wiki_page_id is None or not character.may_edit(user):
+        if not character.is_original:
+            return refs
+    page = readable_pages(user).filter(pk=character.wiki_page_id).first()
+    if page is not None:
+        refs["wiki_page"] = page_path(page)
+        if not character.is_original:
+            refs["original"] = original_path(page, user)
+    return refs
 
 
 def readable_character(user, slug):
@@ -406,7 +456,9 @@ class CharacterDoc(Doc):
 
     fields = {
         "name": "The character's name.",
-        "description": "Appearance, background and personality, as Markdown.",
+        "description": "Appearance, background and personality, as Markdown. "
+        "Named in `inherited`, it is empty and the document shows the opening of "
+        "the wiki page: change it there, don't copy it here.",
         "pronoun": "The id of the character's pronouns.",
         **BODY_FIELDS,
         "date_of_birth": "The date of birth as text, at most 40 characters, or null.",
@@ -424,8 +476,12 @@ class CharacterDoc(Doc):
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
         fields = self.field_hints() if editable else {}
+        text, pictured, inherited = inherited_values(character, self.user)
+        if inherited and not editable:
+            # The path would tell who a figure in disguise is.
+            inherited = list(inherited)
         civic = has_civic_score(character)
-        if editable and civic:
+        if editable and civic and not character.is_original:
             fields["civic_score"] = CIVIC_SCORE_HINT
         if editable and character.may_choose_variant:
             variants = character.variants_on_offer(self.user)
@@ -449,7 +505,7 @@ class CharacterDoc(Doc):
         )
         body = "\n\n".join(
             [
-                character.description or "",
+                text.linked,
                 "## Game values\n\n"
                 f"Change the {relations} through their lists linked in the "
                 "frontmatter; the other values are read-only"
@@ -470,7 +526,11 @@ class CharacterDoc(Doc):
             resource=character.get_absolute_url(),
             editable=editable,
             fields=fields,
-            **_images(character, character.may_edit(self.user)),
+            **{
+                **_images(character, character.may_edit(self.user)),
+                "image": image_url(pictured.image) if pictured else None,
+            },
+            inherited=inherited,
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
@@ -482,6 +542,7 @@ class CharacterDoc(Doc):
             size=character.size,
             weight=character.weight,
             date_of_birth=character.date_of_birth,
+            **person_refs(character, self.user),
             is_npc=character.is_plot_npc,
             is_pregen=character.is_pregen,
             civic_score=character.civic_score if civic else None,
@@ -678,12 +739,15 @@ def readable_foe(user, slug):
     raise Http404("No such foe.")
 
 
-def foe_entry(foe):
-    """A foe's row: its role and tier (``foe_tags``), then its description."""
+def foe_entry(foe, reader):
+    """A foe's row for ``reader`` (``apps.worlds.shown``): its role and tier
+    (``foe_tags``), then the description it shows."""
     return Entry(
         link("foe", slug=foe.slug),
         foe.name,
-        _with_visibility(foe, joined(foe_tags(foe), _short(foe.short_description))),
+        _with_visibility(
+            foe, joined(foe_tags(foe), _short(foe.shown_text(reader).plain))
+        ),
     )
 
 
@@ -789,15 +853,16 @@ def free_pregens(plot, user):
     player has taken; a sheet ``user`` may not open is named without a path."""
     if plot is None:
         return []
+    reader = Reader(user)
     return [
         Entry(
             link("character", slug=pregen.slug)
             if pregen.may_view_sheet(user)
             else None,
             pregen.name,
-            _short(pregen.description, 100),
+            _short(pregen.shown_text(reader).plain, 100),
         )
-        for pregen in plot.pregens().order_by("name")
+        for pregen in plot.pregens().with_wiki_page().order_by("name")
     ]
 
 
@@ -923,6 +988,7 @@ def search_data(ctx, query):
     then matches in the description.
     """
     user = ctx.user
+    reader = Reader(user)
     characters = listed_characters(user).select_related(
         "lineage", "campaign", "plot__campaign"
     )
@@ -936,12 +1002,17 @@ def search_data(ctx, query):
         ),
         (participated_campaigns(user), ["name"], ["abstract"], campaign_entry),
         (
-            visible_foes(user),
+            visible_foes(user).select_related("wiki_page__world"),
             ["name_de", "name_en"],
             ["short_description_de", "short_description_en"],
-            foe_entry,
+            lambda foe: foe_entry(foe, reader),
         ),
     ]
+    # Those that show a wiki page's text with ``query`` in it.
+    inherited = {
+        model: Q(pk__in=inherited_text_matches(model, query, reader))
+        for model in (Character, Foe)
+    }
     for queryset, names, _texts, entry in kinds:
         starts = _any(names, "istartswith", query)
         matches = (
@@ -952,7 +1023,9 @@ def search_data(ctx, query):
         yield from map(entry, matches[:SEARCH_LIMIT])
     for queryset, names, texts, entry in kinds:
         matches = (
-            queryset.filter(_any(texts, "icontains", query))
+            queryset.filter(
+                _any(texts, "icontains", query) | inherited.get(queryset.model, Q())
+            )
             .exclude(_any(names, "icontains", query))
             .order_by(names[0])
         )

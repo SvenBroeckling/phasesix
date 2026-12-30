@@ -15,6 +15,7 @@ from apps.portal.navigation import (
     main_nav_section,
     material_tab_state,
 )
+from apps.rules.templatetags.rules_extras import shown_image
 
 register = Library()
 
@@ -168,7 +169,15 @@ def focal_source_url(obj, field_name, tag, geometry, unset=None):
     ).url
 
 
-@register.simple_tag
+@register.simple_tag(takes_context=True, name="image_url")
+def image_url_tag(context, obj, geometry="100x100", crop="center"):
+    """The URL of the picture ``obj`` shows the reader of this page: its own, else
+    the one of its wiki page (``rules_extras.shown_image``), else a silhouette."""
+    if hasattr(obj, "shown_image_owner"):
+        obj = shown_image(context, obj) or obj
+    return image_url(obj, geometry, crop)
+
+
 def image_url(obj, geometry="100x100", crop="center"):
     if hasattr(obj, "get_image_url"):
         if hasattr(obj, "get_image_crop") and getattr(obj, "image", None):

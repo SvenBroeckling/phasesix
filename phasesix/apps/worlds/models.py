@@ -4,7 +4,8 @@ import secrets
 import reversion
 from django.apps import apps
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
 from django.db.models import Count, Prefetch, Q
 from django.templatetags.static import static
 from django.urls import reverse
@@ -265,6 +266,16 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     ordering = models.IntegerField(_("ordering"), default=100)
 
+    persons_page = models.ForeignKey(
+        "worlds.WikiPage",
+        verbose_name=_("persons page"),
+        help_text=_("The wiki page of this world that lists its persons."),
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="persons_page_of",
+    )
+
     class Meta:
         ordering = ("ordering",)
         translate = (
@@ -282,6 +293,22 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
+
+    def save(self, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "persons_page" in update_fields:
+            self.check_persons_page()
+        super().save(**kwargs)
+
+    def clean(self):
+        super().clean()
+        self.check_persons_page()
+
+    def check_persons_page(self):
+        if self.persons_page_id and self.persons_page.world_id != self.pk:
+            raise ValidationError(
+                {"persons_page": _("The persons page must be a page of this world.")}
+            )
 
     def author_list(self):
         """Its creator and its members, with their profiles: the world page's
@@ -482,6 +509,27 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         null=True,
     )
 
+    is_person = models.BooleanField(
+        _("is a person"),
+        default=False,
+        db_default=False,
+        help_text=_("The page is about a person. It needs no character for that."),
+    )
+    # The person's original (``Character.is_original``), at most one per page.
+    # Protected: it goes with its page, never on its own.
+    character = models.OneToOneField(
+        "characters.Character",
+        verbose_name=_("character"),
+        help_text=_(
+            "The original of the person: a character with this wiki page, but "
+            "without a creator, a campaign and a plot."
+        ),
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="original_of",
+    )
+
     is_active = models.BooleanField(_("is active"), default=True)
     ordering = models.IntegerField(_("ordering"), default=100)
 
@@ -520,10 +568,133 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             kwargs={"world_slug": self.world.slug, "slug": self.slug},
         )
 
+    #: ``former_original``: the page's old original is deleted.
+    DELETE = "delete"
+    #: What happens to the old original when a save changes ``character``:
+    #: ``DELETE``, or the user who takes it as a character of their own. Without
+    #: it such a save is refused, so nobody loses an original by accident.
+    former_original = None
+
     def save(self, **kwargs):
         if not self.slug:
             unique_slugify(self, str(self.name_de))
-        super().save(**kwargs)
+        update_fields = kwargs.get("update_fields")
+        saves_character = update_fields is None or bool(
+            {"character", "character_id"}.intersection(update_fields)
+        )
+        if not saves_character:
+            super().save(**kwargs)
+            return
+        self.check_character()
+        former = self.check_former_original()
+        with transaction.atomic():
+            super().save(**kwargs)
+            if former is not None:
+                self._settle_former_original(former)
+        self.former_original = None
+
+    def clean(self):
+        super().clean()
+        self.check_character()
+        self.check_former_original()
+        self.check_deactivation()
+        if (
+            self.pk
+            and self.world_id
+            and self.persons_page_of.exclude(pk=self.world_id).exists()
+        ):
+            raise ValidationError(
+                {"world": _("This page lists the persons of its present world.")}
+            )
+
+    def check_character(self):
+        """The linked character is the original of this very page."""
+        if self.character_id is None:
+            return
+        character = self.character
+        if not character.is_original or character.wiki_page_id != self.pk:
+            raise ValidationError(
+                {
+                    "character": _(
+                        "The original needs this wiki page and may have no creator, "
+                        "no campaign and no plot."
+                    )
+                }
+            )
+
+    def set_original(self, character, former=DELETE):
+        """Make ``character`` (or None) the page's original and save that. The old
+        one is deleted, or ``former``, a user, takes it as a character of their
+        own: it keeps its text and image and loses the page, and like any
+        character its sheet is public, even if the world is private. Code that
+        works for no user can only delete it."""
+        self.character = character
+        self.former_original = former
+        self.save(update_fields=["character", "modified_at"])
+
+    def check_former_original(self):
+        """The original this page has in the database if a save would replace it,
+        else None. Replacing it needs a decision (``former_original``)."""
+        if self.pk is None:
+            return None
+        Character = apps.get_model("characters", "Character")
+        former = (
+            Character.objects.filter(original_of=self.pk)
+            .exclude(pk=self.character_id)
+            .first()
+        )
+        if former is not None and self.former_original is None:
+            raise ValidationError(
+                {
+                    "character": _(
+                        "The page has another original. Decide whether it is "
+                        "deleted or becomes a character of its own."
+                    )
+                }
+            )
+        return former
+
+    def _settle_former_original(self, former):
+        if self.former_original == self.DELETE:
+            former.delete()
+        else:
+            former.created_by = self.former_original
+            # Whoever decides this knows that everybody can see the sheet.
+            former.leave_page(publish=True)
+            former.save()
+
+    def check_deactivation(self):
+        """A page others show the text or image of stays active. A world may go
+        inactive: then nobody sees its pages, and the texts come back with it."""
+        from apps.worlds.wiki_page_links import linked_objects, names_of
+
+        if (
+            self.is_active
+            or self.pk is None
+            or not WikiPage.objects.filter(pk=self.pk, is_active=True).exists()
+        ):
+            return
+        # The page as it would be if it stayed active.
+        self.is_active = True
+        try:
+            showing = [
+                obj
+                for objects in linked_objects([self.pk])
+                for obj in objects
+                if obj.inherits_from(self)
+            ]
+        finally:
+            self.is_active = False
+        if showing:
+            raise ValidationError(
+                {
+                    "is_active": _(
+                        "The page has to stay active, because others show its text "
+                        "or image: %(names)s. Release its links first."
+                    )
+                    % {"names": names_of(showing)}
+                }
+            )
 
     def may_edit(self, user):
         """Who may edit the world edits its pages."""

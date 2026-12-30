@@ -1,4 +1,4 @@
-{% load i18n characters_extras %}
+{% load i18n characters_extras rules_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -14,7 +14,8 @@
     </div>
     {% if object.entity %}
       <div class="sidebar-hero-image">
-        {% if object.entity.image %}<img src="{{ object.entity.image.url }}" alt="">{% endif %}
+        {% shown_image object.entity as pictured %}
+        {% if pictured %}<img src="{{ pictured.image.url }}" alt="">{% endif %}
         <span>
           {% if object.entity.wiki_page %}<a href="{{ object.entity.wiki_page.get_absolute_url }}">{{ object.entity }}</a>{% else %}{{ object.entity }}{% endif %}
         </span>
@@ -22,7 +23,7 @@
     {% endif %}
   </div>
 
-  {% if may_edit %}
+  {% if may_count %}
     <div class="sidebar-actions">
       {% with events="refresh-character-pantheon,sidebar-right-refresh" %}
         {% if object.is_priest %}

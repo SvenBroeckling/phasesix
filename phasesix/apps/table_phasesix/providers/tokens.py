@@ -50,6 +50,7 @@ from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.table_phasesix import bridge
+from apps.worlds.shown import NO_VIEWER, Reader, shown_image_owner
 
 PROVIDER_ID = bridge.PROVIDER_ID
 
@@ -244,26 +245,31 @@ def shows_civic(scope):
 # -- what a source looks like -----------------------------------------------------------
 
 
-def token_image_url(obj, geometry=TOKEN_IMAGE_GEOMETRY):
-    """Thumbnail URL of the record's own image, or None. The models' ``get_image_url``
-    falls back to a silhouette; the table shows its own fallback instead."""
-    if not obj.image:
-        return None
-    return obj.get_image_url(geometry=geometry)
+def table_reader(scope):
+    """Who sees what a table shows, for the pictures its records take from their wiki
+    pages (``apps.worlds.shown``). Everyone at the table gets the same picture, so only
+    pages count that all of them may open: those of public worlds and of the campaign's
+    own world."""
+    return Reader(NO_VIEWER, campaign=scope.campaign)
 
 
-def portrait_url(obj):
-    """URL of the record's whole image (at most 1600 px, never enlarged), or None."""
+def token_image_url(obj, reader=NO_VIEWER, geometry=TOKEN_IMAGE_GEOMETRY):
+    """Thumbnail URL of the image the record shows (its own, a pet's foe's or that of
+    the wiki page), or None. The models' ``get_image_url`` falls back to a silhouette;
+    the table shows its own fallback instead."""
+    owner = shown_image_owner(obj, reader)
+    return None if owner is None else owner.get_image_url(geometry=geometry)
+
+
+def portrait_url(obj, reader=NO_VIEWER):
+    """URL of the whole image the record shows (at most 1600 px, never enlarged), or
+    None."""
     from sorl.thumbnail import get_thumbnail
 
-    if not obj.image:
+    owner = shown_image_owner(obj, reader)
+    if owner is None:
         return None
-    return get_thumbnail(obj.image, PORTRAIT_GEOMETRY, upscale=False, quality=90).url
-
-
-def pet_image_owner(pet):
-    """The pet itself if it has an image, else its foe."""
-    return pet if pet.image else pet.foe
+    return get_thumbnail(owner.image, PORTRAIT_GEOMETRY, upscale=False, quality=90).url
 
 
 def vehicle_name(vehicle):
@@ -656,21 +662,22 @@ class PhaseSixTokens:
     def _records(self, scope, picker_kind):
         """The records of one picker kind, with what their line needs."""
         if picker_kind == KIND_CHARACTER:
-            return player_characters(scope)
+            return player_characters(scope).select_related("wiki_page__world")
         if picker_kind == KIND_NPC:
-            return npcs(scope)
+            return npcs(scope).select_related("wiki_page__world")
         if picker_kind == KIND_PET:
-            return pets(scope).select_related("foe", "character")
+            return pets(scope).select_related("foe__wiki_page__world", "character")
         if picker_kind == KIND_VEHICLE:
             return vehicles(scope).select_related("vehicle__type", "character")
         if picker_kind == KIND_PLOT_FOE:
-            return plot_foes(scope).select_related("type")
+            return plot_foes(scope).select_related("type", "wiki_page__world")
         if picker_kind == KIND_WORLD_FOE:
-            return world_foes(scope).select_related("type")
+            return world_foes(scope).select_related("type", "wiki_page__world")
         return None
 
     def list(self, table, user, query, kind, filters):
         scope = bridge.scope_of(table)
+        reader = table_reader(scope)
         offered = [k.id for k in self.kinds(table)]
         query = (query or "").strip()
         entries = []
@@ -684,18 +691,18 @@ class PhaseSixTokens:
                 records = records.filter(SEARCH[picker_kind](query))
             order = ORDER.get(picker_kind, (get_real_fieldname("name"), "pk"))
             entries += [
-                self._entry(picker_kind, record)
+                self._entry(picker_kind, record, reader)
                 for record in records.order_by(*order)[:MAX_ENTRIES]
             ]
         return entries
 
     @staticmethod
-    def _entry(picker_kind, record):
+    def _entry(picker_kind, record, reader):
         if picker_kind in FOE_KINDS:
             return SourceEntry(
                 ref=ref_of(record),
                 name=record.name,
-                image_url=token_image_url(record),
+                image_url=token_image_url(record, reader),
                 group=picker_kind,
                 type=record.type.name,
                 badges=foe_badges(record),
@@ -705,7 +712,7 @@ class PhaseSixTokens:
             return SourceEntry(
                 ref=ref_of(record),
                 name=str(record),
-                image_url=token_image_url(pet_image_owner(record)),
+                image_url=token_image_url(record, reader),
                 group=picker_kind,
                 detail=record.character.name,
                 health=(record.health, record.max_health),
@@ -722,7 +729,7 @@ class PhaseSixTokens:
         return SourceEntry(
             ref=ref_of(record),
             name=record.name,
-            image_url=token_image_url(record),
+            image_url=token_image_url(record, reader),
             group=picker_kind,
         )
 
@@ -742,14 +749,19 @@ class PhaseSixTokens:
             # One query for both picker kinds; the record tells which one it is.
             character = (
                 (player_characters(scope) | npcs(scope))
-                .select_related("lineage")
+                .select_related("lineage", "wiki_page__world")
                 .filter(pk=pk)
                 .first()
             )
             if character is not None:
                 return character_kind(character, scope), character
         elif ref.kind == REF_PET:
-            pet = pets(scope).select_related("foe", "character").filter(pk=pk).first()
+            pet = (
+                pets(scope)
+                .select_related("foe__wiki_page__world", "character")
+                .filter(pk=pk)
+                .first()
+            )
             if pet is not None:
                 return KIND_PET, pet
         elif ref.kind == REF_VEHICLE:
@@ -762,7 +774,12 @@ class PhaseSixTokens:
             if vehicle is not None:
                 return KIND_VEHICLE, vehicle
         elif ref.kind == REF_FOE:
-            foe = campaign_foes(scope, with_hidden=True).filter(pk=pk).first()
+            foe = (
+                campaign_foes(scope, with_hidden=True)
+                .select_related("wiki_page__world")
+                .filter(pk=pk)
+                .first()
+            )
             if foe is not None:
                 in_plot = plot_foes(scope).filter(pk=pk).exists()
                 return (KIND_PLOT_FOE if in_plot else KIND_WORLD_FOE), foe
@@ -775,6 +792,7 @@ class PhaseSixTokens:
         # creates or copies a token and ``initiative`` only for the combat, so a table's
         # state and its shapes skip the health breakdown and the attributes.
         fields = {}
+        reader = table_reader(scope)
         if picker_kind in (KIND_CHARACTER, KIND_NPC):
             mirrored = values_for_table(
                 table, dict.fromkeys(CHARACTER_KEYS), scope
@@ -782,7 +800,7 @@ class PhaseSixTokens:
             owner = record.created_by_id if is_player_character(record, scope) else None
             fields = {
                 "name": record.name,
-                "image_url": token_image_url(record),
+                "image_url": token_image_url(record, reader),
                 "mirrored_keys": tuple(mirrored),
                 "owner_user_ids": (owner,) if owner else (),
                 "frame_user_id": owner,
@@ -795,7 +813,7 @@ class PhaseSixTokens:
             )
             fields = {
                 "name": str(record),
-                "image_url": token_image_url(pet_image_owner(record)),
+                "image_url": token_image_url(record, reader),
                 "mirrored_keys": PET_KEYS,
                 "owner_user_ids": (owner,) if owner else (),
                 "frame_user_id": owner,
@@ -820,7 +838,7 @@ class PhaseSixTokens:
         else:
             fields = {
                 "name": record.name,
-                "image_url": token_image_url(record),
+                "image_url": token_image_url(record, reader),
                 "reveals_fog": False,
             }
         return SourceRecord(ref=ref, **fields)
@@ -845,15 +863,14 @@ class PhaseSixTokens:
 
     def image(self, table, ref, user, size):
         """The source's whole picture. The core shows it only to whoever sees the token."""
+        scope = bridge.scope_of(table)
         try:
-            picker_kind, record = self._get(bridge.scope_of(table), ref)
+            picker_kind, record = self._get(scope, ref)
         except LookupError:
             return None
-        if picker_kind == KIND_PET:
-            record = pet_image_owner(record)
-        elif picker_kind == KIND_VEHICLE:
+        if picker_kind == KIND_VEHICLE:
             record = record.vehicle
-        return portrait_url(record)
+        return portrait_url(record, table_reader(scope))
 
     def apply_token_patch(self, token, patch):
         """A pet token's health is its pet's: written to the ``CharacterFoe`` (within 0 and

@@ -55,13 +55,19 @@ from apps.knowledge.kinds.data import (
     _world_ref,
     flag_decides,
     foe_entry,
+    inherited_values,
     readable_foe,
     visibility_values,
     visible_foes,
     write_visibility,
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
-from apps.knowledge.kinds.world import readable_extensions, untranslated
+from apps.knowledge.kinds.world import (
+    page_path,
+    readable_extensions,
+    readable_pages,
+    untranslated,
+)
 from apps.plots.models import PlotElementFoe
 from apps.rules.models import (
     Extension,
@@ -73,6 +79,7 @@ from apps.rules.models import (
     FoeType,
     _sorted_names,
 )
+from apps.worlds.shown import Reader
 
 PROMPT_NOTES = """\
 Foes: the world's foes (/worlds/<slug>/foes/) are shared rules content. Every \
@@ -93,7 +100,10 @@ foes are its plot lore: create them by writing to /plots/<id>/foes/. As \
 superuser, create a world's canon foe by writing to /worlds/<slug>/foes/, and \
 one of the core, a genre extension or an epoch by writing to \
 /extensions/<identifier>/foes/ (/extensions/index.md lists them); set a canon \
-foe's `extensions` in its document."""
+foe's `extensions` and its `wiki_page` in its document. A foe without a \
+description or image of its own shows those of its wiki page. The frontmatter \
+`inherited` then names the fields and the page. Change such a text on the \
+wiki page and don't copy it into the foe."""
 
 ROLE_HINT = (
     "The foe's role in an encounter: minion (weak, comes in numbers), horde "
@@ -107,7 +117,8 @@ ROLE_HINT = (
 PROTECTIONS_AVAILABLE = "/foes/protections/available.md"
 FOE_FIELDS = {
     "name": "The foe's name.",
-    "short_description": "What the foe is and how it fights, as Markdown.",
+    "short_description": "What the foe is and how it fights, as Markdown. "
+    "While it is empty, the foe shows the opening of its wiki page.",
     "type": "The foe type, by name or id.",
     "health": "Health, 1 to 1000.",
     "movement": "Movement, 0 to 100.",
@@ -144,6 +155,14 @@ EXTENSIONS_FIELD = {
     "to, a list of identifiers from /extensions/index.md (at least one); "
     "replaces the current ones. Homebrew takes them from its campaign or "
     "master plot.",
+}
+WIKI_PAGE_FIELD = {
+    "wiki_page": "Superuser, canon foes only: the wiki page about the foe, by "
+    "path (/worlds/<slug>/wiki/<slug>.md) or slug; null removes the link "
+    "and writes the text and image the foe showed into it, unless the page is "
+    "in a private or inactive world. A page "
+    "has at most one foe and shows its values. While short_description or the "
+    "image is empty, the foe shows the opening or the image of the page.",
 }
 FOE_TRANSLATED = ("name", "short_description", "motives_and_tactics")
 # (minimum, maximum); dexterity and an action's skill are rolled as that many d6.
@@ -205,7 +224,8 @@ may_write = may_write_homebrew
 
 
 def may_set_extensions(foe, user):
-    """Only a superuser sets the extensions, and only of a canon foe."""
+    """Only a superuser sets the extensions and the wiki page, and only of a
+    canon foe: the wiki page shows the foe's values to all its readers."""
     return user.is_superuser and not foe.is_homebrew
 
 
@@ -293,6 +313,28 @@ def _extensions(foe, value, user):
     return list(extensions.values())
 
 
+def _wiki_page(foe, value, user):
+    """The wiki page ``value`` names by path or slug, if ``user`` may set it."""
+    if not may_set_extensions(foe, user):
+        raise PermissionDenied(
+            "wiki_page: only a superuser links a wiki page, and only to a canon foe."
+        )
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("wiki_page: expected a path, a slug or null")
+    slug = value.strip().rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
+    page = readable_pages(user).filter(slug=slug).first()
+    if page is None:
+        raise ValidationError(f"wiki_page: no wiki page '{value}'")
+    other = Foe.objects.filter(wiki_page=page).exclude(pk=foe.pk).first()
+    if other is not None:
+        raise ValidationError(
+            f"wiki_page: {page_path(page)} already belongs to {link('foe', slug=other.slug)}"
+        )
+    return page
+
+
 def _protections(value):
     """``[(ProtectionType, value)]`` from the ``protections`` field."""
     if not isinstance(value, list):
@@ -333,13 +375,17 @@ def _assign_foe(foe, fields, user):
     """
     fields = dict(fields)
     special = {
-        name: fields.pop(name) for name in ("type", *RELATION_FIELDS) if name in fields
+        name: fields.pop(name)
+        for name in ("type", "wiki_page", *RELATION_FIELDS)
+        if name in fields
     }
     check_values(fields, FOE_RANGES)
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
     _check_group_size(foe, fields)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
+    if "wiki_page" in special:
+        foe.wiki_page = _wiki_page(foe, special["wiki_page"], user)
     relations = {
         name: _choices(FoeResistanceOrWeakness.objects.all(), special[name], name)
         for name in ("resistances", "weaknesses")
@@ -401,7 +447,7 @@ def foe_fields(foe=None, user=None):
         "weaknesses": _choice_hint(FOE_FIELDS["weaknesses"], kinds),
     }
     if foe is not None and may_set_extensions(foe, user):
-        fields |= EXTENSIONS_FIELD
+        fields |= EXTENSIONS_FIELD | WIKI_PAGE_FIELD
     return fields
 
 
@@ -473,6 +519,14 @@ def visibility_fields(obj, user, fields):
     return fields
 
 
+def _foe_entries(foes, user):
+    reader = Reader(user)
+    foes = foes.select_related("wiki_page__world")
+    return sorted(
+        (foe_entry(foe, reader) for foe in foes), key=lambda e: e.title.lower()
+    )
+
+
 class FoeDoc(Doc):
     def read(self):
         foe = readable_foe(self.user, self.slug)
@@ -484,7 +538,8 @@ class FoeDoc(Doc):
         features = list(foe.foefeature_set.all())
         actions = foe.foeaction_set.order_by("pk")
         extensions = list(foe.extensions.all())
-        body = [foe.short_description or ""]
+        text, pictured, inherited = inherited_values(foe, self.user)
+        body = [text.linked]
         if foe.motives_and_tactics and shows_motives(foe, self.user, editable):
             body.append(f"## Motives and tactics\n\n{foe.motives_and_tactics}")
         body += [
@@ -499,14 +554,16 @@ class FoeDoc(Doc):
             "foe",
             foe.name,
             "\n\n".join(body),
-            description=_short(foe.short_description),
+            description=_short(text.plain),
             resource=site_url(foe, self.user),
             editable=bool(fields),
             fields=fields,
-            image=image_url(foe.image),
+            image=image_url(pictured.image) if pictured else None,
             image_slots=IMAGE_SLOTS if editable else None,
             lang=self.ctx.lang,
             untranslated=untranslated(foe, FOE_TRANSLATED) if editable else None,
+            wiki_page=self.wiki_page_path(foe),
+            inherited=inherited,
             foe_type=foe.type.name,
             role=foe.role or None,
             tier=foe.tier,
@@ -527,7 +584,7 @@ class FoeDoc(Doc):
                 .values_list("identifier", flat=True)
             ),
             world=_world_ref(extensions, self.user),
-            links=_wiki_link_paths(extensions, self.user, *body),
+            links=_wiki_link_paths(extensions, self.user, *body, page=text.page),
             is_homebrew=foe.is_homebrew,
             plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
             action_list=link("foe-actions", foe=foe.slug),
@@ -535,6 +592,11 @@ class FoeDoc(Doc):
             protection_kinds=PROTECTIONS_AVAILABLE if editable else None,
             **visibility_values(foe, self.user),
         )
+
+    def wiki_page_path(self, foe):
+        """The path of the foe's wiki page if the reader may read it."""
+        page = readable_pages(self.user).filter(pk=foe.wiki_page_id).first()
+        return page_path(page) if page is not None else None
 
     def write(self, fields):
         fields = dict(fields)
@@ -776,7 +838,7 @@ class CampaignFoesIndex(Doc):
         )
         if campaign.may_edit(self.user):
             foes = foes.with_player_visibility(campaign)
-        entries = sorted(map(foe_entry, foes), key=lambda e: e.title.lower())
+        entries = _foe_entries(foes, self.user)
         intro = (
             f"Homebrew foes of [{campaign.name}]"
             f"({link('campaign', slug=campaign.slug)})."
@@ -834,7 +896,7 @@ class PlotFoesIndex(LoreList):
     def read(self):
         plot = self.master()
         foes = Foe.objects.lore(plot)
-        entries = sorted(map(foe_entry, foes), key=lambda e: e.title.lower())
+        entries = _foe_entries(foes, self.user)
         intro = (
             f"Plot lore foes of [{plot.name}]({link('plot', plot=plot.pk)}): the "
             "master plot's own foes. Campaigns that adopt the plot get their "

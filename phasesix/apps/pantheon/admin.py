@@ -30,7 +30,11 @@ class EntityAdmin(ModelAdmin):
                     ("category", "alignment"),
                     ("wiki_page", "ordering"),
                     "extensions",
-                )
+                ),
+                "description": _(
+                    "Without a description or an image of its own, the entity shows "
+                    "the opening and the image of its wiki page."
+                ),
             },
         ),
         (

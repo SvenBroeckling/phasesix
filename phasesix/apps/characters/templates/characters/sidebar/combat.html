@@ -22,9 +22,9 @@
 
   {% if may_edit %}
     {% with quickness=object.attributes.quickness %}
-      {% if quickness or evasion_breakdown.total > 0 %}
+      {% if quickness and may_count or evasion_breakdown.total > 0 %}
         <div class="sidebar-actions">
-          {% if quickness %}
+          {% if quickness and may_count %}
             {% trans "Initiative" as initiative_header %}{% trans "Initiative (*Quickness*d6)" as initiative_description %}{% trans "Roll Initiative" as initiative_label %}
             {% include "characters/sidebar/_roll_button.html" with dice=quickness header=initiative_header description=initiative_description label=initiative_label save_to="initiative" character=object.id %}
           {% endif %}

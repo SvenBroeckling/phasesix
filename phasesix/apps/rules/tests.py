@@ -43,7 +43,7 @@ from apps.rules.models import (
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
 from apps.table_phasesix.tests.utils import linked_record, make_table, make_token
 from apps.worlds.models import WikiPage, WikiPageImage, World
-from phasesix.test_utils import admin_change_form_data
+from phasesix.test_utils import admin_change_form_data, illustrated_wiki_page
 
 
 class ExtensionScopingTests(TestCase):
@@ -1722,3 +1722,96 @@ class FoeMergeTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Foe.objects.filter(slug="wolf").exists())
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class FoeShowsItsWikiPageTests(TestCase):
+    """A foe without a text or image of its own (``apps.worlds.shown``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.extension = Extension.objects.create(
+            name_de="Tirakan", identifier="shown-tirakan", type="w"
+        )
+        cls.world = World.objects.create(
+            name_de="Tirakan",
+            brand_name_de="Tirakan",
+            slug="shown-tirakan",
+            extension=cls.extension,
+            is_core=True,
+            dns_domain_name="tirakan.test",
+            brand_logo="brand_logos/tirakan.png",
+        )
+        cls.page = illustrated_wiki_page(cls.world, "reitdrache")
+        cls.type = FoeType.objects.create(name_de="Tiere")
+        cls.foe = cls.create("Reitdrache", wiki_page=cls.page)
+        cls.opening = f'Der Wikieinstieg über <a href="{cls.page.get_absolute_url()}">das Tier</a>.'
+
+    @classmethod
+    def create(cls, name, **fields):
+        foe = Foe.objects.create(name_de=name, type=cls.type, **fields)
+        foe.extensions.add(cls.extension)
+        return foe
+
+    def get(self, url):
+        return self.client.get(url, headers={"host": "tirakan.test"})
+
+    def test_the_foes_page_shows_text_image_and_page_description(self):
+        response = self.get(self.foe.get_absolute_url())
+        self.assertContains(response, self.opening)
+        self.assertContains(response, 'class="foe-page has-wide-image"')
+        self.assertContains(response, f'href="{self.page.get_image_url("1400")}"')
+        self.assertContains(response, self.page.get_image_url("1200x630"))
+        self.assertContains(response, 'content="Der Wikieinstieg über das Tier."')
+
+    def test_the_card_shows_text_and_image_and_the_list_finds_the_text(self):
+        self.create("Ratte", short_description_de="Klein.")
+        url = reverse("rules:foe_list")
+        card = self.get(url)
+        self.assertContains(card, self.opening)
+        self.assertContains(card, self.page.get_image_url("800x450"))
+        for query, count in (("wikieinstieg", 1), ("Mehr.", 0), ("klein", 1)):
+            with self.subTest(query=query):
+                answer = self.get(f"{url}?search=1&q={query}").json()
+                self.assertEqual(sum(answer["counts"].values()), count)
+
+    def test_the_export_shows_only_what_anyone_may_read(self):
+        def exported():
+            return self.type.as_dict()["objects"][0]["short_description"]
+
+        self.assertEqual(exported(), "Der Wikieinstieg über [[reitdrache|das Tier]].")
+        World.objects.filter(pk=self.world.pk).update(
+            is_core=False, visibility=World.Visibility.PRIVATE
+        )
+        self.assertIsNone(exported())
+
+    def test_the_admin_tells_inherited_from_missing_texts(self):
+        self.create("Ohne")
+        self.create(
+            "Eigen",
+            short_description_de="Lang genug.",
+            short_description_en="Long enough.",
+        )
+        half = illustrated_wiki_page(self.world, "halb", text_en="")
+        self.create("Halb", wiki_page=half)
+        inactive = illustrated_wiki_page(self.world, "still", is_active=False)
+        self.create("Still", wiki_page=inactive)
+        self.client.force_login(User.objects.create_superuser("shown-admin"))
+        url = reverse("admin:rules_foe_changelist")
+        for value, names in (
+            ("yes", {"Ohne", "Halb", "Still"}),
+            ("inherited", {"Reitdrache", "Halb"}),
+            ("no", {"Eigen"}),
+        ):
+            with self.subTest(value=value):
+                response = self.client.get(url, {"short_short_description": value})
+                found = response.context["cl"].queryset
+                self.assertEqual({foe.name_de for foe in found}, names)
+        # The form keeps the foe's own, empty values.
+        form = (
+            self.client.get(reverse("admin:rules_foe_change", args=[self.foe.pk]))
+            .context["adminform"]
+            .form
+        )
+        self.assertFalse(form["short_description_de"].value())
+        self.assertFalse(form["image"].value())

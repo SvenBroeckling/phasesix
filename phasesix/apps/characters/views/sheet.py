@@ -63,6 +63,7 @@ from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Knowledge, StatusEffect, Template
 from apps.worlds.models import WorldLeadImage
+from apps.worlds.shown import add_fallback_hints
 from phasesix.utils import archive_response
 
 
@@ -203,7 +204,9 @@ class CloneCharacterView(View):
         if not character.may_edit(request.user):
             raise PermissionDenied()
 
-        clone = character.clone()
+        # The copy is its maker's; a visitor's copy of their own character has none.
+        user = request.user if request.user.is_authenticated else None
+        clone = character.clone(created_by=user)
         messages.success(
             request,
             _("Character cloned. You are now viewing the duplicate."),
@@ -440,6 +443,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["may_edit"] = self.object.may_edit(self.request.user)
         except AttributeError:
             context["may_edit"] = False
+        # The original of a wiki page refuses its counters (``check_counters``).
+        character = getattr(self.object, "character", self.object)
+        context["may_count"] = context["may_edit"] and not character.is_original
 
         # Additional context for specific templates
         if sidebar_template == "civic_score":
@@ -449,6 +455,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["civic_steps"] = civic_steps(self.object.civic_score)
         elif sidebar_template == "character":
             context["character_form"] = CharacterImageForm(instance=self.object)
+            add_fallback_hints(context["character_form"], self.request.user)
         elif sidebar_template == "wounds":
             context["status_effects"] = StatusEffect.objects.filter(
                 is_active=True
@@ -615,6 +622,8 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
+        # As in the sidebars (``XhrSidebarView``).
+        context["may_count"] = context["may_edit"] and not self.object.is_original
         if self.kwargs["fragment_template"] == "body_modifications":
             # Held body modifications stay visible without bodymod; adding needs it.
             from apps.characters.body_mod_sheet import body_panel
@@ -718,6 +727,11 @@ class XhrEditCharacterDescriptionView(UpdateView):
         if not character.may_edit(self.request.user):
             raise PermissionDenied()
         return character
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        add_fallback_hints(form, self.request.user)
+        return form
 
 
 class XhrToggleFavoriteView(View):

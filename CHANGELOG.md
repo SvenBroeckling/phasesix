@@ -6,6 +6,44 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Characters
+- When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
+  character of a player made a second character for that player.
+- A copy of a character starts without the latest initiative roll of the character it was made from.
+- A character without a description or an image of its own shows those of the wiki page it is linked to:
+  on the sheet and its PDF, in campaigns and plots, on the tables, on the start page and in the search.
+  The forms say so at the empty field.
+
+### Worlds
+- Deleting a wiki page or a world takes no text or image away any more. A foe and a god hold on to their
+  page until their links are released, which the admin does for a page or a whole world at once. They
+  and the copies of a character then keep the text and image they showed.
+- A text or an image that not everyone could read, as in a private or inactive world, is not written into
+  a foe, a god or a character. Such links stay when the others are released. If the page is deleted, the
+  copies of its character lose what they showed, and the admin says beforehand how many there are.
+- The original of a person is deleted with its wiki page. If a page gets another original, the admin asks
+  whether the old one is deleted or becomes a character of its own.
+- A wiki page can't be switched off while others show its text or image.
+- A foe or a god without a description or an image of its own shows those of its wiki page: the first
+  paragraph, at most 80 words, and the page's own image. This holds on the cards and pages, in
+  campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
+  of a private world only show to those who may read its wiki.
+- A character sheet opens again if the character's god has no image.
+- The wiki page of a person can show their game values: lineage, occupation, the main values and a link to
+  the character sheet. The box is closed at first, because it contains spoilers. On that sheet nobody can
+  change counters, spend protection, brew, use a brew or save an initiative roll.
+- Game masters copy such a person from the wiki page into one of their own plots, as an NPC. The person on
+  the wiki page stays as they are.
+
+### Interfaces
+- Wiki pages can be marked as pages about persons (`is_person`), and a world names the page that lists them
+  (`persons_page`). `/worlds/<world>/persons/index.md` lists the persons of a world. Who may edit the world
+  can create the original of a person there, the character with their game values.
+- The document of a character says whether it is an original or a copy (`is_original`, `wiki_page`, `original`).
+- The document of a foe names its wiki page (`wiki_page`), and superusers can set it. `inherited` marks
+  the description and image that a foe, an entity or a character takes from its wiki page. For a character
+  only its editors learn which page that is.
+
 ## [0.30.1] - 2026-12-29
 
 ### Rules

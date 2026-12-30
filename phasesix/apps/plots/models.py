@@ -1002,6 +1002,13 @@ class PlotElementNpc(PlotElementLink):
         db_table = "plots_plotelement_npc"
         unique_together = [("plotelement", "character")]
 
+    def clean(self):
+        super().clean()
+        if self.character_id and self.character.is_original:
+            raise ValidationError(
+                _("The original of a wiki page can't be played. Use a copy of it.")
+            )
+
 
 class PlotElementFoe(PlotElementLink):
     #: The most foes of one kind a scene link may count.

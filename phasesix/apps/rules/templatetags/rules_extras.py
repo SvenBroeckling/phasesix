@@ -13,6 +13,7 @@ from apps.homebrew.visibility import shows_motives
 from apps.rules.models import Foe, modifiers_for_qs
 from apps.rules.protection import states as protection_states
 from apps.worlds.models import WikiPage, WikiPageImage, World
+from apps.worlds.shown import NO_VIEWER, Reader, shown_image_owner
 from apps.worlds.wiki_links import WikiLinks, object_worlds
 from phasesix.utils import WIKI_IMAGE_RE, markup_html, strip_wiki_tags
 
@@ -443,6 +444,72 @@ def wiki_text(context, value, obj=None):
         value = links.replace(value)
         world = links.world
     return replace_wiki_tags(value, world)
+
+
+def page_reader(context):
+    """Who reads this render, for ``apps.worlds.shown``: its ``viewer``, a
+    visitor without one, and nobody in particular (``NO_VIEWER``) where the
+    context knows neither a request nor a user, such as the rulebook's PDF.
+    One per request, so a list looks up each private world once."""
+    cache = wiki_links_cache(context)
+    if "reader" not in cache:
+        if context.get("request") is None and "user" not in context:
+            cache["reader"] = Reader(NO_VIEWER)
+        else:
+            cache["reader"] = Reader(viewer(context) or AnonymousUser())
+    return cache["reader"]
+
+
+@register.simple_tag(takes_context=True)
+def shown_text(context, obj, wiki_links=None):
+    """The text ``obj`` shows here as HTML with its wiki links: its own, else the
+    opening of its wiki page, whose links resolve in the page's world. ``""``
+    without any (``apps.worlds.shown``).
+
+    A foe's own text is plain (``wiki_text``). A character's is Markdown: its
+    template passes the ``wiki_links`` that resolve it."""
+    text = obj.shown_text(page_reader(context))
+    if text.page is None:
+        if wiki_links is not None:
+            return resolve_wiki_links(phasesix_markup(text.linked), wiki_links)
+        return wiki_text(context, text.linked, obj)
+    cache = wiki_links_cache(context)
+    key = (text.page.world_id,)
+    if key not in cache:
+        cache[key] = WikiLinks(text.page.world)
+    return cache[key].replace(conditional_escape(text.linked))
+
+
+@register.simple_tag(takes_context=True)
+def shown_unlinked_text(context, obj):
+    """The text ``obj`` (a character) shows here as HTML, its wiki links as their
+    labels: for print."""
+    text = obj.shown_text(page_reader(context))
+    if text.page is None:
+        return phasesix_markup(strip_wiki_tags(text.plain))
+    return conditional_escape(text.plain)
+
+
+@register.simple_tag(takes_context=True)
+def shown_plain_text(context, obj):
+    """The text ``obj`` shows here for a page description: its own as it is
+    stored, else the opening of its wiki page without markup. Not marked safe."""
+    return obj.shown_text(page_reader(context)).plain
+
+
+@register.simple_tag(takes_context=True)
+def shown_image(context, obj, players_of=None):
+    """The object whose image ``obj`` (a foe, a pet, an entity) shows here:
+    itself, its wiki page or None. Use its ``image`` and focal point.
+
+    ``players_of``, a campaign, asks for what all its players may see instead
+    of the reader."""
+    if obj is None or obj == "":
+        return None
+    reader = (
+        Reader(NO_VIEWER, campaign=players_of) if players_of else page_reader(context)
+    )
+    return shown_image_owner(obj, reader)
 
 
 @register.simple_tag

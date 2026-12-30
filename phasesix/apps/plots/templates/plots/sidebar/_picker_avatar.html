@@ -1,13 +1,14 @@
-{% load portal_extras thumbnail %}
+{% load portal_extras rules_extras thumbnail %}
 {% comment %}
-  A fixed-size portrait for the content pickers: the item's image cropped to the box, or a Game Icon sigil of the same size.
+  A fixed-size portrait for the content pickers: the image the item shows (its own or its wiki page's) cropped to the box, or a Game Icon sigil of the same size.
   item: the object; kind: npc, foe, location or handout.
 {% endcomment %}
 <span class="plot-picker-avatar" aria-hidden="true">
-  {% if item.image %}
-    {% focal_crop item as image_crop %}
-    {% thumbnail item.image "96x96" crop=image_crop as im %}
-      <img src="{{ im.url }}" alt="" loading="lazy" {% focal_image_attrs item editor=False thumbnail="96x96" %}>
+  {% shown_image item as pictured %}
+  {% if pictured %}
+    {% focal_crop pictured as image_crop %}
+    {% thumbnail pictured.image "96x96" crop=image_crop as im %}
+      <img src="{{ im.url }}" alt="" loading="lazy" {% focal_image_attrs pictured editor=False thumbnail="96x96" %}>
     {% endthumbnail %}
   {% elif kind == "npc" %}
     <i class="gi gi-lorc-cowled"></i>

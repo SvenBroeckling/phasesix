@@ -1,6 +1,10 @@
 """Helpers for tests of several apps."""
 
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models.fields.files import FieldFile
+from PIL import Image
 
 
 def admin_change_form_data(response):
@@ -45,3 +49,19 @@ def formset_data(prefix, rows=(), initial=0):
         for name, value in row.items():
             data[f"{prefix}-{index}-{name}"] = value
     return data
+
+
+def illustrated_wiki_page(world, slug, **fields):
+    """A wiki page of ``world`` with an image and a German and an English text,
+    whose opening links to the page itself."""
+    from apps.worlds.models import WikiPage
+
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), (40, 90, 60)).save(buffer, format="PNG")
+    values = {
+        "name_de": slug.title(),
+        "text_de": f"# Titel\n\nDer Wikieinstieg über [[{slug}|das Tier]].\n\nMehr.",
+        "text_en": f"The wiki opening about [[{slug}|the beast]].\n\nMore.",
+        "image": SimpleUploadedFile(f"{slug}.png", buffer.getvalue()),
+    }
+    return WikiPage.objects.create(world=world, slug=slug, **{**values, **fields})

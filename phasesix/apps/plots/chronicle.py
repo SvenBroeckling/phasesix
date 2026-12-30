@@ -347,7 +347,7 @@ class Chronicle:
 def with_split_notes(characters):
     """``characters`` as a list, each with its notes split into
     ``public_notes`` and ``gm_notes`` (the private ones)."""
-    characters = list(characters.prefetch_related("characternote_set"))
+    characters = list(characters.with_wiki_page().prefetch_related("characternote_set"))
     for character in characters:
         notes = character.characternote_set.all()
         character.public_notes = [note for note in notes if not note.is_private]

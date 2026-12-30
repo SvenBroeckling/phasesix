@@ -210,6 +210,9 @@ class PlotContent:
         if kind == "npcs":
             # Predefined characters are no NPCs, even if a part still links one.
             items = items.exclude(id__in=self.plot.pregens().values("id"))
+        if kind in ("npcs", "foes"):
+            # Without an image of their own they show their wiki page's.
+            items = items.select_related("wiki_page__world")
         items = list(items)
         link_kind = PLOT_CONTENT_KINDS[kind]
         for item in items:
@@ -234,7 +237,7 @@ class PlotContent:
     def pcs(self):
         if self.campaign is None:
             return []
-        pcs = list(self.campaign.character_set.order_by("name"))
+        pcs = list(self.campaign.character_set.with_wiki_page().order_by("name"))
         for pc in pcs:
             pc.is_visible = True
         return pcs
@@ -249,6 +252,9 @@ class PlotContent:
         if self.plot is None or not self.may_edit:
             return []
         items = getattr(self.plot, f"unassigned_{kind}")()
+        if kind in ("npcs", "foes"):
+            # Without an image of their own they show their wiki page's.
+            items = items.select_related("wiki_page__world")
         items = sorted(items, key=lambda item: str(item).casefold())
         link_kind = PLOT_CONTENT_KINDS[kind]
         for item in items:

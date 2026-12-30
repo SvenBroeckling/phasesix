@@ -13,6 +13,7 @@ from django.urls import get_script_prefix, reverse
 from sorl.thumbnail import get_thumbnail
 
 from apps.portal.templatetags.portal_extras import focal_crop, image_url
+from apps.rules.templatetags.rules_extras import shown_image
 
 register = template.Library()
 
@@ -57,11 +58,12 @@ def _memo(context, key, compute):
 
 @register.simple_tag(takes_context=True)
 def spine_avatar_url(context, item, geometry):
-    """``{% image_url item geometry crop="center" %}``, once per item and render."""
+    """``{% image_url item geometry crop="center" %}`` of the picture the item
+    shows (``shown_image``), once per item and render."""
     return _memo(
         context,
         (type(item), item.pk, geometry, "image_url"),
-        lambda: image_url(item, geometry, crop="center"),
+        lambda: image_url(shown_image(context, item) or item, geometry, crop="center"),
     )
 
 

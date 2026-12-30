@@ -17,7 +17,8 @@
         <div class="card-body">
           <div class="d-flex gap-3 align-items-center mb-3">
             <div class="character-dossier-portrait">
-              {% if object.image %}
+              {% shown_image object as pictured %}
+              {% if pictured %}
                 <img src="{% image_url object "160x160" %}" alt="{% blocktrans with t_name=object.name %}Portrait of {{ t_name }}{% endblocktrans %}" width="160" height="160" {% focal_image_attrs object editor=False image_url="160x160" %}>
               {% else %}
                 <span class="character-dossier-sigil"><i class="gi gi-delapouite-person" aria-hidden="true"></i></span>
@@ -123,7 +124,8 @@
         <div class="card-header d-flex align-items-center gap-2">
           <i class="gi gi-lorc-scroll-unfurled fs-4" aria-hidden="true"></i>
           <h3 class="h4 mb-0 flex-grow-1" id="story-legend-title">{% trans "Backstory" %}</h3>
-          {% if may_edit and object.description %}
+          {% shown_text object wiki_links=wiki_links as legend %}
+          {% if may_edit and legend %}
             <button type="button"
                     class="btn btn-sm btn-secondary rounded-circle story-icon-button"
                     data-modal-event-after="refresh-character-description"
@@ -136,9 +138,9 @@
           {% endif %}
         </div>
         <div class="card-body">
-          {% if object.description %}
+          {% if legend %}
             <div class="story-legend-text">
-              {{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}
+              {{ legend }}
             </div>
           {% elif may_edit %}
             <div class="story-hooks">
@@ -274,7 +276,8 @@
                 <div class="flex-grow-1 d-flex gap-2 align-items-start story-shrink"
                      data-sidebar-right-title="{{ foe }}"
                      data-sidebar-right-url="{% url "characters:xhr_sidebar" pk=foe.id sidebar_template="foe" %}">
-                  <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs foe editor=False image_url="80x80" %}>
+                  {% shown_image foe as pictured %}
+                  <img class="rounded" src="{% image_url pictured|default:foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs pictured|default:foe editor=False image_url="80x80" %}>
                   <div class="story-shrink">
                     <h3 class="h5 mb-1">{{ foe }}</h3>
                     {% include "rules/_foe_badges.html" with foe=foe.foe %}

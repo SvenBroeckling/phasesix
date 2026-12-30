@@ -1,4 +1,4 @@
-{% load humanize i18n portal_extras %}
+{% load humanize i18n portal_extras rules_extras %}
 {% with cast=wrapup.cast %}
   <section class="wrapup-chapter" id="wrapup-cast" aria-labelledby="wrapup-cast-title" data-wrapup-chapter>
     <div class="container">
@@ -17,7 +17,8 @@
             {% with character=member.character %}
               <article class="catalog-card wrapup-cast-card">
                 <div class="catalog-card-visual">
-                  {% if character.image %}
+                  {% shown_image character as pictured %}
+                  {% if pictured %}
                     <img src="{% image_url character "400x400" %}" alt="" loading="lazy" {% focal_image_attrs character image_url="400x400" %}>
                   {% else %}
                     <div class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></div>

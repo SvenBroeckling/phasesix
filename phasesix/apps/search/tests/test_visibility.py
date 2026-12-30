@@ -310,6 +310,16 @@ class PeopleAndRulebookVisibilityTests(TestCase):
         character("Drachenwirt", created_by=cls.owner, plot=campaign_plot)
         character("Drachenhüter", created_by=cls.staff, plot=master)
         character("Drachenkind")  # without an account: not indexed
+        # The originals of wiki pages: found as far as their page is.
+        for name, fields in (
+            ("Drachenpriester", {"world": cls.tirakan}),
+            ("Drachenspion", {"world": World.objects.get(slug="secret")}),
+            ("Drachenrest", {"world": cls.tirakan, "is_active": False}),
+        ):
+            page = WikiPage.objects.create(
+                name_de=name[7:], slug=name.lower(), **fields
+            )
+            character(name, wiki_page=page)
 
         board = Board.objects.create(name="Allgemein", language="de")
         staff_board = Board.objects.create(
@@ -342,6 +352,7 @@ class PeopleAndRulebookVisibilityTests(TestCase):
     def test_each_kind_finds_what_its_page_shows(self):
         public = {
             ("character", "Drachenreiter"),
+            ("character", "Drachenpriester"),
             ("campaign", "Drachentafel"),
             ("plot", "Drachenjagd"),
             ("plot", "Drachenfest"),
@@ -353,6 +364,7 @@ class PeopleAndRulebookVisibilityTests(TestCase):
         }
         owner = {
             ("character", "Drachenwirt"),
+            ("character", "Drachenspion"),
             ("campaign", "Drachenrunde"),
             ("plot", "Drachenpakt"),
             ("plot", "Drachenfluch"),

@@ -18,10 +18,12 @@ from uuid import uuid4
 
 import httpx2
 import openai
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
 from django.template import Context
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -53,6 +55,7 @@ from apps.armory.models import (
 from apps.armory.tests import force_keyword
 from apps.characters.forms import AddCharacterToStartPageForm
 from apps.characters.models import (
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterCurrency,
     CharacterItem,
@@ -1788,6 +1791,14 @@ class DeleteAnonymousCharactersTests(TestCase):
             "wiki embedding": make_character(None, name="Embedded"),
             "table token": make_character(None, name="Token"),
         }
+        page = WikiPage.objects.create(
+            name_de="Person",
+            slug="cleanup-person",
+            world=World.objects.create(name_de="P", slug="cleanup-p"),
+        )
+        kept["original of a wiki page"] = make_character(
+            None, name="Original", wiki_page=page
+        )
         make_token(
             make_table(campaign, "Cleanup table"),
             "Token",
@@ -2038,6 +2049,8 @@ class CharacterCloneCoverageTests(SimpleTestCase):
         "archived_at",
         # Nor is it in the middle of character creation.
         "in_creation",
+        # A copy has not rolled yet.
+        "latest_initiative",
     }
 
     def cloned_fields(self):
@@ -4707,7 +4720,6 @@ class TemplateRemovalTests(TestCase):
             )
 
     def test_nobody_removes_the_variant(self):
-        from django.core.exceptions import PermissionDenied
 
         remove_url = reverse(
             "characters:xhr_constructed_remove_template",
@@ -9585,6 +9597,298 @@ class CivicScoreTests(TestCase):
         self.assertFalse(values["civic-star-3"])
 
 
+class WikiOriginalTests(TestCase):
+    """The original of a wiki page's person belongs to the page: its editors
+    edit it, who may view the world sees it, and only copies are played."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+        from apps.worlds.models import WikiPage
+
+        cls.users = {
+            name: User.objects.create_user(f"original-{name}")
+            for name in ("author", "member", "stranger")
+        }
+        cls.users["staff"] = User.objects.create_user("original-staff", is_staff=True)
+        cls.users["anonymous"] = AnonymousUser()
+        cls.world = World.objects.create(
+            name_de="Eigene", slug="original-w", created_by=cls.users["author"]
+        )
+        cls.world.members.add(cls.users["member"])
+        cls.page = WikiPage.objects.create(
+            name_de="Thyria", slug="original-thyria", world=cls.world, is_person=True
+        )
+        cls.original = make_character(None, name="Thyria", wiki_page=cls.page)
+        cls.original.characternote_set.create(
+            subject="Geheim", text="", is_private=True
+        )
+        cls.original.characternote_set.create(
+            subject="Bekannt", text="", is_private=False
+        )
+        cls.page.character = cls.original
+        cls.page.save()
+
+        extensions = {
+            "world_extension": Extension.objects.create(
+                name_de="Welt", identifier="original-w", type="w"
+            ),
+            "epoch_extension": Extension.objects.create(
+                name_de="Epoche", identifier="original-e", type="e"
+            ),
+        }
+        # The sheet's header needs an epoch.
+        cls.original.extensions.add(extensions["epoch_extension"])
+        cls.gm = User.objects.create_user("original-gm")
+        cls.campaign = Campaign.objects.create(
+            name="Runde",
+            created_by=cls.gm,
+            currency_map=CurrencyMap.objects.create(name="Taler"),
+            **extensions,
+        )
+        cls.plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            created_by=cls.gm,
+            campaign=cls.campaign,
+            **extensions,
+        )
+        cls.element = PlotElement.objects.create(plot=cls.plot, name="Szene")
+
+    def publish(self):
+        World.objects.filter(pk=self.world.pk).update(visibility="public")
+
+    def test_the_page_and_its_world_decide_who_edits_and_sees_it(self):
+        def allowed(check):
+            original = Character.objects.get(pk=self.original.pk)
+            return {name for name, user in self.users.items() if check(original, user)}
+
+        authors = {"author", "member"}
+        sheet = self.original.get_absolute_url()
+        for state, change, editors, viewers in (
+            ("private", {}, authors, authors),
+            ("public", {"visibility": "public"}, authors, set(self.users)),
+            ("core", {"is_core": True}, {"staff"}, set(self.users)),
+            (
+                "inactive",
+                {"is_core": False, "is_active": False},
+                authors,
+                authors,
+            ),
+        ):
+            World.objects.filter(pk=self.world.pk).update(**change)
+            with self.subTest(world=state):
+                self.assertEqual(allowed(Character.may_edit), editors)
+                self.assertEqual(allowed(Character.may_view_sheet), viewers)
+                self.client.logout()
+                response = self.client.get(sheet)
+                expected = 200 if "anonymous" in viewers else 403
+                self.assertEqual(response.status_code, expected)
+
+    def test_the_modals_and_the_image_form_refuse_who_may_not_see_it(self):
+        weapon = add_weapon(self.original)
+        for name in ("anonymous", "stranger", "staff"):
+            user = self.users[name] if name != "anonymous" else None
+            for view, response in edit_endpoint_responses(
+                self.client, user, self.original, weapon
+            ):
+                with self.subTest(user=name, view=view):
+                    self.assertEqual(response.status_code, 403)
+
+    def test_it_never_enters_play(self):
+        from apps.plots.models import PlotElementNpc
+
+        original = Character.objects.get(pk=self.original.pk)
+        for field, value in (
+            ("plot", self.plot),
+            ("campaign", self.campaign),
+            # Nor does it become a character of its own.
+            ("created_by", self.gm),
+            ("wiki_page", None),
+        ):
+            changed = Character.objects.get(pk=self.original.pk)
+            setattr(changed, field, value)
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                changed.save()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Character.objects.filter(pk=original.pk).update(plot=self.plot)
+        with self.assertRaises(ValidationError):
+            PlotElementNpc(plotelement=self.element, character=original).full_clean()
+
+        self.assertRaises(ProtectedError, original.delete)
+
+    @patch.object(Character, "get_attribute_value", return_value=1)
+    @patch.object(CharacterRecipe, "brewing_pool", return_value=1)
+    def test_the_server_refuses_its_counters_and_changes_those_of_a_copy(self, *_):
+        from apps.armory.models import ProtectionType, RiotGearProtection
+        from apps.campaigns.consumers import send_roll
+        from apps.characters.models import CharacterRiotGearProtectionUsed
+
+        gear = RiotGear.objects.create(
+            name_de="Weste",
+            type=RiotGearType.objects.create(name_de="Westen"),
+            weight=1,
+            price=1,
+        )
+        kind = ProtectionType.objects.create(name_de="Ballistik", letter_de="b")
+        RiotGearProtection.objects.create(riot_gear=gear, protection_type=kind, value=3)
+        recipe = Recipe.objects.create(
+            name_de="Trank",
+            category=RecipeCategory.objects.create(name_de="Tränke"),
+            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
+        )
+        self.original.characterattribute_set.create(
+            attribute=Attribute.objects.create(
+                name_de="Schnelligkeit", identifier="quickness"
+            )
+        )
+        # What was rolled before it became an original stays with it.
+        self.original.latest_initiative = 7
+        self.original.save()
+        author = self.users["author"]
+        copy = self.original.clone(created_by=author)
+        self.assertEqual(copy.latest_initiative, 0)
+        extensions = [
+            Extension.objects.create(name_de=name, identifier=name, type="x")
+            for name in ("project2070", "potions")
+        ]
+        for character in (self.original, copy):
+            character.extensions.add(*extensions)
+            worn = character.characterriotgear_set.create(
+                riot_gear=gear, is_equipped=True
+            )
+            CharacterRiotGearProtectionUsed.objects.create(
+                character_riot_gear=worn, protection_type=kind, value=1
+            )
+            character.characterrecipe_set.create(recipe=recipe, prepared_amount=1)
+            Character.objects.filter(pk=character.pk).update(
+                health=3,
+                arcana=2,
+                grace=2,
+                attitude=50,
+                stress=2,
+                bonus_dice_used=1,
+                civic_score_gained=50,
+            )
+
+        def state(character):
+            """All that the counters change."""
+            row = Character.objects.filter(pk=character.pk).values().get()
+            del row["modified_at"]
+            return (
+                row,
+                list(
+                    CharacterRiotGearProtectionUsed.objects.filter(
+                        character_riot_gear__character=character
+                    ).values_list("value")
+                ),
+                list(character.characterrecipe_set.values_list("prepared_amount")),
+                character.reputation_awards.count(),
+                character.roll_set.count(),
+            )
+
+        shield = {"protection_type_pk": kind.pk, "riot_gear_pk": gear.pk}
+        self.client.force_login(author)
+        for view, template, button in (
+            ("xhr_sidebar", "protection", "/protection/"),
+            ("xhr_sidebar", "recipe", "/use/"),
+            ("xhr_detail_fragment", "recipes", "/use/"),
+            ("xhr_sidebar", "combat", 'data-dice-save-to="initiative"'),
+            ("xhr_sidebar", "initiative", 'data-dice-save-to="initiative"'),
+        ):
+            for character, offered in ((self.original, False), (copy, True)):
+                pk = character.pk
+                if template == "recipe":
+                    pk = character.characterrecipe_set.get().pk
+                key = f"{view.removeprefix('xhr_').removeprefix('detail_')}_template"
+                url = reverse(f"characters:{view}", kwargs={"pk": pk, key: template})
+                with self.subTest(template=template, offered=offered):
+                    html = self.client.get(url).content.decode()
+                    self.assertEqual(button in html, offered)
+
+        for name, kwargs, data in (
+            ("modify_health", {"mode": "wound"}, {}),
+            ("modify_arcana", {"mode": "use"}, {}),
+            ("modify_grace", {"mode": "use"}, {}),
+            ("modify_attitude", {"mode": "use"}, {}),
+            ("modify_stress", {"kind": "stress", "mode": "remove"}, {}),
+            ("modify_dice", {"mode": "remove_bonus"}, {}),
+            ("modify_civic_score", {"step": next(iter(CIVIC_SCORE_STEPS))}, {}),
+            ("xhr_modify_reputation", {}, {"amount": "2", "reason": "Mut"}),
+            ("spend_protection", shield, {}),
+            ("unspend_protection", shield, {}),
+            ("restore_protection", {}, {}),
+            ("recipe_action", {"mode": "use"}, {}),
+            ("recipe_action", {"mode": "brew"}, {}),
+            ("xhr_rest", {}, {}),
+        ):
+            for character, refused in ((self.original, True), (copy, False)):
+                pk = character.pk
+                if name == "recipe_action":
+                    pk = character.characterrecipe_set.get().pk
+                before = state(character)
+                with self.subTest(counter=name, original=refused, **kwargs):
+                    response = self.client.post(
+                        reverse(f"characters:{name}", kwargs={"pk": pk, **kwargs}), data
+                    )
+                    self.assertEqual(response.status_code == 403, refused)
+                    self.assertEqual(state(character) == before, refused)
+
+        # Its dice may roll, but the result isn't stored.
+        for character, stored in ((self.original, False), (copy, True)):
+            with self.subTest(counter="initiative", original=not stored):
+                roll = send_roll(
+                    character.pk, "9d6", "Initiative", "", save_to="initiative"
+                )
+                character.refresh_from_db()
+                self.assertEqual(
+                    character.latest_initiative, roll.get_sum() if stored else 7
+                )
+
+    def test_copies_have_a_creator_and_no_private_notes(self):
+        def add_to_plot():
+            return self.client.post(
+                reverse(
+                    "plots:add_plot_npc",
+                    kwargs={
+                        "pk": self.element.pk,
+                        "character_pk": self.original.pk,
+                    },
+                )
+            ).status_code
+
+        with self.assertRaises(ValueError):
+            self.original.clone()
+        self.client.force_login(self.gm)
+        self.assertEqual(add_to_plot(), 403)
+        self.publish()
+        self.assertEqual(add_to_plot(), 200)
+        npc = self.element.npc.get()
+
+        member = self.users["member"]
+        self.client.force_login(member)
+        self.client.post(
+            reverse("characters:clone", kwargs={"slug": self.original.slug})
+        )
+        duplicate = member.character_set.get()
+
+        for copy, creator, plot in (
+            (npc, self.gm, self.plot),
+            (duplicate, member, None),
+        ):
+            with self.subTest(copy=creator.username):
+                self.assertEqual(
+                    (copy.created_by, copy.plot, copy.wiki_page, copy.is_original),
+                    (creator, plot, self.page, False),
+                )
+                self.assertEqual(copy.characternote_set.get().subject, "Bekannt")
+        # A copy's own private notes come along.
+        npc.characternote_set.create(subject="Plan", text="", is_private=True)
+        self.assertEqual(npc.clone(plot=self.plot).characternote_set.count(), 2)
+
+
 class StaleCounterTests(TestCase):
     """A counter click starts from a character loaded before another write
     (another tab, the table, MCP, a brew): it changes only its own fields, from
@@ -9767,3 +10071,366 @@ class StaleCounterTests(TestCase):
         self.assertEqual(
             self.stored("name", "health", "bonus_dice_used"), ("Renamed", 2, 3)
         )
+
+
+class CharacterShowsItsWikiPageTests(TestCase):
+    """A character without a text or image shows those of its wiki page
+    (``apps.worlds.shown``) in every place, to whoever may read the page."""
+
+    OPENINGS = {"de": "Der Wikieinstieg", "en": "The wiki opening"}
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+        from phasesix.test_utils import illustrated_wiki_page
+
+        cls.gm, cls.player, cls.stranger = (
+            User.objects.create_user(f"page-{name}")
+            for name in ("gm", "player", "stranger")
+        )
+        cls.world = World.objects.create(
+            name_de="Core", slug="page-core", is_core=True, brand_name_de="Core"
+        )
+        cls.page = illustrated_wiki_page(cls.world, "thyria")
+        epoch = Extension.objects.create(name_de="E", identifier="page-e", type="e")
+        extensions = {
+            "world_extension": Extension.objects.create(
+                name_de="W", identifier="page-w", type="w"
+            ),
+            "epoch_extension": epoch,
+        }
+        cls.campaign = Campaign.objects.create(
+            name="Runde",
+            created_by=cls.gm,
+            currency_map=CurrencyMap.objects.create(name="Taler"),
+            **extensions,
+        )
+        cls.plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            created_by=cls.gm,
+            campaign=cls.campaign,
+            **extensions,
+        )
+        cls.pc = make_character(
+            cls.player, name="Thyria", wiki_page=cls.page, campaign=cls.campaign
+        )
+        cls.npc = make_character(
+            cls.gm, name="Kopie", wiki_page=cls.page, plot=cls.plot
+        )
+        cls.element = PlotElement.objects.create(plot=cls.plot, name="Szene")
+        for character in (cls.pc, cls.npc):
+            character.extensions.add(epoch)
+        for identifier in ("deftness", "quickness"):
+            cls.pc.characterattribute_set.create(
+                attribute=Attribute.objects.create(
+                    name_de=identifier, identifier=identifier, kind="phy"
+                )
+            )
+
+    def set_world(self, **values):
+        World.objects.filter(pk=self.world.pk).update(
+            **{"is_core": False, "visibility": "private", "created_by": None, **values}
+        )
+
+    def fresh(self, character):
+        return Character.objects.get(pk=character.pk)
+
+    def places(self):
+        """``{name: (render(character, user), shows the text, its picture)}``."""
+        from django.template.loader import get_template
+        from sorl.thumbnail import get_thumbnail
+
+        from apps.characters.forms import CharacterImageForm
+        from apps.portal.templatetags.portal_extras import image_url
+        from apps.worlds.wiki_links import WikiLinks
+
+        def template(name, variable="object", **extra):
+            def render(character, user):
+                context = {
+                    "user": user,
+                    variable: character,
+                    "wiki_links": WikiLinks(),
+                    "campaign": self.campaign,
+                    "plot": self.plot,
+                    **{
+                        key: value(character) if callable(value) else value
+                        for key, value in extra.items()
+                    },
+                }
+                return get_template(name).template.render(Context(context))
+
+            return render
+
+        def page(name, **kwargs):
+            def render(character, user):
+                self.client.logout()
+                if user.is_authenticated:
+                    self.client.force_login(user)
+                url = reverse(
+                    name,
+                    kwargs={
+                        key: getattr(character, key) if value is None else value
+                        for key, value in kwargs.items()
+                    },
+                )
+                response = self.client.get(
+                    url, headers={"accept-language": translation.get_language()}
+                )
+                self.assertEqual(response.status_code, 200)
+                return response.content.decode()
+
+            return render
+
+        picture = self.page
+        crop = picture.get_image_crop()
+        large = get_thumbnail(picture.image, "1600x1600", upscale=False, quality=90)
+        return {
+            "sheet": (
+                page("characters:detail", slug=None),
+                True,
+                image_url(picture, "600x600"),
+            ),
+            "sheet, description": (
+                page(
+                    "characters:xhr_detail_fragment",
+                    pk=None,
+                    fragment_template="description",
+                ),
+                True,
+                image_url(picture, "160x160"),
+            ),
+            "panel header": (
+                template("characters/includes/character_panel_header.html"),
+                False,
+                large.url,
+            ),
+            "edit sidebar": (
+                template(
+                    "characters/sidebar/character.html",
+                    character_form=lambda c: CharacterImageForm(instance=c),
+                ),
+                False,
+                get_thumbnail(picture.image, "600x600", crop=crop).url,
+            ),
+            "tile": (
+                template("characters/_character_list_widget.html", "character"),
+                False,
+                image_url(picture, "120x120"),
+            ),
+            "printed story": (
+                template("characters/pdf/cards/story/story.html"),
+                True,
+                None,
+            ),
+            "campaign sidebar": (
+                template("campaigns/sidebar/character.html"),
+                True,
+                image_url(picture, "600x600"),
+            ),
+            "large portrait": (
+                template("campaigns/sidebar/character_portrait.html"),
+                False,
+                large.url,
+            ),
+            "join dialog": (
+                template(
+                    "campaigns/sidebar/join.html",
+                    free_pregens=lambda c: [c],
+                    object=self.campaign,
+                ),
+                True,
+                get_thumbnail(picture.image, "96x96", crop=crop).url,
+            ),
+            "chronicle": (
+                template("plots/_chronicle_cast_member.html", "character"),
+                True,
+                picture.image.url,
+            ),
+            "NPC dialog": (
+                template(
+                    "plots/xhr_plot_npc_modal.html",
+                    plot_element=self.element,
+                    form=lambda c: CharacterImageForm(instance=c),
+                ),
+                False,
+                picture.image.url,
+            ),
+            "start page": (
+                template(
+                    "portal/index/_square_visual.html", "image_object", size="600x600"
+                ),
+                False,
+                # Without a focal point it keeps the upper part.
+                get_thumbnail(picture.image, "600x600", crop="50% 20%").url,
+            ),
+            "wrap-up, cast": (
+                template(
+                    "portal/wrapup/_cast.html",
+                    wrapup=lambda c: {
+                        "cast": {"top": [{"character": c, "rolls": 1, "play_days": 1}]},
+                        "hero": {"characters_played": 1},
+                    },
+                ),
+                False,
+                image_url(picture, "400x400"),
+            ),
+            "wrap-up, roll": (
+                template(
+                    "portal/wrapup/_record_card.html",
+                    roll=lambda c: {"character": c, "character_id": c.pk},
+                    deleted_character_ids=set(),
+                    sheet_character_ids=set(),
+                    roll_detail_ids=set(),
+                ),
+                False,
+                image_url(picture, "160x160"),
+            ),
+        }
+
+    def test_every_place_shows_the_page_to_its_readers(self):
+        anonymous = AnonymousUser()
+        for state, world, user, shown in (
+            ("core", {"is_core": True}, anonymous, True),
+            ("private, a stranger", {}, self.stranger, False),
+            ("private, its author", {"created_by": self.stranger}, self.stranger, True),
+        ):
+            self.set_world(**world)
+            for name, (render, has_text, picture) in self.places().items():
+                for language, opening in self.OPENINGS.items():
+                    with (
+                        self.subTest(place=name, state=state, language=language),
+                        translation.override(language),
+                    ):
+                        html = render(self.fresh(self.pc), user)
+                        if has_text:
+                            self.assertEqual(opening in html, shown)
+                        if picture:
+                            self.assertEqual(picture in html, shown)
+
+    def test_an_own_text_and_image_win_and_without_a_page_nothing_changes(self):
+        """An own text counts for both languages. A figure in disguise shows
+        nothing of the page behind it."""
+        from phasesix.test_utils import illustrated_wiki_page
+
+        image = illustrated_wiki_page(self.world, "maske").image.name
+        disguised = make_character(
+            self.gm,
+            name="Fremder",
+            wiki_page=self.page,
+            description="Ein **Fremder**.",
+            image=image,
+        )
+        plain = make_character(
+            self.gm, name="Ohne", description="Ein **Fremder**.", image=image
+        )
+        empty = make_character(self.gm, name="Leer")
+        for character in (disguised, plain, empty):
+            character.extensions.add(self.campaign.epoch_extension)
+        for name, (render, has_text, picture) in self.places().items():
+            for language, opening in self.OPENINGS.items():
+                with self.subTest(place=name), translation.override(language):
+                    for character in (disguised, plain, empty):
+                        html = render(self.fresh(character), AnonymousUser())
+                        self.assertNotIn(opening, html)
+                        if picture:
+                            self.assertNotIn(picture, html)
+                        if has_text and character is not empty:
+                            self.assertRegex(html, "Ein (<strong>)?Fremder")
+
+    def test_the_game_master_shows_the_players_only_what_they_may_see(self):
+        from django.template.loader import get_template
+
+        for state, world, shown in (
+            ("core", {"is_core": True}, True),
+            # The game master's own private world is not the campaign's.
+            ("private", {"created_by": self.gm}, False),
+        ):
+            self.set_world(**world)
+            for name in ("character_portrait", "_character_gm_actions"):
+                with self.subTest(state=state, template=name):
+                    html = get_template(f"campaigns/sidebar/{name}.html").template
+                    html = html.render(
+                        Context(
+                            {
+                                "user": self.gm,
+                                "object": self.fresh(self.npc),
+                                "campaign": self.campaign,
+                                "may_edit": True,
+                            }
+                        )
+                    )
+                    self.assertEqual('data-show-command="show_npc"' in html, shown)
+
+            self.client.force_login(self.gm)
+            self.pc.contact_set.all().delete()
+            with self.subTest(state=state, place="player contacts"):
+                url = reverse(
+                    "campaigns:xhr_add_npc_to_player_contacts",
+                    kwargs={
+                        "campaign_pk": self.campaign.pk,
+                        "character_pk": self.npc.pk,
+                    },
+                )
+                self.client.post(url, headers={"accept-language": "de"})
+                self.assertEqual(
+                    self.pc.contact_set.get().description,
+                    "Der Wikieinstieg über [[thyria|das Tier]]." if shown else "",
+                )
+
+    def test_the_sheet_pdf_and_the_prompt_ask_for_their_reader(self):
+        from apps.characters.openai import CharacterRandomFillService
+        from apps.characters.sheet_pdf import character_sheet_values
+
+        def values(user):
+            pc = self.fresh(self.pc)
+            for language in self.OPENINGS:
+                sheet = character_sheet_values(pc, language, user)["description"]
+                with translation.override(language):
+                    prompt = CharacterRandomFillService(
+                        pc, user
+                    )._openai_random_fill_prompt()
+                yield from (self.OPENINGS[language] in t for t in (sheet, prompt))
+
+        self.set_world(created_by=self.stranger)
+        self.assertEqual(list(values(self.stranger)), [True] * 4)
+        self.assertEqual(list(values(self.player)), [False] * 4)
+
+    def test_output_for_nobody_in_particular_takes_only_public_pages(self):
+        """The Discord avatar and the start page's lead image."""
+        from apps.characters.openai import CharacterLeadImageService
+
+        for world, shown in (
+            ({"is_core": True}, True),
+            ({"visibility": "public"}, True),
+            ({"created_by": self.player}, False),
+        ):
+            with self.subTest(world):
+                self.set_world(**world)
+                pc = self.fresh(self.pc)
+                self.assertEqual(pc.get_image_url() == self.page.get_image_url(), shown)
+                lead = CharacterLeadImageService(pc, self.world)
+                self.assertEqual(lead.pictured == self.page, shown)
+
+    def test_the_forms_say_what_shows_while_they_are_empty(self):
+        self.client.force_login(self.player)
+        url = reverse("characters:xhr_edit_description", kwargs={"pk": self.pc.pk})
+        for world, hinted in (({"is_core": True}, True), ({}, False)):
+            self.set_world(**world)
+            field = self.client.get(url).context["form"].fields["description"]
+            self.assertEqual("Thyria" in str(field.help_text), hinted)
+        # The form holds the character's own text, so a save doesn't copy the page's.
+        self.client.post(url, {"description": "", "size": "170"})
+        self.assertFalse(self.fresh(self.pc).description)
+
+    def test_only_a_visitors_character_is_announced_as_deleted_tomorrow(self):
+        original = make_character(None, name="Original", wiki_page=self.page)
+        visitors = make_character(None, name="Gast")
+        for character, announced in ((original, False), (visitors, True)):
+            character.extensions.add(self.campaign.epoch_extension)
+            response = self.client.get(
+                character.get_absolute_url(), headers={"accept-language": "en"}
+            )
+            self.assertEqual("deleted by tomorrow" in response.text, announced)

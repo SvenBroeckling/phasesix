@@ -446,6 +446,62 @@
     text-align: start;
   }
 
+  // The game values of a person, closed until somebody opens them (worlds/_person_values.html).
+  .wiki-person-values {
+    // Above the text, on small screens.
+    &.d-lg-none {
+      margin-bottom: 1.25rem;
+    }
+
+    > summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.75rem;
+      align-items: baseline;
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::before {
+        content: "\f054";
+        font-family: "Font Awesome 5 Free";
+        font-size: 0.75rem;
+        font-weight: 900;
+        color: var(--bs-secondary-color);
+        transition: transform 150ms ease;
+      }
+
+      &:focus-visible {
+        outline: 0;
+        box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), 0.65);
+      }
+    }
+
+    &[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    > .card-body {
+      padding-top: 0.75rem;
+    }
+  }
+
+  .wiki-person-values-title {
+    color: var(--bs-emphasis-color);
+    font-family: $headings-font-family;
+    font-size: 1.1rem;
+  }
+
+  .wiki-person-values-note {
+    margin-inline-start: auto;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+  }
+
   .world-lore-panel,
   .language-card {
     position: relative;

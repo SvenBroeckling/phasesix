@@ -1,0 +1,30 @@
+{% load i18n %}
+{# A plot in the picker of a person: `target` is a campaign or a master plot, `kind` says which. #}
+<li class="list-group-item foe-campaign-row{% if target.has_copy %} has-foe{% endif %}"
+    data-foe-campaign-row data-foe-campaign-name="{{ target.name|lower }}">
+  <span class="foe-campaign-row-text">
+    <span class="foe-campaign-name">{{ target.name }}</span>
+    {% if kind == "plot" %}<span class="foe-campaign-meta">{% trans "Master plot" %}</span>{% endif %}
+  </span>
+  {% if target.has_copy %}
+    <span class="foe-campaign-row-end">
+      <span class="foe-campaign-state"{% if just_added %} data-foe-campaign-added{% endif %}>
+        <i class="fas fa-check me-1" aria-hidden="true"></i>{% if just_added %}{% trans "Copied" %}{% else %}{% trans "Already copied" %}{% endif %}
+      </span>
+      <a class="foe-campaign-open" href="{% if kind == "plot" %}{{ target.get_editor_url }}{% else %}{{ target.get_absolute_url }}{% endif %}"
+         aria-label="{% blocktrans with campaign=target.name %}Open {{ campaign }}{% endblocktrans %}">
+        {% if kind == "plot" %}{% trans "Go to plot" %}{% else %}{% trans "Go to campaign" %}{% endif %}
+      </a>
+    </span>
+  {% else %}
+    <button type="button" class="btn btn-sm btn-outline-primary foe-campaign-add"
+            hx-post="{% url 'campaigns:xhr_copy_person' wiki_page_pk=page.pk kind=kind pk=target.pk %}"
+            hx-target="closest [data-foe-campaign-row]"
+            hx-swap="outerHTML"
+            hx-disabled-elt="this"
+            aria-label="{% blocktrans with name=target.name %}Copy to {{ name }}{% endblocktrans %}">
+      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Copy" context "clipboard" %}
+    </button>
+  {% endif %}
+</li>

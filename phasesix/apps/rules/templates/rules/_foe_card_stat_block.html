@@ -14,9 +14,10 @@
   {% if not hide_badges %}{% include "rules/_foe_badges.html" %}{% endif %}
 
   {% foe_motives_shown foe hide=hide_motives as motives_shown %}
-  {% if foe.short_description and not hide_description or motives_shown %}
-    {% if foe.short_description and not hide_description %}
-      <p class="foe-statblock-lore">{% wiki_text foe.short_description foe %}</p>
+  {% if not hide_description %}{% shown_text foe as lore %}{% endif %}
+  {% if lore and not hide_description or motives_shown %}
+    {% if lore and not hide_description %}
+      <p class="foe-statblock-lore">{{ lore }}</p>
     {% endif %}
     {% if motives_shown %}{% include "rules/_foe_motives.html" %}{% endif %}
     <hr class="foe-statblock-rule">

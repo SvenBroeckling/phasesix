@@ -1,10 +1,11 @@
-{% load i18n django_bootstrap5 portal_extras thumbnail static %}
+{% load i18n django_bootstrap5 portal_extras rules_extras thumbnail static %}
 
 <div class="sidebar-stack">
   <figure class="sidebar-image is-portrait">
-    {% if object.image %}
-      {% focal_crop object as image_crop %}
-      {% thumbnail object.image "600x600" crop=image_crop as im %}
+    {% shown_image object as pictured %}
+    {% if pictured %}
+      {% focal_crop pictured as image_crop %}
+      {% thumbnail pictured.image "600x600" crop=image_crop as im %}
         <img src="{{ im.url }}" alt="{{ object.name }}" {% focal_image_attrs object thumbnail="600x600" %}>
       {% endthumbnail %}
     {% else %}
