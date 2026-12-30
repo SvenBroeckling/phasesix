@@ -3152,6 +3152,18 @@ class SavedTextsTests(TestCase):
             self.assertEqual(copy.health, 5)
             transaction.set_rollback(True)
 
+            files = set(Path(settings.MEDIA_ROOT).rglob("*.png")) - media
+            self.assertTrue(files)
+            for file in files:
+                file.unlink()
+        # The page's old state can't be saved: no original and no files of it.
+        Path(self.file + "3").touch()
+        for name, message in (("3", "exists already"), ("/no/file", "No such file")):
+            with self.subTest(name), self.assertRaisesMessage(CommandError, message):
+                create("--with", *everything, name=name)
+        self.assertEqual(set(Path(settings.MEDIA_ROOT).rglob("*.png")), media)
+        self.assertEqual(Character.objects.count(), 1)
+
         brewed_row.delete()
         companion.delete()
         listed = create("--dry-run")
@@ -3232,3 +3244,213 @@ class SavedTextsTests(TestCase):
         self.assertNotIn("Brahas", Path(self.file).read_text())
         self.restore()
         self.assertEqual(self.state(), before)
+
+    def test_an_original_can_have_approved_values_of_its_own(self):
+        """``--values``: what the file names and nothing else differs, and the
+        original only exists if it is exactly as the file expects."""
+        from apps.armory.models import Item, ItemType, Weapon, WeaponType
+        from apps.rules.models import (
+            Attribute,
+            Extension,
+            Skill,
+            Template,
+            TemplateCategory,
+        )
+        from apps.vehicles.models import Vehicle, VehicleType
+
+        Character = type(self.person)
+        core = Extension.objects.filter(is_mandatory=True).first()
+        core = core or Extension.objects.create(
+            name_de="Kern", identifier="core-values", is_mandatory=True
+        )
+        magic, epoch = (
+            Extension.objects.create(name_de=name, identifier=name, type=kind)
+            for name, kind in (("Zaubereien", "x"), ("Vorzeit", "e"))
+        )
+        strength = Attribute.objects.create(
+            name_de="Stärke", identifier="values-strength", kind="phy"
+        )
+        Skill.objects.create(name_de="Ringen", kind="p", reference_attribute_1=strength)
+        for attribute in Attribute.objects.all():
+            self.person.characterattribute_set.create(attribute=attribute)
+        for skill in Skill.objects.all():
+            self.person.characterskill_set.create(skill=skill)
+        category = TemplateCategory.objects.create(name_de="Berufe")
+        weapon_type = WeaponType.objects.create(name_de="Klingen")
+        item_type = ItemType.objects.create(name_de="Dinge")
+
+        def create(model, name, extension=core, **fields):
+            created = model.objects.create(name_de=name, **fields)
+            created.extensions.add(extension)
+            return created
+
+        gear = {"weight": 1, "price": 1}
+        guard, wizard = (
+            create(Template, name, extension, category=category, cost=cost)
+            for name, extension, cost in (("Wache", core, 3), ("Magier", magic, 7))
+        )
+        guard.templatemodifier_set.create(attribute=strength, attribute_modifier=1)
+        wizard.templatemodifier_set.create(attribute=strength, attribute_modifier=2)
+        self.person.add_template(guard)
+        sword, sabre = (
+            create(Weapon, name, type=weapon_type, **gear)
+            for name in ("Schwert", "Säbel")
+        )
+        kept = self.person.characterweapon_set.create(weapon=sword)
+        torch, hatbox = (
+            create(Item, name, type=item_type, **gear)
+            for name in ("Fackel", "Hutschachtel")
+        )
+        brewed = create(Item, "Geheimding", type=item_type, is_homebrew=True, **gear)
+        for item in (torch, brewed):
+            self.person.characteritem_set.create(item=item)
+
+        self.person.date_of_birth = "119 EC"
+        self.person.save()
+        vehicle = Vehicle.objects.create(
+            name_de="Karren", type=VehicleType.objects.create(name_de="Wagen")
+        )
+        self.person.charactervehicle_set.create(vehicle=vehicle, name="Beule")
+
+        def entry(obj, **more):
+            return {"id": obj.pk, "name": obj.name_de, **more}
+
+        person = Character.objects.get(pk=self.person.pk)
+        values = {
+            "wiki_page": "/worlds/saved-core/wiki/thyria.md",
+            "source_npc": f"/characters/{self.person.slug}.md",
+            "size": 190,
+            "deity": None,
+            "extensions": [entry(magic)],
+            "templates": [entry(wizard, cost=7, category="Berufe")],
+            "templates_cost": 7,
+            "weapons": [entry(sword, quantity=2), entry(sabre)],
+            "items": [entry(hatbox, path=f"/items/{hatbox.pk}.md", quantity=3)],
+            "own_names": ["Beule"],
+            "expected": {
+                "attributes": {
+                    row.attribute.name: row.value
+                    for row in person.characterattribute_set.all()
+                }
+                | {"Stärke": 3},
+                "skills": {
+                    row.skill.name: row.value for row in person.characterskill_set.all()
+                }
+                | {"Ringen": 3},
+                "knowledge": {},
+                "aspect_bonuses": {},
+            },
+        }
+        source = str(Path(self.file).with_name("values.json"))
+        rows = (
+            "characterweapon_set",
+            "characteritem_set",
+            "charactertemplate_set",
+            "extensions",
+        )
+
+        def source_state():
+            person = Character.objects.get(pk=self.person.pk)
+            return [self.state()] + [
+                list(getattr(person, name).order_by("pk").values()) for name in rows
+            ]
+
+        def run(content, *options):
+            Path(source).write_text(json.dumps({"persons": [content]}))
+            return self.run_command(
+                "create_person_original",
+                self.person.slug,
+                "thyria",
+                self.file,
+                "--values",
+                source,
+                *options,
+            )
+
+        before = source_state()
+        expected = values["expected"]
+        for message, changes in {
+            "colour is unknown": {"colour": "red"},
+            "charges is unknown": {"items": [entry(hatbox, charges=1)]},
+            "no person for": {"wiki_page": "/worlds/other/wiki/thyria.md"},
+            "copies /characters/other.md": {"source_npc": "/characters/other.md"},
+            "is Hutschachtel, not Hut": {"items": [{"id": hatbox.pk, "name": "Hut"}]},
+            "is not the id": {"items": [entry(hatbox, path="/items/0.md")]},
+            "is there twice": {"items": [entry(hatbox), entry(hatbox)]},
+            "extensions: Geheimding": {"items": [entry(brewed)]},
+            "extensions: Magier": {"extensions": []},
+            "can be added: Vorzeit": {"extensions": [entry(epoch)]},
+            "costs 7, not 8": {"templates": [entry(wizard, cost=8)]},
+            "lineage: the character has": {"lineage": "Elfen"},
+            "items, name: ['Kiste'] is not a text": {
+                "items": [{"id": hatbox.pk, "name": ["Kiste"]}]
+            },
+            "aspect_bonuses, knowledge is missing": {
+                "expected": {key: expected[key] for key in ("attributes", "skills")}
+            },
+            "list in own_names: Beule": {"own_names": []},
+            "nothing is called Rostlaube": {"own_names": ["Beule", "Rostlaube"]},
+            "7, expected 9": {"templates_cost": 9},
+            "Stärke: 3, expected 5\nRingen: 3, expected nothing": {
+                "expected": expected
+                | {
+                    "attributes": expected["attributes"] | {"Stärke": 5},
+                    "skills": {
+                        k: v for k, v in expected["skills"].items() if k != "Ringen"
+                    },
+                }
+            },
+            "Kochen: not there, expected 2": {
+                "expected": expected | {"knowledge": {"Kochen": 2}}
+            },
+        }.items():
+            with (
+                self.subTest(message),
+                self.assertRaises(CommandError) as raised,
+            ):
+                run(values | changes)
+            self.assertIn(message.casefold(), str(raised.exception).casefold())
+        with self.assertRaisesMessage(CommandError, "leave out --entity"):
+            run(values, "--entity", "none")
+        self.assertEqual(Character.objects.count(), 1)
+        self.assertEqual(source_state(), before)
+
+        listed = run(values, "--dry-run")
+        birth = Character._meta.get_field("date_of_birth").verbose_name
+        unchecked = listed.split("nothing compared them: ")[1]
+        self.assertIn(str(birth), unchecked)
+        self.assertIn(str(Vehicle._meta.verbose_name), unchecked)
+        self.assertNotIn("weapon", unchecked)
+        for text in (
+            "*190",
+            "*Magier",
+            "Beule (own name of Karren)",
+            "Schwert, *Schwert, *Säbel",
+            "*3 Hutschachtel",
+        ):
+            self.assertIn(text, listed)
+        for text in ("Wache", "Fackel", "Geheimding"):
+            self.assertNotIn(text, listed)
+        self.assertEqual(Character.objects.count(), 1)
+
+        run(values)
+        self.assertEqual(source_state()[1:], before[1:])
+        original = Character.objects.get(name="Thyria")
+        self.assertEqual(original.reputation, 7)
+        self.assertEqual(original.characteritem_set.get().quantity, 3)
+        self.assertIn(magic, original.extensions.all())
+        self.assertTrue(type(kept).objects.filter(pk=kept.pk).exists())
+        self.restore()
+        self.assertEqual(source_state(), before)
+
+    def test_an_original_can_follow_no_entity(self):
+        from apps.pantheon.models import Entity, EntityCategory
+
+        demons = EntityCategory.objects.create(name_de="Dämonen")
+        self.person.entity = Entity.objects.create(name_de="Thzularn", category=demons)
+        self.person.save()
+        args = ("create_person_original", self.person.slug, "thyria", self.file)
+        out = self.run_command(*args, "--entity", "none")
+        self.assertIn("follows no entity", out)
+        self.assertNotIn("Thzularn", out)
+        self.assertIsNone(type(self.person).objects.get(name="Thyria").entity)
