@@ -92,17 +92,54 @@ the resistances or weaknesses) and `worlds_wikipageembedding.character_id` go in
    rows, no longer Django. The older code works with that as well. So run this migration from the new image
    before `deploy.sh`. Between a new container and the migration, a wiki page with old values can't be
    deleted (an error, nothing is lost).
-2. A later release drops the tables and the column. Before you deploy it, check that no container older
-   than the first release is running, web and Celery. Code from before the first release fails without the
-   tables, for example on every wiki page. Save the tables and the column with `pg_dump` first.
+2. The release with the migration `worlds.0056_drop_wiki_page_game_values` drops the tables and the column.
+
+Code from before the first release (0.34.0) fails without the tables, for example on every wiki page. The
+first release works with and without them, so the migration of the second may run before or after
+`deploy.sh`. Run it before, from the new image: then you see at once if it stops. `migrate.sh` goes on after
+a failed migration.
+
+1. Check on the server that no container older than 0.34.0 is running. Every line of the web and Celery
+   containers has to show 0.34.0 or newer, the others show an error:
+
+   ```sh
+   for c in $(docker ps --filter name=phasesix --format '{{.Names}}'); do
+     echo "$c: $(docker exec "$c" grep -m1 '^version' /app/pyproject.toml 2>&1)"
+   done
+   ```
+
+2. Save the rows:
+
+   ```sh
+   docker exec "$(docker ps -qf name=phasesix_db)" pg_dump -U phasesix -d phasesix --data-only --no-owner \
+     -t worlds_wikipagefoetype -t worlds_wikipagefoeresistanceorweakness -t worlds_wikipagegamevalues \
+     -t worlds_wikipagegamevalues_resistances -t worlds_wikipagegamevalues_weaknesses \
+     > wiki-game-values.sql
+   ```
+
+   The column `character_id` needs no dump: the migration stops if a row still has a value there.
+3. Run `manage.py migrate worlds 0056` from the new image. It waits at most five seconds for a lock. After
+   "canceling statement due to lock timeout" nothing has changed, run it again. It also stops if anything
+   else in the database refers to the tables.
+4. Run `deploy.sh`.
 
 The way back:
 
 - From the first release to an older one: deploy the older version, the migration can stay.
 - From the second release to the first: deploy the first, it works without the tables.
-- From the second release to one before the first: undo the migration of the second release in a container
-  that runs its code (`manage.py migrate worlds 0055`), load the rows from the dump, then deploy the
-  older version.
+- From the second release to one before the first: undo the migration in a container that runs the code of
+  the second release, load the rows, then deploy the older version.
+
+  ```sh
+  /app/.venv/bin/python manage.py migrate worlds 0055
+  ```
+
+  ```sh
+  psql -1 -v ON_ERROR_STOP=1 -f wiki-game-values.sql <database>
+  ```
+
+  If a wiki page with old values has been deleted since the dump, `psql` stops and loads nothing. Then remove
+  its line from the file, and the lines of the two link tables that name its values.
 
 ## The table plugin bundle
 
