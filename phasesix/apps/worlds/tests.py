@@ -25,7 +25,13 @@ from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
 from apps.worlds.middleware import WorldSlugRedirectMiddleware
 from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
-from apps.worlds.shown import NO_VIEWER, Reader, as_markdown, excerpt
+from apps.worlds.shown import (
+    NO_VIEWER,
+    Reader,
+    as_markdown,
+    excerpt,
+    page_opening,
+)
 from phasesix.test_utils import admin_change_form_data, illustrated_wiki_page
 from phasesix.utils import plain_text, strip_wiki_tags
 
@@ -2559,39 +2565,198 @@ class SavedTextsTests(TestCase):
             with self.subTest(name), self.assertRaises(CommandError):
                 self.run_command("saved_texts", "save", self.file + "3", name)
 
-    def test_the_text_of_a_foe_becomes_the_opening_of_its_page(self):
+    def approved(self, foe=None, de=None, en=None, **fields):
+        """The entry of ``foe`` in a file of approved texts, right for what is stored;
+        ``de`` and ``en`` replace some of its texts."""
+        foe = foe or self.foe
+        page = WikiPage.objects.get(pk=foe.wiki_page_id)
+        entry = {"foe": foe.slug, "page": page.slug, "world": page.world.slug}
+        for language, given in (("de", de), ("en", en)):
+            entry[language] = {
+                "old_foe": getattr(foe, f"short_description_{language}") or "",
+                "old_opening": page_opening(getattr(page, f"text_{language}")),
+                "new": None,
+                **(given or {}),
+            }
+        return entry | fields
+
+    def move(self, *entries, options=(), **content):
+        texts = Path(self.file).with_name("approved.json")
+        texts.write_text(json.dumps({"version": 1, "foes": entries, **content}))
+        return self.run_command("move_texts_to_wiki", str(texts), self.file, *options)
+
+    def other_foe(self, name):
+        """A foe with its own page and an English text."""
+        page = illustrated_wiki_page(self.world, name.lower(), name_de=name)
+        return type(self.foe).objects.create(
+            name_de=name,
+            slug=name.lower(),
+            type=self.foe.type,
+            wiki_page=page,
+            short_description_de="Alt.",
+            short_description_en="Old.",
+        )
+
+    def test_approved_texts_become_the_openings_of_the_pages(self):
+        from apps.pantheon.models import Entity, EntityCategory
+
+        new = "Neu und [[groto|*groß*]]."
+        pages = WikiPage.objects.filter(pk=self.page.pk)
+        pages.update(
+            text_de="# Titel\r\n\r\nWikieinstieg.\r\n\r\nRest.\r\n", text_en=""
+        )
         before = self.state()
-        self.run_command("move_text_to_wiki", "reitdrache", self.file, dry_run=True)
+        self.foe.refresh_from_db()
+        changed, untouched = self.other_foe("Wolf"), self.other_foe("Bär")
+        # Line endings and the whitespace around a text don't count.
+        entries = [
+            self.approved(
+                de={"old_opening": " Wikieinstieg.\n", "new": f"{new}\n"},
+                en={"new": "Brand new."},
+            ),
+            self.approved(changed, de={"old_foe": "Uralt.", "new": "X."}),
+            self.approved(untouched, en={"new": "English only."}),
+        ]
+        Entity.objects.create(
+            name_de="Drachengott",
+            category=EntityCategory.objects.create(name_de="Götter"),
+            wiki_page=self.page,
+        )
+        out = self.move(*entries, options=["--dry-run"])
+        self.assertIn("Also linked to the page: Drachengott", out)
+        self.assertIn("Would change 2, nothing to change at 0, left 1, of 3.", out)
+        self.assertEqual(self.state(), before)
+        self.assertFalse(Path(self.file).exists())
+
+        out = self.move(*entries)
+        for text in ("in the file: Uralt.", "now:         Alt.", f"new      : {new}"):
+            self.assertIn(text, out)
+        for foe in (self.foe, changed, untouched):
+            foe.refresh_from_db()
+        page = pages.get()
+        self.assertEqual(page.text_de, f"# Titel\r\n\r\n{new}\r\n\r\nRest.\r\n")
+        self.assertEqual(page.text_en, "Brand new.")
+        self.assertEqual(self.foe.short_description_de, "")
+        for language, text in (
+            ("de", "Neu und [[groto|groß]]."),
+            ("en", "Brand new."),
+        ):
+            with translation.override(language):
+                self.assertEqual(self.foe.shown_text(NO_VIEWER).linked, text)
+        self.assertEqual(changed.short_description_de, "Alt.")
+        self.assertEqual(
+            (untouched.short_description_de, untouched.short_description_en),
+            ("Alt.", ""),
+        )
+        (version,) = Version.objects.get_for_object(page)
+        self.assertIn("foe reitdrache", version.revision.comment)
+
+        # Once more: nothing left to do, and the file stays.
+        saved, self.file = self.file, self.file + "2"
+        self.assertIn("Changed 0, nothing to change at 2, left 1", self.move(*entries))
+        self.assertFalse(Path(self.file).exists())
+        self.file = saved
+        with self.assertRaisesMessage(CommandError, "exists already"):
+            self.move(*entries)
+
+        # Single objects of the file, then the rest without what changed since.
+        with self.assertRaisesMessage(CommandError, "not in the file"):
+            self.restore("foe:wolf")
+        self.restore(f"foe:{untouched.slug}", f"page:{untouched.wiki_page.slug}")
+        untouched.refresh_from_db()
+        self.assertEqual(untouched.short_description_en, "Old.")
+        self.assertEqual(pages.get().text_en, "Brand new.")
+        pages.update(text_de="Neuer")
+        self.assertIn("text_de: changed again", self.restore())
+        self.restore("--overwrite")
         self.assertEqual(self.state(), before)
 
-        old_text = self.page.text_en
-        self.run_command("move_text_to_wiki", "reitdrache", self.file)
-        self.foe.refresh_from_db()
-        self.page.refresh_from_db()
-        self.assertEqual(self.foe.short_description_de, "")
-        self.assertEqual(
-            self.foe.shown_text(NO_VIEWER).linked,
-            "Ein *großes* [[groto|Tier]]. Es fliegt.",
-        )
-        self.assertNotIn("Wikieinstieg", self.page.text_de)
-        self.assertEqual(self.page.text_en, old_text)
-        self.assertEqual(Version.objects.get_for_object(self.page).count(), 1)
+    def test_a_foe_that_must_not_change_is_left_as_it_is(self):
+        from apps.rules.models import Extension
 
-        # What somebody has changed since then stays.
-        WikiPage.objects.filter(pk=self.page.pk).update(text_de="Neuer")
-        out = self.restore()
-        self.assertIn("text_de: changed again", out)
-        self.foe.refresh_from_db()
-        self.assertIn("großes", self.foe.short_description_de)
-        self.restore("--overwrite")
+        before = self.state()
+        wolf = self.other_foe("Wolf")
+        core = Extension.objects.create(name_de="Kern", identifier="kern")
+        new = {"new": "Neu."}
+        cases = {
+            "there is no such foe": ({}, {"foe": "nobody"}),
+            "its wiki page is reitdrache": ({}, {"page": "thyria"}),
+            "in the world saved-core": ({}, {"world": "elsewhere"}),
+            "it is homebrew": ({"foe": {"is_homebrew": True}}, {}),
+            "it has no wiki page": ({"foe": {"wiki_page": None}}, {}),
+            "not everyone can read": ({"page": {"is_active": False}}, {}),
+            "holds a picture": ({"page": {"text_de": "{{bild}} Text."}}, {}),
+            # English has no text and falls back to German, which would change.
+            "en: it would show another text": ({"page": {"text_en": ""}}, {}),
+        }
+        for reason, (stored, fields) in cases.items():
+            with self.subTest(reason), transaction.atomic():
+                entry = self.approved(de=new) | fields
+                for name, obj in (
+                    ("foe", self.foe),
+                    ("page", self.page),
+                    ("world", self.world),
+                ):
+                    if name in stored:
+                        type(obj).objects.filter(pk=obj.pk).update(**stored[name])
+                if "page" in stored:
+                    entry = self.approved(de=new)
+                changed = self.state()
+                out = self.move(entry, self.approved(wolf, de=new))
+                self.assertIn(reason, out)
+                # The others of the group go on.
+                self.assertIn("Changed 1, nothing to change at 0, left 1", out)
+                self.assertEqual(self.state(), changed)
+                Path(self.file).unlink()
+                transaction.set_rollback(True)
+        self.assertEqual(self.state(), before)
+
+        self.foe.extensions.add(core)
+        entry = self.approved(de=new)
+        self.assertIn("also belongs to Kern", self.move(entry))
+        self.assertEqual(self.state(), before)
+        self.move(entry, options=["--also-elsewhere", "reitdrache"])
+        self.assertNotEqual(self.state(), before)
+
+    def test_a_bad_file_of_approved_texts_changes_nothing(self):
+        before = self.state()
+        good = self.approved(de={"new": "Neu."})
+        cases = {
+            "version 1": ([good], {"version": 2}),
+            "gods is unknown": ([good], {"gods": []}),
+            "is empty": ([], {}),
+            "in the file twice": ([good, good], {}),
+            "en is missing": ([{k: v for k, v in good.items() if k != "en"}], {}),
+            "page is no slug": ([good | {"page": 5}], {}),
+            "old_foe is no text": ([self.approved(de={"old_foe": None})], {}),
+            "it is empty": ([self.approved(de={"new": " "})], {}),
+            "81 words": ([self.approved(de={"new": "Wort " * 81})], {}),
+            "more than one": ([self.approved(de={"new": "Eins.\n\nZwei."})], {}),
+            "a heading": ([self.approved(de={"new": "# Eins\nZwei."})], {}),
+            "a list": ([self.approved(de={"new": "- Eins"})], {}),
+            "a picture": ([self.approved(de={"new": "Eins {{bild}}."})], {}),
+        }
+        for message, (entries, content) in cases.items():
+            with (
+                self.subTest(message),
+                self.assertRaisesMessage(CommandError, message),
+            ):
+                self.move(*entries, **content)
+            self.assertEqual(self.state(), before)
+
+        # Nor without the way back.
+        self.file = str(Path(self.file).parent / "missing" / "texts.json")
+        texts = Path(self.file).parent.parent / "approved.json"
+        texts.write_text(json.dumps({"version": 1, "foes": [good]}))
+        with self.assertRaises(CommandError):
+            self.run_command("move_texts_to_wiki", str(texts), self.file)
         self.assertEqual(self.state(), before)
 
     def test_an_edit_at_the_same_moment_is_not_lost(self):
         """Between looking the objects up and locking them."""
-        from apps.worlds import text_backup
+        from apps.worlds import approved_openings, text_backup
 
-        move = ("move_text_to_wiki", "reitdrache", self.file)
-        foes = type(self.foe).objects.filter(pk=self.foe.pk)
+        # A stand-in for the wait: the edit is there once the lock is held.
         pages = WikiPage.objects.filter(pk=self.page.pk)
         lock = text_backup.lock
 
@@ -2602,19 +2767,16 @@ class SavedTextsTests(TestCase):
 
             return patch.object(text_backup, "lock", edited)
 
-        with (
-            transaction.atomic(),
-            edit_then_lock(lambda: foes.update(wiki_page=self.person_page)),
-            self.assertRaisesMessage(CommandError, "another wiki page"),
-        ):
-            self.run_command(*move)
-        foes.update(wiki_page=self.page)
+        lock_all = approved_openings._lock
 
-        with edit_then_lock(lambda: pages.update(text_de="Alt.\n\nGerade ergänzt.")):
-            self.run_command(*move)
-        self.assertIn("Gerade ergänzt.", pages.get().text_de)
-        self.restore()
-        self.assertEqual(pages.get().text_de, "Alt.\n\nGerade ergänzt.")
+        def edited(entries):
+            pages.update(text_de="Gerade geändert.")
+            return lock_all(entries)
+
+        entry = self.approved(de={"new": "Neu."})
+        with patch.object(approved_openings, "_lock", edited):
+            self.assertIn("now:         Gerade geändert.", self.move(entry))
+        self.assertEqual(pages.get().text_de, "Gerade geändert.")
 
         def give_original():
             from apps.characters.tests import make_character
@@ -2647,32 +2809,6 @@ class SavedTextsTests(TestCase):
             Path(self.file).write_text(text)
             with self.subTest(name), self.assertRaises(CommandError):
                 self.restore()
-
-    def test_a_text_the_page_cannot_show_is_not_moved(self):
-        before = self.state()
-        cases = {
-            "too long": ({"short_description_de": "Wort " * 81}, {}, {}),
-            "two paragraphs": ({"short_description_de": "Eins.\n\nZwei."}, {}, {}),
-            "a private world": ({}, {}, {"is_core": False}),
-            "a picture": ({}, {"text_de": "{{bild}} Text."}, {}),
-            "no text": ({"short_description_de": ""}, {}, {}),
-        }
-        for name, (foe, page, world) in cases.items():
-            with self.subTest(name), transaction.atomic():
-                for obj, values in (
-                    (self.foe, foe),
-                    (self.page, page),
-                    (self.world, world),
-                ):
-                    if values:
-                        type(obj).objects.filter(pk=obj.pk).update(**values)
-                changed = self.state()
-                with self.assertRaises(CommandError):
-                    self.run_command("move_text_to_wiki", "reitdrache", self.file)
-                self.assertEqual(self.state(), changed)
-                self.assertFalse(Path(self.file).exists())
-                transaction.set_rollback(True)
-        self.assertEqual(self.state(), before)
 
     def test_an_original_is_copied_from_a_character_and_deleted_again(self):
         Character = type(self.person)

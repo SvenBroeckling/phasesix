@@ -7,7 +7,7 @@ from apps.worlds import text_backup
 class Command(BaseCommand):
     help = (
         "Save the texts, image names and wiki links of single objects to a file, or "
-        "restore them from it. The files that move_text_to_wiki and "
+        "restore them from it. The files that move_texts_to_wiki and "
         "create_person_original write are restored the same way."
     )
 
@@ -28,6 +28,12 @@ class Command(BaseCommand):
             ),
         )
         restore.add_argument("file")
+        restore.add_argument(
+            "objects",
+            nargs="*",
+            help="Only these objects of the file, named as for 'save'. A foe and its "
+            "page are two objects.",
+        )
         restore.add_argument(
             "--dry-run", action="store_true", help="Only say what would change."
         )
@@ -51,6 +57,8 @@ class Command(BaseCommand):
                 self.stdout.write(f"Saved {len(objects)} objects to {file}.")
                 return
             records = text_backup.read(file)
+            if options["objects"]:
+                records = text_backup.only(records, options["objects"])
         except (OSError, ValueError, KeyError) as error:
             raise CommandError(str(error)) from error
         changes, skipped = text_backup.restore(

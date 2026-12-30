@@ -41,6 +41,10 @@ def kind_of(obj):
     return next(kind for kind, label in KINDS.items() if label == obj._meta.label)
 
 
+def model_of(kind):
+    return apps.get_model(KINDS[kind])
+
+
 def find(name):
     """The object that ``kind:slug`` or ``kind:id`` names. Raises ``ValueError``."""
     kind, _colon, key = name.partition(":")
@@ -178,6 +182,18 @@ def shorten(value):
         return str(value)
     value = " ".join(value.split())
     return f'"{value[:60]}…" ({len(value)} characters)' if len(value) > 60 else value
+
+
+def only(records, names):
+    """The ``records`` of the objects that ``names`` (as for ``find``) name."""
+    chosen = []
+    for name in names:
+        key = (name.partition(":")[0], find(name).pk)
+        found = [entry for entry in records if (entry["kind"], entry["id"]) == key]
+        if not found:
+            raise ValueError(f"{name!r} is not in the file")
+        chosen += [entry for entry in found if entry not in chosen]
+    return chosen
 
 
 def restore(records, overwrite=False, dry_run=False):

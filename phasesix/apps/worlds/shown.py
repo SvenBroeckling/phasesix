@@ -236,15 +236,48 @@ def _block_excerpt(block):
     )
 
 
+def _opening_block(text):
+    """The Markdown block of ``text`` that ``excerpt`` takes, or None."""
+    return next(
+        (block for block in _blocks(text or "") if _block_excerpt(block).plain), None
+    )
+
+
+def page_opening(text):
+    """The first paragraph of Markdown ``text`` as it is stored, or ""."""
+    return _opening_block(text) or ""
+
+
+def shown_opening(opening):
+    """The ``Excerpt`` of one paragraph, as a page with it in front gives it."""
+    return _block_excerpt("\n".join(opening.strip().splitlines()))
+
+
+def opening_problem(text):
+    """Why ``text`` can't be the opening of a page that others show whole, or ""."""
+    lines = text.strip().splitlines()
+    if not lines:
+        return "it is empty"
+    if WIKI_IMAGE_RE.search(text):
+        return "it holds a picture"
+    if any(not line.strip() for line in lines):
+        return "it has more than one paragraph"
+    if list(_blocks(text.strip())) != ["\n".join(lines)] or any(
+        _LIST_ITEM.match(line) or line.lstrip().startswith(">") for line in lines
+    ):
+        return "it holds a heading, a list, a quote or a table"
+    words = len(plain_text(text).split())
+    if words > EXCERPT_WORDS:
+        return f"it has {words} words, {EXCERPT_WORDS} at most"
+    return ""
+
+
 def excerpt(text):
     """The first paragraph of Markdown ``text`` as an ``Excerpt``: at most
     ``EXCERPT_WORDS`` words, cut at the end of a sentence. Headings, tables and
     pictures are skipped."""
-    for block in _blocks(text or ""):
-        found = _block_excerpt(block)
-        if found.plain:
-            return found
-    return Excerpt()
+    block = _opening_block(text)
+    return Excerpt() if block is None else _block_excerpt(block)
 
 
 #: What Markdown reads as markup within a line, and at the start of a text.
@@ -277,15 +310,13 @@ def replace_opening(text, opening):
     text = text or ""
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = "\n".join(text.splitlines())
-    for block in _blocks(lines):
-        if not _block_excerpt(block).plain:
-            continue
-        if WIKI_IMAGE_RE.search(block):
-            raise ValueError("The first paragraph holds a picture.")
-        lines = lines.replace(block, opening, 1)
-        break
-    else:
+    block = _opening_block(lines)
+    if block is None:
         lines = f"{opening}\n\n{lines}".rstrip()
+    elif WIKI_IMAGE_RE.search(block):
+        raise ValueError("The first paragraph holds a picture.")
+    else:
+        lines = lines.replace(block, opening, 1)
     if text.endswith(("\n", "\r")):
         lines += "\n"
     return lines.replace("\n", newline)
