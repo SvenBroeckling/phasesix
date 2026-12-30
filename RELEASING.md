@@ -92,6 +92,12 @@ the resistances or weaknesses) and `worlds_wikipageembedding.character_id` go in
    rows, no longer Django. The older code works with that as well. So run this migration from the new image
    before `deploy.sh`. Between a new container and the migration, a wiki page with old values can't be
    deleted (an error, nothing is lost).
+
+   The migration locks `worlds_wikipage` and `characters_character` for a moment. Behind a long transaction
+   such as a running `pg_dump` it would wait, and every page that reads these tables would wait behind it. So
+   run it after the backup and with a lock limit: `-e PGOPTIONS="-c lock_timeout=2s" -e DATABASE_HOST=db` in
+   the one-off service. pgbouncer refuses the option, that's why it connects to the database directly. If the
+   limit is reached, nothing has changed, and the migration can simply be run again.
 2. The release with the migration `worlds.0056_drop_wiki_page_game_values` drops the tables and the column.
 
 Code from before the first release (0.34.0) fails without the tables, for example on every wiki page. The
@@ -111,31 +117,44 @@ a failed migration.
 2. Save the rows:
 
    ```sh
-   docker exec "$(docker ps -qf name=phasesix_db)" pg_dump -U phasesix -d phasesix --data-only --no-owner \
+   db=$(docker ps -q -f name=phasesix_db | head -1)
+   docker exec "$db" sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --no-owner \
      -t worlds_wikipagefoetype -t worlds_wikipagefoeresistanceorweakness -t worlds_wikipagegamevalues \
-     -t worlds_wikipagegamevalues_resistances -t worlds_wikipagegamevalues_weaknesses \
+     -t worlds_wikipagegamevalues_resistances -t worlds_wikipagegamevalues_weaknesses' \
      > wiki-game-values.sql
    ```
 
    The column `character_id` needs no dump: the migration stops if a row still has a value there.
-3. Run `manage.py migrate worlds 0056` from the new image. It waits at most five seconds for a lock. After
-   "canceling statement due to lock timeout" nothing has changed, run it again. It also stops if anything
-   else in the database refers to the tables.
+3. When the dump is done, run the migration in a one-off service, in the folder with `deploy.sh` and `.env`:
+
+   ```sh
+   docker service create --detach=true --name phasesix_premigrate --restart-condition none \
+     --with-registry-auth --network phasesix_private_network --env-file .env \
+     -e DATABASE_HOST=db -e DATABASE_PORT=5432 lorebase.eu/sven/phasesix:X.Y.Z \
+     sh -c '/app/.venv/bin/python manage.py migrate worlds 0056'
+   docker service logs phasesix_premigrate
+   docker service rm phasesix_premigrate
+   ```
+
+   Remove the service once the log ends with "OK" or an error. The migration takes all its locks in one
+   statement and waits at most two seconds for them together, so pages that read characters or wiki pages
+   wait no longer than that. It sets this limit itself, `PGOPTIONS` isn't needed. After "canceling statement
+   due to statement timeout" nothing has changed, run it again. It also stops if a wiki page still embeds a
+   character or if anything else in the database refers to the tables.
 4. Run `deploy.sh`.
 
 The way back:
 
 - From the first release to an older one: deploy the older version, the migration can stay.
 - From the second release to the first: deploy the first, it works without the tables.
-- From the second release to one before the first: undo the migration in a container that runs the code of
-  the second release, load the rows, then deploy the older version.
+- From the second release to one before the first: undo the migration with the one-off service of step 3, with
+  the image of the second release and `migrate worlds 0055`. It has the same time limit. Then load the rows
+  and deploy the older version:
 
   ```sh
-  /app/.venv/bin/python manage.py migrate worlds 0055
-  ```
-
-  ```sh
-  psql -1 -v ON_ERROR_STOP=1 -f wiki-game-values.sql <database>
+  db=$(docker ps -q -f name=phasesix_db | head -1)
+  docker exec -i "$db" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -1 -v ON_ERROR_STOP=1' \
+    < wiki-game-values.sql
   ```
 
   If a wiki page with old values has been deleted since the dump, `psql` stops and loads nothing. Then remove
