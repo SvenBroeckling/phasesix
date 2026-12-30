@@ -8,7 +8,7 @@ import logging
 from functools import partial
 
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save, pre_delete
+from django.db.models.signals import post_save, pre_delete
 
 from apps.search import registry, service
 
@@ -26,9 +26,9 @@ def _reindex(model, pk):
         logger.exception("Search index update of %s %s failed", model.__name__, pk)
 
 
-def _remove(model, pk):
+def _remove(model, pk, dependents):
     try:
-        service.remove_object(model, pk)
+        service.remove_object(model, pk, dependents)
     except Exception:
         logger.exception("Search index removal of %s %s failed", model.__name__, pk)
 
@@ -40,7 +40,9 @@ def saved(sender, instance, raw=False, **kwargs):
 
 
 def deleted(sender, instance, **kwargs):
-    transaction.on_commit(partial(_remove, sender, instance.pk))
+    # Before the delete, which clears the links of the dependents.
+    dependents = service.dependents_of(instance)
+    transaction.on_commit(partial(_remove, sender, instance.pk, dependents))
 
 
 def _sync(provider, ids):
@@ -67,7 +69,7 @@ def connect():
     for model in {provider.model for provider in registry.providers()}:
         uid = f"search-{model._meta.label_lower}"
         post_save.connect(saved, sender=model, dispatch_uid=f"{uid}-save")
-        post_delete.connect(deleted, sender=model, dispatch_uid=f"{uid}-delete")
+        pre_delete.connect(deleted, sender=model, dispatch_uid=f"{uid}-delete")
     related = {model for p in registry.providers() for model in p.related}
     for model in related:
         uid = f"search-related-{model._meta.label_lower}"

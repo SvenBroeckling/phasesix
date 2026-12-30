@@ -13,6 +13,7 @@ from apps.characters.originals import (
     KEEP_ENTITY,
     copied_files,
     copy_as_original,
+    outside_extensions,
     readable_facts,
 )
 from apps.pantheon.models import Entity
@@ -83,12 +84,14 @@ class Command(BaseCommand):
                         )
                     entity = values.entity()
             if dry_run:
-                facts, unchecked = self.try_out(source, page, extras, entity, values)
+                facts, outside, unchecked = self.try_out(
+                    source, page, extras, entity, values
+                )
             else:
                 if os.path.lexists(file):
                     raise ValueError(f"{file} exists already.")
                 original = self.create(source, page, file, extras, entity, values)
-                facts, unchecked = self.describe(original, values)
+                facts, outside, unchecked = self.describe(original, values)
         except ValidationError as error:
             raise CommandError("\n".join(error.messages)) from error
         except (OSError, ValueError) as error:
@@ -117,6 +120,11 @@ class Command(BaseCommand):
             self.stdout.write(f"  {label}: {', '.join(texts)}")
         if values is not None:
             self.stdout.write("* differs from the copied character.")
+        if outside:
+            self.stdout.write(
+                "From outside the original's extensions, but on the character "
+                f"already: {', '.join(outside)}."
+            )
         if unchecked:
             self.stdout.write(
                 "The file says nothing about these, so nothing compared them: "
@@ -155,18 +163,22 @@ class Command(BaseCommand):
                 files = copied_files(original)
                 reversion.set_comment(f"Original copied from {source}.")
         except Exception:
-            # The state of the page couldn't be saved, so the original is gone.
-            if original is not None:
+            # Without the original nothing refers to the copied files. An error after
+            # the commit leaves it there.
+            if (
+                original is not None
+                and not type(original).objects.filter(pk=original.pk).exists()
+            ):
                 for copied in files:
                     copied.storage.delete(copied.name)
             raise
         return original
 
     def describe(self, original, values):
-        """What ``original`` shows, and what of it the file with ``values`` doesn't
-        cover."""
+        """What ``original`` shows, what of it is from outside its extensions, and
+        what the file with ``values`` doesn't cover."""
         unchecked = [] if values is None else values.not_compared(original)
-        return readable_facts(original), unchecked
+        return readable_facts(original), outside_extensions(original), unchecked
 
     def try_out(self, source, page, extras, entity, values):
         """Create the original, look at it and take everything back."""

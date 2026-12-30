@@ -109,6 +109,27 @@ class SearchServiceTests(TestCase):
         (hit,) = search("silberorchidee", user=anonymous, kinds=["wiki"]).hits
         self.assertEqual(hit.context, "Tirakan › Das Kaiserreich")
 
+        # Its children lose it from their context when it is deleted, also those
+        # below an inactive page.
+        with self.captureOnCommitCallbacks(execute=True):
+            hidden = WikiPage.objects.create(
+                name_de="Kammer",
+                world=self.realm.world,
+                parent=self.realm,
+                is_active=False,
+            )
+            WikiPage.objects.create(
+                name_de="Truhe", world=self.realm.world, parent=hidden
+            )
+        contexts = SearchDocument.objects.filter(
+            kind="wiki", lang="de", title__in=("Die Silberorchidee", "Truhe")
+        ).values_list("context", flat=True)
+        self.assertEqual(set(contexts.all()), {"Tirakan › Das Kaiserreich"})
+        with self.captureOnCommitCallbacks(execute=True):
+            WikiPage.objects.get(pk=self.realm.pk).delete()
+        self.assertEqual(list(contexts.all()), ["Tirakan", "Tirakan"])
+        self.orchid.refresh_from_db()
+
         # A foe whose wiki page is deleted is found on its own.
         foe = Foe.objects.create(
             name_de="Orchideenwächter",

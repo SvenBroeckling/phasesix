@@ -6,6 +6,14 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Worlds
+- `create_person_original` lets an original keep an object from outside its extensions if the copied character
+  has it already, and names it in its output. New objects still have to be in the extensions.
+- An original made from a character no longer names the author of that character's image, which it doesn't
+  take along.
+- When a wiki page is deleted, its subpages lose its name in the search results at once. Until now they kept
+  it until the next night.
+
 ## [0.33.0] - 2026-12-30
 
 ### Worlds

@@ -16,10 +16,11 @@ import json
 from collections import Counter
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.characters.models import Pronoun
-from apps.characters.originals import readable_facts
+from apps.characters.originals import COPIED_ROWS, readable_facts
 from apps.homebrew.models import exclude_homebrew
 from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
@@ -291,14 +292,28 @@ class OriginalValues:
             raise ValidationError(problems)
 
     def _objects(self, name, original):
-        """``[(object, entry), …]`` of a list, only canon in the extensions."""
+        """``[(object, entry), …]`` of a list, only canon in the extensions. What the
+        copied character has already may be from outside, but not more of it."""
         queryset = exclude_homebrew(LISTS[name][0].objects.all())
         in_scope = filter_for_extensions(queryset, original.extensions)
-        queryset = queryset.filter(pk__in=in_scope.values("pk"))
+        rows = getattr(original, COVERS[name])
+        field = COPIED_ROWS[COVERS[name]]
+        present = Counter()
+        for row in rows.all():
+            present[getattr(row, f"{field}_id")] += getattr(row, "quantity", 1)
+        queryset = queryset.filter(Q(pk__in=in_scope.values("pk")) | Q(pk__in=present))
         reason = "is canon in the original's extensions"
-        return [
+        objects = [
             (_find(queryset, entry, name, reason), entry) for entry in self.person[name]
         ]
+        inside = set(in_scope.values_list("pk", flat=True))
+        for obj, entry in objects:
+            if obj.pk not in inside and entry.get("quantity", 1) > present[obj.pk]:
+                raise ValidationError(
+                    f"{name}: {obj} is outside the original's extensions, so there "
+                    f"can't be more than the character has ({present[obj.pk]})."
+                )
+        return objects
 
     def _apply_templates(self, original, wanted):
         wanted = {template: entry for template, entry in wanted}

@@ -1,6 +1,7 @@
 import json
 import re
 import tempfile
+from contextlib import contextmanager
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -23,6 +24,7 @@ from reversion.models import Version
 
 from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
+from apps.worlds import text_backup
 from apps.worlds.middleware import WorldSlugRedirectMiddleware
 from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
 from apps.worlds.shown import (
@@ -3097,6 +3099,9 @@ class SavedTextsTests(TestCase):
         backdrop = SimpleUploadedFile("tower.png", b"x")
         self.person.backdrop_image.save("tower.png", backdrop, save=False)
         self.person.backdrop_copyright = "Jemand"
+        self.person.image_copyright = "Bildautor"
+        self.person.image_copyright_url = "https://example.com/bild"
+        self.person.image_focal_x = 7
         for name, value in {
             "date_of_birth": "119 EC",
             "health": 1,
@@ -3164,18 +3169,47 @@ class SavedTextsTests(TestCase):
         self.assertEqual(set(Path(settings.MEDIA_ROOT).rglob("*.png")), media)
         self.assertEqual(Character.objects.count(), 1)
 
+        # After an error behind the commit the original is there, with its files.
+        saved = text_backup.saved
+
+        @contextmanager
+        def saved_too_late(*args):
+            with saved(*args):
+                yield
+            raise ValueError("too late")
+
+        with (
+            patch.object(text_backup, "saved", saved_too_late),
+            self.assertRaisesMessage(CommandError, "too late"),
+        ):
+            create("--with", *everything, name="4")
+        backdrop = Character.objects.get(name="Thyria").backdrop_image
+        self.assertTrue(backdrop.storage.exists(backdrop.name))
+        self.run_command("saved_texts", "restore", self.file + "4")
+        self.assertEqual(Character.objects.count(), 1)
+
         brewed_row.delete()
         companion.delete()
         listed = create("--dry-run")
         self.assertIn("Fackel", listed)
         attitude = Character._meta.get_field("attitude").verbose_name
         self.assertIn(f"  {attitude}: 0\n", listed)
-        for text in ("Lehrmeisterin", "220", "tower", "Jemand", "Vergiftet"):
+        for text in (
+            "Lehrmeisterin",
+            "220",
+            "tower",
+            "Jemand",
+            "Vergiftet",
+            "Bildautor",
+        ):
             self.assertNotIn(text, listed.split("can read:")[1])
         create(name="2")
         original = Character.objects.get(name="Thyria")
         self.assertIsNone(original.cloned_from)
         self.assertFalse(original.backdrop_image)
+        self.assertIsNone(original.image_copyright)
+        self.assertIsNone(original.image_copyright_url)
+        self.assertEqual(original.image_focal_x, 50)
         self.assertEqual(original.date_of_birth, "119 EC")
         self.assertEqual(
             (original.health, original.arcana, original.stress, original.grace),
@@ -3297,6 +3331,10 @@ class SavedTextsTests(TestCase):
             for name in ("Schwert", "Säbel")
         )
         kept = self.person.characterweapon_set.create(weapon=sword)
+        # Of a later epoch, but the character has it.
+        rapier = create(Weapon, "Degen", epoch, type=weapon_type, **gear)
+        self.person.characterweapon_set.create(weapon=rapier)
+        axe = create(Weapon, "Streitaxt", epoch, type=weapon_type, **gear)
         torch, hatbox = (
             create(Item, name, type=item_type, **gear)
             for name in ("Fackel", "Hutschachtel")
@@ -3324,7 +3362,7 @@ class SavedTextsTests(TestCase):
             "extensions": [entry(magic)],
             "templates": [entry(wizard, cost=7, category="Berufe")],
             "templates_cost": 7,
-            "weapons": [entry(sword, quantity=2), entry(sabre)],
+            "weapons": [entry(sword, quantity=2), entry(sabre), entry(rapier)],
             "items": [entry(hatbox, path=f"/items/{hatbox.pk}.md", quantity=3)],
             "own_names": ["Beule"],
             "expected": {
@@ -3379,6 +3417,8 @@ class SavedTextsTests(TestCase):
             "is there twice": {"items": [entry(hatbox), entry(hatbox)]},
             "extensions: Geheimding": {"items": [entry(brewed)]},
             "extensions: Magier": {"extensions": []},
+            "extensions: Streitaxt": {"weapons": [entry(axe)]},
+            "more than the character has (1)": {"weapons": [entry(rapier, quantity=2)]},
             "can be added: Vorzeit": {"extensions": [entry(epoch)]},
             "costs 7, not 8": {"templates": [entry(wizard, cost=8)]},
             "lineage: the character has": {"lineage": "Elfen"},
@@ -3416,6 +3456,7 @@ class SavedTextsTests(TestCase):
         self.assertEqual(source_state(), before)
 
         listed = run(values, "--dry-run")
+        self.assertIn("on the character already: Degen, Karren.", listed)
         birth = Character._meta.get_field("date_of_birth").verbose_name
         unchecked = listed.split("nothing compared them: ")[1]
         self.assertIn(str(birth), unchecked)
