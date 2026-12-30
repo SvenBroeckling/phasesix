@@ -16,7 +16,7 @@ from apps.homebrew.models import (
     lore_plot_of,
 )
 from apps.pantheon.models import Entity
-from apps.rules.models import Extension, Lineage
+from apps.rules.models import Extension, Lineage, filter_for_extensions
 from apps.worlds.models import WikiPage
 
 
@@ -245,7 +245,9 @@ def copy_as_original(source, page, extras=(), entity=KEEP_ENTITY, values=None):
         check_source(source, extras)
     source.name = page.name
     source.description = None
-    source.image = None
+    # With the image goes what belongs to it: the page's image is shown now.
+    source.image = source.image_copyright = source.image_copyright_url = None
+    source.image_focal_x = source.image_focal_y = 50
     source.wiki_page = None
     if BACKDROP not in extras:
         source.backdrop_image = None
@@ -315,6 +317,22 @@ def _finish_original(original, source, page, extras, values):
         values.check(original)
     _set_original(page, original)
     return original
+
+
+def outside_extensions(character):
+    """The names of the canon objects of ``character`` that are in none of its
+    extensions: it has them although nobody could add them on the site."""
+    names = []
+    for rows, name in COPIED_ROWS.items():
+        # Everyone has all attributes and skills.
+        if rows in ("characterattribute_set", "characterskill_set"):
+            continue
+        queryset = getattr(character, rows)
+        model = queryset.model._meta.get_field(name).related_model
+        present = exclude_homebrew(model.objects.filter(pk__in=queryset.values(name)))
+        usable = filter_for_extensions(present, character.extensions).values("pk")
+        names += map(str, present.exclude(pk__in=usable))
+    return names
 
 
 class Fact(NamedTuple):

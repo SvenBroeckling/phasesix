@@ -132,9 +132,23 @@ def index_object(obj):
             sync(dependent, queryset.values_list("pk", flat=True))
 
 
-def remove_object(model, pk):
+def dependents_of(obj):
+    """``[(provider, ids), …]`` of the objects showing data of ``obj``. To be read
+    before ``obj`` is deleted: that clears the links to it."""
+    return [
+        (dependent, list(queryset.values_list("pk", flat=True)))
+        for provider in registry.for_model(type(obj))
+        for dependent, queryset in provider.dependents(obj)
+    ]
+
+
+def remove_object(model, pk, dependents=()):
+    """Drop a deleted object from the index and reindex its ``dependents``
+    (``dependents_of``)."""
     kinds = [provider.kind for provider in registry.for_model(model)]
     SearchDocument.objects.filter(kind__in=kinds, object_id=pk).delete()
+    for provider, ids in dependents:
+        sync(provider, ids)
 
 
 def rebuild(kinds=None):
