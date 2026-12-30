@@ -1,11 +1,15 @@
-"""The box with the game values of a person on their wiki page, and the button
-that copies them into a plot."""
+"""The box with the game values of a person on their wiki page, the button that
+copies them into a plot, and the list of a world's persons."""
 
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
@@ -175,3 +179,91 @@ class PersonOnTheWikiPageTests(TestCase):
                         )
                     ).content.decode()
                     self.assertEqual(f"/{counter}/{character.pk}" in html, offered)
+
+
+class PersonsPageTests(TestCase):
+    """The page a world names as ``persons_page`` lists the world's persons."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.author = User.objects.create_user("persons-author")
+        cls.world, cls.other = (
+            World.objects.create(
+                name_de=slug,
+                slug=slug,
+                created_by=cls.author,
+                visibility=World.Visibility.PUBLIC,
+            )
+            for slug in ("persons-w", "persons-other")
+        )
+        cls.page = cls.create_page("Personen", text_de="Wer hier lebt.")
+        cls.world.persons_page = cls.page
+        cls.world.save()
+        cls.zoe = cls.create_page("Zoë", is_person=True, name_en="Abby")
+        cls.create_page(
+            "Ärna",
+            is_person=True,
+            parent=cls.page,
+            text_de="# Ärna\n\n{{bild|image-end}}\n\nSie *kennt* [[zoe|Zoë]].\n\nMehr.",
+        )
+        cls.bert = cls.create_page("Bert")
+        cls.bert.character = make_character(None, name="Bert", wiki_page=cls.bert)
+        cls.bert.save()
+        cls.create_page("Gasse", parent=cls.page)
+        cls.create_page("Fort", is_person=True, is_active=False)
+        cls.create_page("Fremd", is_person=True, world=cls.other)
+
+    @classmethod
+    def create_page(cls, name, **fields):
+        fields.setdefault("world", cls.world)
+        return WikiPage.objects.create(name_de=name, **fields)
+
+    def open_page(self, page=None):
+        return self.client.get((page or self.page).get_absolute_url())
+
+    def test_lists_the_persons_of_the_world_by_name(self):
+        response = self.open_page()
+        self.assertEqual(
+            [str(page) for page in response.context["persons"]],
+            ["Ärna", "Bert", "Zoë"],
+        )
+        self.assertEqual(
+            [str(page) for page in response.context["subpages"]], ["Gasse"]
+        )
+        self.assertContains(response, 'id="persons-index-title"', count=1)
+        self.assertContains(response, 'id="wiki-page-index-title"', count=1)
+        # Only Bert has game values, and the card shows none of them.
+        self.assertContains(response, "Mit Spielwerten", count=1)
+        self.assertContains(
+            response, f'Sie kennt <a href="{self.zoe.get_absolute_url()}">Zoë</a>.'
+        )
+
+        with translation.override("en"):
+            self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+            names = [str(page) for page in self.open_page().context["persons"]]
+        self.assertEqual(names, ["Abby", "Ärna", "Bert"])
+
+    def test_other_pages_and_worlds_without_persons_show_no_list(self):
+        self.assertNotContains(self.open_page(self.bert), "persons-index-title")
+        WikiPage.objects.filter(world=self.world).exclude(pk=self.page.pk).delete()
+        self.assertNotContains(self.open_page(), "wiki-page-index")
+
+    def test_a_private_world_shows_it_to_its_authors(self):
+        World.objects.filter(pk=self.world.pk).update(visibility="private")
+        self.assertEqual(self.open_page().status_code, 404)
+        self.client.force_login(self.author)
+        self.assertEqual(len(self.open_page().context["persons"]), 3)
+
+    def test_queries_do_not_grow_with_the_persons(self):
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                self.open_page()
+            return len(captured)
+
+        queries()
+        before = queries()
+        for number in range(5):
+            self.create_page(
+                f"P{number}", is_person=True, text_de="{{bild|x}} [[zoe|Zoë]] ruft."
+            )
+        self.assertEqual(queries(), before)

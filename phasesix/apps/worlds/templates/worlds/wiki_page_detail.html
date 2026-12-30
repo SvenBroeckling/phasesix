@@ -30,7 +30,7 @@
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
       {% wiki_article object.world object "text" as article %}
       {# Large screens: the text on the left, the picture, a foe's or a person's values and the contents on the right. #}
-      {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=object.wikipage_set.with_world %}
+      {% with img=object.get_image embeddings=object.wikipageembedding_set.all pages=subpages %}
       <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not object.foe and not person and not article.contents %} has-no-aside{% endif %}">
       <div class="wiki-article-aside">
         {% if img %}
@@ -70,8 +70,9 @@
         <div class="wiki-text clearfix{% if object.text_starts_with_letter %} has-initial{% endif %}{% if not object.has_short_text %} is-long{% endif %}"{% if article.language %} lang="{{ article.language }}"{% endif %}>
           {{ article.html }}
         </div>
-        {# Without a text the subpages stand beside the picture. #}
+        {# Without a text the lists stand beside the picture. #}
         {% if not article.html and not embeddings %}
+          {% include "worlds/_wiki_page_index.html" with pages=persons is_persons=True %}
           {% include "worlds/_wiki_page_index.html" %}
         {% endif %}
       </div>
@@ -89,6 +90,7 @@
         {% endfor %}
 
         {% if article.html or embeddings %}
+          {% include "worlds/_wiki_page_index.html" with pages=persons is_persons=True %}
           {% include "worlds/_wiki_page_index.html" %}
         {% endif %}
 

@@ -1,10 +1,17 @@
 {% load i18n portal_extras rules_extras thumbnail %}
-
+{% comment %}
+  Cards for `pages`: the subpages of an article, or with `is_persons` the persons of its world
+  (worlds.persons.listed_persons), which say whether they have game values, but not which.
+{% endcomment %}
 {% if pages %}
-  <section class="wiki-page-index mt-5" aria-labelledby="wiki-page-index-title">
+  <section class="wiki-page-index mt-5" aria-labelledby="{% if is_persons %}persons{% else %}wiki-page{% endif %}-index-title">
     <div class="wiki-page-index-heading">
       <span></span>
-      <h2 id="wiki-page-index-title">{% trans "Discover" %}</h2>
+      {% if is_persons %}
+        <h2 id="persons-index-title">{% trans "All persons" %}</h2>
+      {% else %}
+        <h2 id="wiki-page-index-title">{% trans "Discover" %}</h2>
+      {% endif %}
       <span></span>
     </div>
 
@@ -17,11 +24,11 @@
             {% if page.image %}
               {% focal_crop page as image_crop %}
               {% thumbnail page.image "800x450" crop=image_crop as im %}
-                <img src="{{ im.url }}" alt="{{ page }}" {% focal_image_attrs page thumbnail="800x450" %}>
+                <img src="{{ im.url }}" alt="{{ page }}"{% if is_persons %} loading="lazy"{% endif %} {% focal_image_attrs page thumbnail="800x450" %}>
               {% endthumbnail %}
             {% else %}
               <span class="wiki-page-index-sigil" aria-hidden="true">
-                <i class="gi gi-delapouite-book-cover"></i>
+                <i class="gi {% if is_persons %}gi-delapouite-person{% else %}gi-delapouite-book-cover{% endif %}"></i>
               </span>
             {% endif %}
             <span class="wiki-page-index-shade"></span>
@@ -29,15 +36,24 @@
           </a>
 
           <div class="wiki-page-index-excerpt">
-            {{ page.text|to_first_linebreak|phasesix_markup|replace_wiki_tags:page.world }}
+            {% if is_persons %}
+              {{ page.opening|phasesix_markup|replace_wiki_tags:page.world }}
+            {% else %}
+              {{ page.text|to_first_linebreak|phasesix_markup|replace_wiki_tags:page.world }}
+            {% endif %}
           </div>
 
-          <a class="wiki-page-index-link"
-             href="{% url 'world:wiki_page' world_slug=page.world.slug slug=page.slug %}"
-             aria-label="{% trans 'Discover' %}: {{ page }}">
-            <span aria-hidden="true"></span>
-            <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-          </a>
+          <div class="wiki-page-index-foot">
+            <a class="wiki-page-index-link"
+               href="{% url 'world:wiki_page' world_slug=page.world.slug slug=page.slug %}"
+               aria-label="{% trans 'Discover' %}: {{ page }}">
+              <span aria-hidden="true"></span>
+              <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+            </a>
+            {% if is_persons and page.character_id %}
+              <span class="wiki-page-index-note">{% trans "With game values" %}</span>
+            {% endif %}
+          </div>
 
           {% if user.is_superuser %}
             <a class="wiki-page-index-admin"

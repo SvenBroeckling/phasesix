@@ -11,6 +11,10 @@ User-facing changes of PhaseSix, newest first. The format follows
   new content warning vanished when another one was moved, homebrew was deleted although a character had
   just taken it, and the second click on the table button could end in an error.
 
+### Worlds
+- The page a world names for its persons lists all of them below its text, sorted by name. The cards say who
+  has game values.
+
 ## [0.31.0] - 2026-12-30
 
 ### Characters
