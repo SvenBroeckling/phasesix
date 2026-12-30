@@ -98,17 +98,72 @@ the resistances or weaknesses) and `worlds_wikipageembedding.character_id` go in
    run it after the backup and with a lock limit: `-e PGOPTIONS="-c lock_timeout=2s" -e DATABASE_HOST=db` in
    the one-off service. pgbouncer refuses the option, that's why it connects to the database directly. If the
    limit is reached, nothing has changed, and the migration can simply be run again.
-2. A later release drops the tables and the column. Before you deploy it, check that no container older
-   than the first release is running, web and Celery. Code from before the first release fails without the
-   tables, for example on every wiki page. Save the tables and the column with `pg_dump` first.
+2. The release with the migration `worlds.0056_drop_wiki_page_game_values` drops the tables and the column.
+
+Code from before the first release (0.34.0) fails without the tables, for example on every wiki page. The
+first release works with and without them, so the migration of the second may run before or after
+`deploy.sh`. Run it before, from the new image: then you see at once if it stops. `migrate.sh` goes on after
+a failed migration.
+
+1. Check on the server that no container older than 0.34.0 is running. Every line of the web and Celery
+   containers has to show 0.34.0 or newer, the others show an error:
+
+   ```sh
+   for c in $(docker ps --filter name=phasesix --format '{{.Names}}'); do
+     echo "$c: $(docker exec "$c" grep -m1 '^version' /app/pyproject.toml 2>&1)"
+   done
+   ```
+
+2. Save the rows:
+
+   ```sh
+   db=$(docker ps -q -f name=phasesix_db | head -1)
+   docker exec "$db" sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --no-owner \
+     -t worlds_wikipagefoetype -t worlds_wikipagefoeresistanceorweakness -t worlds_wikipagegamevalues \
+     -t worlds_wikipagegamevalues_resistances -t worlds_wikipagegamevalues_weaknesses' \
+     > wiki-game-values.sql
+   ```
+
+   The column `character_id` needs no dump: the migration stops if a row still has a value there.
+3. When the dump is done, run the migration in a one-off service, in the folder with `deploy.sh` and `.env`:
+
+   ```sh
+   docker service create --detach=true --name phasesix_premigrate --restart-condition none \
+     --with-registry-auth --network phasesix_private_network --env-file .env \
+     -e DATABASE_HOST=db -e DATABASE_PORT=5432 lorebase.eu/sven/phasesix:X.Y.Z \
+     sh -c '/app/.venv/bin/python manage.py migrate worlds 0056'
+   docker service logs phasesix_premigrate
+   ```
+
+   Remove the service once the log ends with "OK" or an error:
+
+   ```sh
+   docker service rm phasesix_premigrate
+   ```
+
+   The migration takes all its locks in one
+   statement and waits at most two seconds for them together, so pages that read characters or wiki pages
+   wait no longer than that. It sets this limit itself, `PGOPTIONS` isn't needed. After "canceling statement
+   due to statement timeout" or "deadlock detected" nothing has changed, run it again. It also stops if a wiki page still embeds a
+   character or if anything else in the database refers to the tables.
+4. Run `deploy.sh`.
 
 The way back:
 
 - From the first release to an older one: deploy the older version, the migration can stay.
 - From the second release to the first: deploy the first, it works without the tables.
-- From the second release to one before the first: undo the migration of the second release in a container
-  that runs its code (`manage.py migrate worlds 0055`), load the rows from the dump, then deploy the
-  older version.
+- From the second release to one before the first: undo the migration with the one-off service of step 3, with
+  the image of the second release and `migrate worlds 0055`. It has the same time limit. Then load the rows
+  and deploy the older version:
+
+  ```sh
+  db=$(docker ps -q -f name=phasesix_db | head -1)
+  docker exec -i "$db" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -1 -v ON_ERROR_STOP=1' \
+    < wiki-game-values.sql
+  ```
+
+  If a wiki page with old values has been deleted since the dump, `psql` stops and loads nothing. Then remove
+  its line from the file, and the lines of the two link tables that name its values.
 
 ## The table plugin bundle
 
