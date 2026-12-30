@@ -8,6 +8,7 @@
          data-clipboard-message="{% trans "Paste the wiki tag somewhere into the text" %}">
       <div class="card-header">
         {{ page }}
+        {% if not page.is_active %}<span class="small text-body-secondary">({% trans "inactive" %})</span>{% endif %}
       </div>
       {% if page.image %}
         {% thumbnail page.image "512" as im %}

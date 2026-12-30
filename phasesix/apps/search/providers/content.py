@@ -31,7 +31,8 @@ def joined(*parts):
 
 
 def visible_pages(user):
-    """Active pages of the worlds ``user`` may view; inactive pages are never found."""
+    """Active pages of the worlds ``user`` may view; inactive pages are never found,
+    not even by their editors."""
     return WikiPage.objects.visible_to(user).filter(is_active=True)
 
 
@@ -54,8 +55,8 @@ class WikiPageProvider(Provider):
     def document(self, page):
         image = page.get_image()
         context = page.world.name
-        if page.parent_id:
-            context = f"{context} › {page.parent.name}"
+        if parent := page.active_parent:
+            context = f"{context} › {parent.name}"
         return {
             "title": page.name,
             "keywords": page.short_name or "",

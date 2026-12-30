@@ -91,6 +91,20 @@ class WorldQuerySet(models.QuerySet):
         world.save()
         return world
 
+    def editable_by(self, user):
+        """The worlds whose texts and wiki ``user`` may edit, as ``World.may_edit``
+        has it."""
+        if not user.is_authenticated:
+            return self.none()
+        if user.is_superuser:
+            return self.all()
+        editable = Q(
+            is_core=False, pk__in=self.model.objects.of_user(user).values("pk")
+        )
+        if user.is_staff:
+            editable |= Q(is_core=True)
+        return self.filter(editable)
+
     def visible_to(self, user):
         """Active core and published worlds, the user's own and shared worlds
         and the worlds of the campaigns the user may view; for staff every
@@ -461,8 +475,15 @@ class WikiPageQuerySet(models.QuerySet):
         return self.filter(world=world)
 
     def visible_to(self, user):
-        """The pages of the worlds ``user`` may view."""
-        return self.filter(world__in=World.objects.visible_to(user))
+        """The active pages of the worlds ``user`` may view, and the inactive ones
+        of the worlds they may edit. Everything that shows pages to somebody asks
+        this, or takes active pages only; for one loaded page: ``may_view``."""
+        if user.is_superuser:
+            return self.all()
+        return self.filter(
+            Q(is_active=True, world__in=World.objects.visible_to(user))
+            | Q(is_active=False, world__in=World.objects.editable_by(user))
+        )
 
 
 @reversion.register
@@ -700,6 +721,20 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         """Who may edit the world edits its pages."""
         return self.world.may_edit(user)
 
+    def may_view(self, user):
+        """As ``WikiPageQuerySet.visible_to``."""
+        return self.world.may_view(user) if self.is_active else self.may_edit(user)
+
+    @property
+    def active_parent(self):
+        """The nearest parent page that is active. Its subpages show their name,
+        image and backdrop from there: an inactive page in between is left out."""
+        page, seen = self.parent, set()
+        while page is not None and not page.is_active and page.pk not in seen:
+            seen.add(page.pk)
+            page = page.parent
+        return page if page is not None and page.is_active else None
+
     # Below this many characters of text (without wiki markup) the article image
     # takes less width, so the text is not much shorter than the image beside it.
     SHORT_TEXT_CHARACTERS = 1000
@@ -761,7 +796,7 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             if page.backdrop_image:
                 return page, "backdrop_image"
             seen.add(page.pk)
-            page = page.parent
+            page = page.active_parent
         if self.world.image:
             return self.world, "image"
         return None
@@ -786,8 +821,9 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 "copyright_url": self.image_copyright_url,
                 "focal_point": self.get_image_focal_point(),
             }
-        if self.parent and self.parent.image:
-            return self.parent.get_image()
+        parent = self.active_parent
+        if parent and parent.image:
+            return parent.get_image()
 
         return self.world.get_image()
 

@@ -50,6 +50,9 @@
               <span aria-hidden="true"></span>
               <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
             </a>
+            {% if not page.is_active %}
+              <span class="wiki-page-index-note">{% trans "Inactive, only visible to editors" %}</span>
+            {% endif %}
             {% if is_persons and page.character_id %}
               <span class="wiki-page-index-note">{% trans "With game values" %}</span>
             {% endif %}

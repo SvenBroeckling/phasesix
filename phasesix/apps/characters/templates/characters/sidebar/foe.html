@@ -48,10 +48,10 @@
     {% include "rules/_foe_actions_block.html" with foe=object.foe %}
   {% endif %}
 
-  {% if object.foe.wiki_page %}
+  {% if object.foe.linked_page %}
     <div class="sidebar-actions">
       <a class="btn btn-outline-primary"
-         href="{% url "worlds:wiki_page" slug=object.foe.wiki_page.slug world_slug=object.foe.wiki_page.world.slug %}"><i
+         href="{% url "worlds:wiki_page" slug=object.foe.linked_page.slug world_slug=object.foe.linked_page.world.slug %}"><i
         class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to the wiki page' %}</a>
     </div>
   {% endif %}

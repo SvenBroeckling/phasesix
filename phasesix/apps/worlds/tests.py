@@ -570,6 +570,132 @@ class WikiLinkSuggestionTests(TestCase):
         self.assertEqual(self.slugs("stadt"), ["stadtwache", "altstadt", "asgoran"])
 
 
+class InactivePageTests(TestCase):
+    """An inactive wiki page is only there for who may edit its world."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.tests import make_character
+
+        names = ("author", "member", "stranger", "page-creator")
+        cls.users = {name: User.objects.create_user(f"off-{name}") for name in names}
+        cls.users["staff"] = User.objects.create_user("off-staff", is_staff=True)
+        cls.users["superuser"] = User.objects.create_superuser("off-superuser")
+        cls.users["anonymous"] = AnonymousUser()
+        cls.world = World.objects.create(
+            name_de="Moor",
+            slug="off-moor",
+            created_by=cls.users["author"],
+            visibility=World.Visibility.PUBLIC,
+        )
+        cls.world.members.add(cls.users["member"])
+        cls.top = cls.create_page("Oben")
+        cls.off = cls.create_page(
+            "Verborgen",
+            parent=cls.top,
+            is_active=False,
+            is_person=True,
+            created_by=cls.users["page-creator"],
+        )
+        cls.child = cls.create_page(
+            "Kind", parent=cls.off, text_de="Zu [[verborgen|dort]] {{geheim}}."
+        )
+        cls.off_top = cls.create_page("Randseite", is_active=False)
+        cls.image = cls.off.wikipageimage_set.create(
+            caption="Geheim", slug="geheim", image="secret.png"
+        )
+        cls.off.character = make_character(None, name="Person", wiki_page=cls.off)
+        cls.off.save()
+
+    @classmethod
+    def create_page(cls, name, **fields):
+        return WikiPage.objects.create(name_de=name, world=cls.world, **fields)
+
+    def log_in(self, name):
+        self.client.logout()
+        if name != "anonymous":
+            self.client.force_login(self.users[name])
+
+    def test_only_editors_of_the_world_find_it(self):
+        editors = {"author", "member", "superuser"}
+        for is_core in (False, True):
+            if is_core:
+                World.objects.filter(pk=self.world.pk).update(is_core=True)
+                editors = {"staff", "superuser"}
+            page = WikiPage.objects.get(pk=self.off.pk)
+            for name, user in self.users.items():
+                with self.subTest(name, is_core=is_core):
+                    sees = name in editors
+                    found = WikiPage.objects.visible_to(user)
+                    self.assertEqual(found.filter(pk=page.pk).exists(), sees)
+                    self.assertTrue(found.filter(pk=self.child.pk).exists())
+                    self.assertEqual(page.may_view(user), sees)
+                    # The original's sheet follows the page.
+                    self.assertEqual(page.character.may_view_sheet(user), sees)
+
+    def test_pages_name_it_to_editors_only(self):
+        sort_url = reverse(
+            "worlds:xhr_wiki_page_sort_sidebar",
+            kwargs={"slug": self.top.slug, "sidebar_template": "sort_sub_pages"},
+        )
+        urls = {
+            "world": self.world.get_absolute_url(),
+            "parent": self.top.get_absolute_url(),
+            "child": self.child.get_absolute_url(),
+            "sort": sort_url,
+            "links": reverse(
+                "worlds:xhr_sidebar",
+                kwargs={"slug": self.top.slug, "sidebar_template": "links"},
+            ),
+        }
+        for user, sees in (("stranger", False), ("author", True)):
+            self.log_in(user)
+            self.assertEqual(
+                self.client.get(self.off.get_absolute_url()).status_code,
+                200 if sees else 404,
+            )
+            for name, url in urls.items():
+                with self.subTest(name, user=user):
+                    html = self.client.get(url).content.decode()
+                    named = "Verborgen" in html or "Randseite" in html
+                    self.assertEqual(named, sees)
+        self.log_in("stranger")
+        upload = reverse(
+            "worlds:xhr_upload_image", kwargs={"slug": self.off.slug, "kind": "image"}
+        )
+        self.assertEqual(self.client.post(upload).status_code, 404)
+
+    def test_a_subpage_leaves_it_out(self):
+        """The link, the picture, the image, the backdrop and the search's context."""
+        from apps.rules.models import Foe
+        from apps.rules.templatetags.rules_extras import replace_wiki_tags
+        from apps.search.registry import get
+        from apps.worlds.opengraph import wiki_page_images
+
+        pages = WikiPage.objects.all()
+        pages.filter(pk=self.top.pk).update(image="top.png")
+        pages.filter(pk=self.off.pk).update(image="off.png", backdrop_image="off.png")
+        child = pages.get(pk=self.child.pk)
+        self.assertEqual(child.active_parent, self.top)
+        self.assertEqual(child.get_image()["image"].name, "top.png")
+        self.assertIsNone(child.get_backdrop_image_source())
+        self.assertEqual(
+            [page for page, _field, _alt in wiki_page_images(child)], [child, self.top]
+        )
+        self.assertEqual(get("wiki").document(child)["context"], "Moor › Oben")
+        self.assertEqual(replace_wiki_tags(child.text_de, self.world), "Zu dort .")
+        with patch("apps.rules.templatetags.rules_extras.get_thumbnail"):
+            for page, shows in ((child, False), (self.off, True)):
+                html = replace_wiki_tags("{{geheim}}", self.world, page)
+                self.assertEqual("secret.png" in html, shows)
+        self.assertIsNone(Foe(wiki_page=self.off).linked_page)
+        self.assertEqual(Foe(wiki_page=child).linked_page, child)
+        # Parents that name each other end the search for an active one.
+        WikiPage.objects.filter(pk=self.off.pk).update(parent=self.off_top)
+        WikiPage.objects.filter(pk=self.off_top.pk).update(parent=self.off)
+        self.assertIsNone(WikiPage.objects.get(pk=self.child.pk).active_parent)
+
+
 class OwnWorldTests(TestCase):
     """A user's world: seen by its authors and through its campaigns, listed
     once published."""

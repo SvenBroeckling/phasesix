@@ -51,8 +51,8 @@
         {% if pictured %}<img class="card-img-top" src="{{ pictured.image.url }}" alt="{{ object.entity }}">{% endif %}
         <div class="card-body">
           <h5 class="card-title">{{ object.entity }}</h5>
-          {% if object.entity.wiki_page %}
-            <a href="{{ object.entity.wiki_page.get_absolute_url }}">{% trans "Read description" %}</a>
+          {% if object.entity.linked_page %}
+            <a href="{{ object.entity.linked_page.get_absolute_url }}">{% trans "Read description" %}</a>
           {% endif %}
         </div>
       </div>

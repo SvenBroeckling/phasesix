@@ -27,6 +27,9 @@
           {% endfor %}
         </ol>
       </nav>
+      {% if not object.is_active %}
+        <p class="small text-body-secondary">{% trans "This page is inactive. Only those who may edit the wiki see it." %}</p>
+      {% endif %}
       {% if object.foe %}{% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}{% endif %}
       {% wiki_article object.world object "text" as article %}
       {# Large screens: the text on the left, the picture, a foe's or a person's values and the contents on the right. #}

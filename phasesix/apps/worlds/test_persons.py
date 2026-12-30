@@ -249,10 +249,14 @@ class PersonsPageTests(TestCase):
         self.assertNotContains(self.open_page(), "wiki-page-index")
 
     def test_a_private_world_shows_it_to_its_authors(self):
+        """With the inactive person, who is only there for them."""
         World.objects.filter(pk=self.world.pk).update(visibility="private")
         self.assertEqual(self.open_page().status_code, 404)
         self.client.force_login(self.author)
-        self.assertEqual(len(self.open_page().context["persons"]), 3)
+        self.assertEqual(
+            [str(page) for page in self.open_page().context["persons"]],
+            ["Ärna", "Bert", "Fort", "Zoë"],
+        )
 
     def test_queries_do_not_grow_with_the_persons(self):
         def queries():

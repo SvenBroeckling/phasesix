@@ -13,11 +13,11 @@ from apps.worlds.models import WikiPage
 from apps.worlds.shown import as_markdown, excerpt
 
 
-def listed_persons(page):
+def listed_persons(page, user):
     """The persons ``page`` lists: if it is its world's ``persons_page``, the
-    other active pages of the world that are about a person or have an original,
-    by their shown name, else none. Who may view the page may view them, and
-    the sheet of an original too.
+    other pages of the world that are about a person or have an original and that
+    ``user`` may view, by their shown name, else none. Who may view a page may view
+    the sheet of its original too.
 
     Each has its ``opening``, without pictures: one within the text would cost
     a query and a thumbnail per card.
@@ -26,7 +26,8 @@ def listed_persons(page):
     if world.persons_page_id != page.pk:
         return []
     persons = list(
-        WikiPage.objects.filter(world=world, is_active=True)
+        WikiPage.objects.visible_to(user)
+        .filter(world=world)
         .filter(Q(is_person=True) | Q(character__isnull=False))
         .exclude(pk=page.pk)
         .order_by(*name_order(WikiPage))

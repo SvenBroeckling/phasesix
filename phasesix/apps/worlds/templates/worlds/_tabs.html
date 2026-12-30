@@ -18,7 +18,8 @@
   </li>
 {% endif %}
 
-{% for page in object.world.wikipage_set.get_top_level %}
+{% top_level_pages object.world user as tab_pages %}
+{% for page in tab_pages %}
   {% with in_section=object|is_subpage_of:page %}
     <li class="nav-item">
       <a class="nav-link{% if in_section %} active{% endif %}"

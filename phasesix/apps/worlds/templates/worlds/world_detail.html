@@ -41,7 +41,8 @@
       {% if kickoff_form %}{% include "worlds/kickoff/_kickoff.html" %}{% endif %}
       {% wiki_article world world "description_1" "description_2" "description_3" as article %}
       {# Large screens: the columns of a wiki page, the world's picture and the contents beside the text. #}
-      {% with img=world.get_image pages=world.wikipage_set.get_top_level.with_world %}
+      {% top_level_pages world user as pages %}
+      {% with img=world.get_image %}
         {% if article.html or pages %}
           <div class="wiki-article{% if not article.html %} has-no-text{% endif %}{% if not img and not article.contents %} has-no-aside{% endif %}">
             <div class="wiki-article-aside">
