@@ -133,13 +133,18 @@ a failed migration.
      -e DATABASE_HOST=db -e DATABASE_PORT=5432 lorebase.eu/sven/phasesix:X.Y.Z \
      sh -c '/app/.venv/bin/python manage.py migrate worlds 0056'
    docker service logs phasesix_premigrate
+   ```
+
+   Remove the service once the log ends with "OK" or an error:
+
+   ```sh
    docker service rm phasesix_premigrate
    ```
 
-   Remove the service once the log ends with "OK" or an error. The migration takes all its locks in one
+   The migration takes all its locks in one
    statement and waits at most two seconds for them together, so pages that read characters or wiki pages
    wait no longer than that. It sets this limit itself, `PGOPTIONS` isn't needed. After "canceling statement
-   due to statement timeout" nothing has changed, run it again. It also stops if a wiki page still embeds a
+   due to statement timeout" or "deadlock detected" nothing has changed, run it again. It also stops if a wiki page still embeds a
    character or if anything else in the database refers to the tables.
 4. Run `deploy.sh`.
 

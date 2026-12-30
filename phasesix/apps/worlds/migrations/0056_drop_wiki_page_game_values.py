@@ -2,17 +2,18 @@ from django.db import migrations
 
 # Rather fail and be run again than have the site wait behind a long transaction. All
 # locks in one statement: the limit is for the whole wait, ``lock_timeout`` would count
-# anew for each table while the earlier ones stay locked.
+# anew for each table while the earlier ones stay locked. The order matters: saving a
+# page locks it before its embeddings, the other way round here led to deadlocks.
 TIME_LIMIT = "SET LOCAL statement_timeout = '2s'"
 LOCK_SITE = """
-LOCK TABLE worlds_wikipageembedding, characters_character, worlds_wikipage
+LOCK TABLE worlds_wikipage, characters_character, worlds_wikipageembedding
     IN ACCESS EXCLUSIVE MODE
 """
 LOCK_ALL = """
 LOCK TABLE
-    worlds_wikipageembedding,
-    characters_character,
     worlds_wikipage,
+    characters_character,
+    worlds_wikipageembedding,
     worlds_wikipagegamevalues_resistances,
     worlds_wikipagegamevalues_weaknesses,
     worlds_wikipagegamevalues,
