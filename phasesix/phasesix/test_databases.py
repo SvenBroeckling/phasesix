@@ -51,8 +51,9 @@ def flush(connection):
             )
             if table not in KEPT_TABLES
         ]
+    # Cascade: the tables ``worlds.0055`` left without a model refer to the wiki pages.
     statements = connection.ops.sql_flush(
-        no_style(), _flushed_tables[connection.alias], allow_cascade=False
+        no_style(), _flushed_tables[connection.alias], allow_cascade=True
     )
     connection.ops.execute_sql_flush(statements)
 

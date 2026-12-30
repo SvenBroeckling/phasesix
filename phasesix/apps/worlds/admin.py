@@ -10,10 +10,7 @@ from apps.worlds.models import (
     LanguageGroup,
     WikiPage,
     WikiPageEmbedding,
-    WikiPageFoeResistanceOrWeakness,
-    WikiPageFoeType,
     WikiPageGameAction,
-    WikiPageGameValues,
     WikiPageImage,
     World,
     WorldLeadImage,
@@ -191,11 +188,6 @@ class WikiPageImageInline(TabularInline):
     extra = 0
 
 
-class WikiPageGameValuesInline(StackedInline):
-    model = WikiPageGameValues
-    extra = 0
-
-
 class WikiPageGameActionInline(StackedInline):
     model = WikiPageGameAction
     extra = 0
@@ -203,7 +195,6 @@ class WikiPageGameActionInline(StackedInline):
 
 class WikiPageEmbeddingInline(TabularInline):
     model = WikiPageEmbedding
-    raw_id_fields = ("character",)
     extra = 0
 
 
@@ -262,7 +253,6 @@ class WikiPageAdmin(WikiLinksAdminMixin, ModelAdmin):
         "is_active",
         "is_person",
         "world",
-        "wikipagegamevalues__type",
     )
     search_fields = (
         "name_de",
@@ -274,7 +264,6 @@ class WikiPageAdmin(WikiLinksAdminMixin, ModelAdmin):
     )
     inlines = (
         WikiPageImageInline,
-        WikiPageGameValuesInline,
         WikiPageGameActionInline,
         WikiPageEmbeddingInline,
     )
@@ -326,45 +315,6 @@ class WikiPageAdmin(WikiLinksAdminMixin, ModelAdmin):
         form = super().get_form(request, obj, change=change, **kwargs)
         form.user = request.user
         return form
-
-
-@admin.register(WikiPageGameValues)
-class WikiPageGameValuesAdmin(ModelAdmin):
-    list_display = (
-        "wiki_page",
-        "actions",
-        "minimum_roll",
-        "health",
-        "walking_range",
-        "stress_test_succeeded_stress",
-        "stress_test_failed_stress",
-    )
-    list_editable = (
-        "actions",
-        "minimum_roll",
-        "health",
-        "walking_range",
-        "stress_test_succeeded_stress",
-        "stress_test_failed_stress",
-    )
-    list_filter = "wiki_page__world", "type"
-    search_fields = ("wiki_page__name_de", "wiki_page__name_en")
-    filter_horizontal = ("resistances", "weaknesses")
-    fieldsets = [
-        (
-            None,
-            {
-                "fields": (
-                    "wiki_page",
-                    "type",
-                    ("health", "arcana", "protection", "perception"),
-                    ("actions", "quickness", "walking_range", "minimum_roll"),
-                    ("stress_test_succeeded_stress", "stress_test_failed_stress"),
-                    ("resistances", "weaknesses"),
-                )
-            },
-        ),
-    ]
 
 
 @admin.register(WikiPageGameAction)
@@ -438,6 +388,4 @@ class LanguageAdmin(ModelAdmin):
         return ", ".join(e.name for e in obj.extensions.all())
 
 
-admin.site.register(WikiPageFoeType, ModelAdmin)
-admin.site.register(WikiPageFoeResistanceOrWeakness, ModelAdmin)
 admin.site.register(LanguageGroup, ModelAdmin)

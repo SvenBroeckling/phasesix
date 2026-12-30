@@ -28,7 +28,6 @@ from django.views.generic import (
 from django_htmx.http import HttpResponseClientRedirect
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
-from apps.characters.models import Character
 from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.plots.chronicle import (
     chronicle_context,
@@ -312,10 +311,6 @@ class WikiPageDetailView(VisibleMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
-        # Character cards name a participants-only campaign only to who may view it.
-        context["viewable_campaign_ids"] = Character.objects.filter(
-            wikipageembedding__wiki_page=self.object
-        ).viewable_campaign_ids(self.request.user)
         context["opengraph"] = wiki_page_opengraph(self.object)
         context["person"] = person_values(self.object, self.request.user)
         context["persons"] = persons = listed_persons(self.object, self.request.user)
