@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-30
+
 ### Characters
 - When you duplicate a character, the copy belongs to you. Until now a game master who duplicated the
   character of a player made a second character for that player.
@@ -26,7 +28,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 - A wiki page can't be switched off while others show its text or image.
 - A foe or a god without a description or an image of its own shows those of its wiki page: the first
   paragraph, at most 80 words, and the page's own image. This holds on the cards and pages, in
-  campaigns, on the tables, on the character sheet, in the search and in the rulebook. Texts and images
+  campaigns, on the tables, on the character sheet and in the search. Texts and images
   of a private world only show to those who may read its wiki.
 - A character sheet opens again if the character's god has no image.
 - The wiki page of a person can show their game values: lineage, occupation, the main values and a link to
@@ -613,7 +615,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.30.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.31.0...main
+[0.31.0]: https://lorebase.eu/sven/phasesix/compare/0.30.1...0.31.0
 [0.30.1]: https://lorebase.eu/sven/phasesix/compare/0.30.0...0.30.1
 [0.30.0]: https://lorebase.eu/sven/phasesix/compare/0.29.1...0.30.0
 [0.29.1]: https://lorebase.eu/sven/phasesix/compare/0.29.0...0.29.1
