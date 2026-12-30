@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-30
+
 ### Worlds
 - `create_person_original` lets an original keep an object from outside its extensions if the copied character
   has it already, and names it in its output. New objects still have to be in the extensions.
@@ -646,7 +648,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.33.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.33.1...main
+[0.33.1]: https://lorebase.eu/sven/phasesix/compare/0.33.0...0.33.1
 [0.33.0]: https://lorebase.eu/sven/phasesix/compare/0.32.0...0.33.0
 [0.32.0]: https://lorebase.eu/sven/phasesix/compare/0.31.0...0.32.0
 [0.31.0]: https://lorebase.eu/sven/phasesix/compare/0.30.1...0.31.0
