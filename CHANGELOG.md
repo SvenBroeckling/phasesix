@@ -11,6 +11,10 @@ User-facing changes of PhaseSix, newest first. The format follows
   new content warning vanished when another one was moved, homebrew was deleted although a character had
   just taken it, and the second click on the table button could end in an error.
 
+### Worlds
+- Approved openings of several foes and gods can be moved into the wiki from one file
+  (`move_texts_to_wiki`), and `list_entity_openings` compares the texts of all gods with their wiki pages.
+
 ## [0.31.0] - 2026-12-30
 
 ### Characters
