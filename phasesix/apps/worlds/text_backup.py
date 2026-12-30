@@ -196,6 +196,31 @@ def only(records, names):
     return chosen
 
 
+def other_halves(records, chosen):
+    """The objects of ``records`` that aren't ``chosen`` but are linked to one that
+    is: the page of an object, or the objects of a page."""
+
+    def links(entry):
+        if entry["kind"] == "page":
+            return {(entry["kind"], entry["id"])}
+        states = (entry["before"], entry["after"] or {})
+        return {("page", state.get("wiki_page_id")) for state in states}
+
+    linked = set().union(*map(links, chosen))
+    # Two objects of one page are no halves of each other.
+    pages = {entry["id"] for entry in chosen if entry["kind"] == "page"}
+    found = []
+    for entry in records:
+        if entry in chosen or not links(entry) & linked:
+            continue
+        if entry["kind"] != "page" and not links(entry) & {("page", p) for p in pages}:
+            continue
+        obj = model_of(entry["kind"]).objects.filter(pk=entry["id"]).first()
+        if obj is not None and _created(obj) == entry["created_at"]:
+            found.append(obj)
+    return found
+
+
 def restore(records, overwrite=False, dry_run=False):
     """Put ``before`` back. Returns ``(changes, skipped)``, two lists of lines. A
     page's new original is deleted if it had none before."""

@@ -6,9 +6,10 @@ from apps.worlds import approved_openings
 class Command(BaseCommand):
     help = (
         "Make approved texts from a file the first paragraphs of the wiki pages of "
-        "several foes, and empty the texts at the foes, which then show the page's. "
-        "A foe is left as it is, in all languages, if a text isn't the one the file "
-        "knows any more, or if it wouldn't show exactly the new text. Images stay. "
+        "several foes or entities, and empty their own texts, so that they show the "
+        "page's. One is left as it is, in all languages, if a text isn't the one the file "
+        "knows any more, or if it wouldn't show exactly the new text. Those that share a "
+        "page are changed together or not at all. Images stay. "
         "'saved_texts restore' takes back all of it or single objects."
     )
 
@@ -18,11 +19,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "--also-elsewhere",
             nargs="+",
-            metavar="SLUG",
+            metavar="NAME",
             default=[],
             help=(
-                "Foes to change although they also belong to other worlds, a genre, "
-                "an epoch or the core. All others of that kind are left as they are."
+                "What to change although it also belongs to other worlds, a genre, an "
+                "epoch or the core: the slug of a foe or entity:<id>. All others of "
+                "that kind are left as they are."
             ),
         )
         parser.add_argument(
@@ -34,8 +36,11 @@ class Command(BaseCommand):
     def handle(self, *args, texts, backup, also_elsewhere, dry_run, **options):
         try:
             entries = approved_openings.read(texts)
-            slugs = {entry[kind] for kind, entry in entries}
-            if unknown := sorted(set(also_elsewhere) - slugs):
+            also_elsewhere = {
+                name if ":" in name else f"foe:{name}" for name in also_elsewhere
+            }
+            names = {approved_openings.name_of(*entry) for entry in entries}
+            if unknown := sorted(also_elsewhere - names):
                 raise ValueError(f"Not in the file: {', '.join(unknown)}.")
             changes = approved_openings.move(
                 entries, backup, elsewhere=also_elsewhere, dry_run=dry_run
@@ -50,10 +55,11 @@ class Command(BaseCommand):
             self.stdout.write(f"\n{change.label}")
             for language, own, opening, new in change.texts:
                 for name, text in (
-                    ("old, foe ", own),
+                    (f"old, {change.kind}", own),
                     ("old, page", opening),
-                    ("new      ", new),
+                    ("new", new),
                 ):
+                    name = name.ljust(len("old, entity"))
                     self.stdout.write(
                         f"  {language}, {name}: {text.strip() or '(empty)'}"
                     )

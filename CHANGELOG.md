@@ -14,6 +14,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Worlds
 - The page a world names for its persons lists all of them below its text, sorted by name. The cards say who
   has game values.
+- Approved openings of several foes and gods can be moved into the wiki from one file
+  (`move_texts_to_wiki`, which replaces `move_text_to_wiki`), and `list_entity_openings` compares the texts
+  of all gods with their wiki pages. `saved_texts restore` can take back single objects.
 
 ## [0.31.0] - 2026-12-30
 

@@ -2566,14 +2566,19 @@ class SavedTextsTests(TestCase):
                 self.run_command("saved_texts", "save", self.file + "3", name)
 
     def approved(self, foe=None, de=None, en=None, **fields):
-        """The entry of ``foe`` in a file of approved texts, right for what is stored;
-        ``de`` and ``en`` replace some of its texts."""
+        """The entry of ``foe`` (or an entity) in a file of approved texts, right for
+        what is stored; ``de`` and ``en`` replace some of its texts."""
         foe = foe or self.foe
         page = WikiPage.objects.get(pk=foe.wiki_page_id)
-        entry = {"foe": foe.slug, "page": page.slug, "world": page.world.slug}
+        kind = foe._meta.model_name
+        if kind == "foe":
+            entry = {"foe": foe.slug}
+        else:
+            entry = {"entity": foe.pk, "name": foe.name_de}
+        entry |= {"page": page.slug, "world": page.world.slug}
         for language, given in (("de", de), ("en", en)):
             entry[language] = {
-                "old_foe": getattr(foe, f"short_description_{language}") or "",
+                f"old_{kind}": getattr(foe, f"{foe.shown_text_field}_{language}") or "",
                 "old_opening": page_opening(getattr(page, f"text_{language}")),
                 "new": None,
                 **(given or {}),
@@ -2584,6 +2589,14 @@ class SavedTextsTests(TestCase):
         texts = Path(self.file).with_name("approved.json")
         texts.write_text(json.dumps({"version": 1, "foes": entries, **content}))
         return self.run_command("move_texts_to_wiki", str(texts), self.file, *options)
+
+    def entity(self, name, page, **texts):
+        from apps.pantheon.models import Entity, EntityCategory
+
+        category, _new = EntityCategory.objects.get_or_create(name_de="Götter")
+        return Entity.objects.create(
+            name_de=name, category=category, wiki_page=page, **texts
+        )
 
     def other_foe(self, name):
         """A foe with its own page and an English text."""
@@ -2598,8 +2611,6 @@ class SavedTextsTests(TestCase):
         )
 
     def test_approved_texts_become_the_openings_of_the_pages(self):
-        from apps.pantheon.models import Entity, EntityCategory
-
         new = "Neu und [[groto|*groß*]]."
         pages = WikiPage.objects.filter(pk=self.page.pk)
         pages.update(
@@ -2617,11 +2628,7 @@ class SavedTextsTests(TestCase):
             self.approved(changed, de={"old_foe": "Uralt.", "new": "X."}),
             self.approved(untouched, en={"new": "English only."}),
         ]
-        Entity.objects.create(
-            name_de="Drachengott",
-            category=EntityCategory.objects.create(name_de="Götter"),
-            wiki_page=self.page,
-        )
+        self.entity("Drachengott", self.page)
         out = self.move(*entries, options=["--dry-run"])
         self.assertIn("Also linked to the page: Drachengott", out)
         self.assertIn("Would change 2, nothing to change at 0, left 1, of 3.", out)
@@ -2629,7 +2636,7 @@ class SavedTextsTests(TestCase):
         self.assertFalse(Path(self.file).exists())
 
         out = self.move(*entries)
-        for text in ("in the file: Uralt.", "now:         Alt.", f"new      : {new}"):
+        for text in ("in the file: Uralt.", "now:         Alt.", f"new        : {new}"):
             self.assertIn(text, out)
         for foe in (self.foe, changed, untouched):
             foe.refresh_from_db()
@@ -2662,7 +2669,17 @@ class SavedTextsTests(TestCase):
         # Single objects of the file, then the rest without what changed since.
         with self.assertRaisesMessage(CommandError, "not in the file"):
             self.restore("foe:wolf")
-        self.restore(f"foe:{untouched.slug}", f"page:{untouched.wiki_page.slug}")
+        # One half alone says what the other one shows.
+        out = self.restore("--dry-run", "foe:reitdrache")
+        self.assertIn(f"page {page.pk} ({page}) is in the file too and would st", out)
+        self.assertIn("de: Neu und [[groto|groß]].", out)
+        out = self.restore(f"page:{untouched.wiki_page.slug}")
+        self.assertIn(f"foe {untouched.pk} (Bär) is in the file too and stays", out)
+        self.assertNotIn("Reitdrache", out)
+        self.assertNotIn(
+            "in the file too",
+            self.restore(f"foe:{untouched.slug}", f"page:{untouched.wiki_page.slug}"),
+        )
         untouched.refresh_from_db()
         self.assertEqual(untouched.short_description_en, "Old.")
         self.assertEqual(pages.get().text_en, "Brand new.")
@@ -2670,6 +2687,109 @@ class SavedTextsTests(TestCase):
         self.assertIn("text_de: changed again", self.restore())
         self.restore("--overwrite")
         self.assertEqual(self.state(), before)
+
+    def test_the_list_of_entities_empties_what_the_page_shows_anyway(self):
+        pages = {}
+        for name, text in {
+            "same": "Ein *Gott* des [[groto|Sturms]].\r\n\r\nRest.",
+            "contained": "Ein alter Gott des Sturms und der See, sehr alt.",
+            "different": "Etwas anderes.",
+            "lost-link": "Ein Gott des Sturms.",
+            "empty": "Ein Gott des Sturms.",
+            "homebrew": "Ein Gott des Sturms.",
+        }.items():
+            pages[name] = illustrated_wiki_page(self.world, name, name_de=name)
+            WikiPage.objects.filter(pk=pages[name].pk).update(text_de=text, text_en="")
+        own = {
+            "same": "Ein Gott\r\ndes Sturms.",
+            "contained": "Ein Gott des Sturms und der See.",
+            "lost-link": "Ein Gott des [[groto|Sturms]].",
+            "empty": "",
+        }
+        entities = {
+            name: self.entity(
+                name, page, description_de=own.get(name, "Ein Gott des Sturms.")
+            )
+            for name, page in pages.items()
+        }
+        type(self.foe.wiki_page).objects.filter(pk=pages["same"].pk).update(
+            text_en="A god."
+        )
+        entities["homebrew"].is_homebrew = True
+        entities["homebrew"].save()
+        listed = Path(self.file).with_name("listed.json")
+        self.run_command("list_entity_openings", str(listed))
+        with self.assertRaises(CommandError):
+            self.run_command("list_entity_openings", str(listed))
+        rows = json.loads(listed.read_text())["entities"]
+        self.assertEqual(
+            {row["name"]: (row["de"]["status"], row["en"]["status"]) for row in rows},
+            {
+                "same": ("same", "empty"),
+                "contained": ("contained", "empty"),
+                "different": ("different", "empty"),
+                "lost-link": ("contained", "empty"),
+            },
+        )
+        self.assertEqual(
+            [row["name"] for row in rows if row["de"]["new"] is not None], ["same"]
+        )
+
+        # As it is, the file only empties the one text.
+        before = list(WikiPage.objects.order_by("pk").values())
+        out = self.run_command("move_texts_to_wiki", str(listed), self.file)
+        self.assertIn("Changed 1, nothing to change at 3, left 0, of 4.", out)
+        self.assertEqual(list(WikiPage.objects.order_by("pk").values()), before)
+        same = entities["same"]
+        same.refresh_from_db()
+        self.assertEqual(same.description_de, "")
+        records = json.loads(Path(self.file).read_text())["records"]
+        self.assertEqual([entry["kind"] for entry in records], ["entity"])
+        self.restore(f"entity:{same.pk}")
+        same.refresh_from_db()
+        self.assertEqual(same.description_de, own["same"])
+
+    def test_objects_that_share_a_page_need_the_same_opening(self):
+        pages = WikiPage.objects.filter(pk=self.page.pk)
+        pages.update(text_de="Wikieinstieg.")
+        god = self.entity("Gott", self.page, description_de="Alt.")
+        twin = self.entity("Zwilling", self.page)
+        new, other = {"new": "Neu."}, {"new": "Anders."}
+        changed = {"old_entity": "Uralt.", "new": "Neu."}
+        for name, entries, text in (
+            ("another text", [(god, new), (self.foe, other)], "different new"),
+            # It has none of its own, so it would show the new one.
+            ("no text", [(god, new), (twin, None)], "different new openings"),
+            ("one is skipped", [(god, changed), (self.foe, new)], "is left as it is"),
+        ):
+            with self.subTest(name):
+                file = {"foes": [], "entities": []}
+                for obj, de in entries:
+                    section = "foes" if obj == self.foe else "entities"
+                    file[section].append(self.approved(obj, de=de))
+                out = self.move(*file["foes"], entities=file["entities"])
+                self.assertIn(text, out)
+                self.assertIn("Changed 0, nothing to change at 0, left 2", out)
+                self.assertEqual(pages.get().text_de, "Wikieinstieg.")
+
+        entities = [self.approved(god, de=new), self.approved(twin, de=new)]
+        out = self.move(self.approved(de=new), entities=entities)
+        self.assertIn("Changed 3", out)
+        self.assertEqual(pages.get().text_de, "Neu.")
+        for obj in (god, twin, self.foe):
+            obj.refresh_from_db()
+            with translation.override("de"):
+                self.assertEqual(obj.shown_text(NO_VIEWER).plain, "Neu.")
+        self.restore()
+        god.refresh_from_db()
+        self.assertEqual(god.description_de, "Alt.")
+        self.assertEqual(pages.get().text_de, "Wikieinstieg.")
+
+        renamed = self.approved(god, de=new) | {"name": "Götze"}
+        self.file += "2"
+        self.assertIn("its name is Gott", self.move(entities=[renamed]))
+        with self.assertRaisesMessage(CommandError, "entity is no id"):
+            self.move(entities=[renamed | {"entity": "gott"}])
 
     def test_a_foe_that_must_not_change_is_left_as_it_is(self):
         from apps.rules.models import Extension
