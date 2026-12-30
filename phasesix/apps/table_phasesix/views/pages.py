@@ -13,7 +13,6 @@ there or to its preview.
 
 from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -34,6 +33,7 @@ from apps.table_phasesix.host import (
 )
 from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.providers.tokens import remembered_states
+from phasesix.transactions import atomic_without_cache
 
 
 def table_url(table):
@@ -111,10 +111,11 @@ class TableCreateView(TableListView):
                 with (
                     remembered_states(),
                     api.remove_files_on_error(),
-                    transaction.atomic(),
+                    atomic_without_cache(),
                 ):
                     # Locking the campaign row serializes a double submit, so the first
-                    # one creates the campaign's game and the second one finds it.
+                    # one creates the campaign's game and the second one finds it (in
+                    # the database: the cache may not know it yet).
                     Campaign.objects.select_for_update().filter(
                         pk=self.campaign.pk
                     ).first()
@@ -156,9 +157,10 @@ class TableOpenView(View):
             if table is None:
                 return redirect("table:list", campaign_slug=campaign.slug)
             return redirect(table_url(table))
-        with remembered_states(), api.remove_files_on_error(), transaction.atomic():
+        with remembered_states(), api.remove_files_on_error(), atomic_without_cache():
             # Locking the campaign row serializes concurrent clicks, so only the
-            # first one creates a game and a table and the others open it.
+            # first one creates a game and a table and the others open it (read from
+            # the database: the cache may not know them yet).
             Campaign.objects.select_for_update().filter(pk=campaign.pk).first()
             table = bridge.newest_table(campaign)
             if table is None:
@@ -185,7 +187,7 @@ class MasterTableCreateView(View):
         if bridge.archived_game(plot) is not None:
             # Its table doesn't open and it gets no new one, as in TableOpenView.
             return redirect(master_plot_url(plot))
-        with api.remove_files_on_error(), transaction.atomic():
+        with api.remove_files_on_error(), atomic_without_cache():
             # Locking the plot row serializes concurrent clicks, like TableOpenView.
             Plot.objects.select_for_update().filter(pk=plot.pk).first()
             table = bridge.newest_table(plot)

@@ -1,7 +1,6 @@
 """Arcana, spells and recipes."""
 
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.response import TemplateResponse
@@ -17,6 +16,7 @@ from apps.characters.spell_modifications import spell_modification_menu
 from apps.characters.views.base import OK, CharacterEditView
 from apps.magic.models import SpellTemplate
 from apps.potions.models import RecipeIngredient
+from phasesix.transactions import atomic_without_cache
 
 
 class CharacterModifyArcanaView(CharacterEditView):
@@ -212,7 +212,8 @@ class CharacterRecipeActionView(View):
                 status=400,
             )
 
-        with transaction.atomic():
+        # The ingredients are read after the lock, so not from the cache.
+        with atomic_without_cache():
             locked = CharacterRecipe.objects.select_for_update().get(
                 id=character_recipe.id
             )

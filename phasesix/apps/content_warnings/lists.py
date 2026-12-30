@@ -26,6 +26,7 @@ lock themselves.
 import uuid
 from dataclasses import dataclass
 
+from cachalot.api import invalidate
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -51,13 +52,20 @@ OWN_TOPICS_LIMIT = 50
 
 def lock_campaign(campaign_id):
     """Lock the campaign's row until the transaction ends (call it inside
-    ``transaction.atomic``)."""
+    ``transaction.atomic``).
+
+    What the callers read of the lists afterwards comes from the database: the
+    cache (django-cachalot) may still hold the lists as they were before the
+    change this waited for, as the other process clears it only after its
+    COMMIT. Inside a transaction ``invalidate`` counts for this transaction
+    at once and for the others on commit."""
     Campaign = apps.get_model("campaigns", "Campaign")
     list(
         Campaign.objects.select_for_update()
         .filter(pk=campaign_id)
         .values_list("pk", flat=True)
     )
+    invalidate(CampaignTopic, CampaignContentWarning, Limit)
 
 
 # Form values

@@ -38,6 +38,7 @@ from apps.worlds.models import World
 from phasesix import healthcheck, version
 from phasesix import urls as project_urls
 from phasesix.admin_dashboard import dashboard_callback
+from phasesix.transactions import atomic_without_cache
 
 
 class AdminSmokeTestCase(TestCase):
@@ -741,3 +742,28 @@ class CachalotSettingsTests(SimpleTestCase):
         for table in project.CACHALOT_UNCACHABLE_TABLES:
             with self.subTest(table=table):
                 self.assertIn(table, tables | {"django_migrations"})
+
+
+class AtomicWithoutCacheTests(TestCase):
+    def test_the_cache_is_off_inside_and_back_after_an_error(self):
+        """What it protects from needs two processes and cachalot, which the
+        tests run without."""
+        from cachalot.api import LOCAL_STORAGE
+
+        def cached():
+            return getattr(LOCAL_STORAGE, "cachalot_enabled", None)
+
+        for name, error in (("kept", None), ("undone", ValueError)):
+            with (
+                self.subTest(name),
+                mock.patch.object(LOCAL_STORAGE, "cachalot_enabled", True, create=True),
+            ):
+                with contextlib.suppress(ValueError), atomic_without_cache():
+                    User.objects.create_user(name)
+                    self.assertFalse(cached())
+                    if error:
+                        raise error
+                self.assertTrue(cached())
+                self.assertEqual(
+                    User.objects.filter(username=name).exists(), error is None
+                )
