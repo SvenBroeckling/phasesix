@@ -1,10 +1,27 @@
 from django.db import migrations
 
-# Rather fail and be run again than have the site wait behind a long transaction.
-LOCK_TIMEOUT = "SET LOCAL lock_timeout = '5s'"
+# Rather fail and be run again than have the site wait behind a long transaction. All
+# locks in one statement: the limit is for the whole wait, ``lock_timeout`` would count
+# anew for each table while the earlier ones stay locked.
+TIME_LIMIT = "SET LOCAL statement_timeout = '2s'"
+LOCK_SITE = """
+LOCK TABLE worlds_wikipageembedding, characters_character, worlds_wikipage
+    IN ACCESS EXCLUSIVE MODE
+"""
+LOCK_ALL = """
+LOCK TABLE
+    worlds_wikipageembedding,
+    characters_character,
+    worlds_wikipage,
+    worlds_wikipagegamevalues_resistances,
+    worlds_wikipagegamevalues_weaknesses,
+    worlds_wikipagegamevalues,
+    worlds_wikipagefoetype,
+    worlds_wikipagefoeresistanceorweakness
+    IN ACCESS EXCLUSIVE MODE
+"""
 
 NO_EMBEDDED_CHARACTERS = """
-LOCK TABLE worlds_wikipageembedding IN ACCESS EXCLUSIVE MODE;
 DO $$
 DECLARE
     embedded integer;
@@ -121,8 +138,10 @@ class Migration(migrations.Migration):
 
     operations = [
         # Backwards the operations run from the last to the first.
-        migrations.RunSQL(LOCK_TIMEOUT, migrations.RunSQL.noop),
+        migrations.RunSQL(TIME_LIMIT, migrations.RunSQL.noop),
+        migrations.RunSQL(LOCK_ALL, migrations.RunSQL.noop),
         migrations.RunSQL(NO_EMBEDDED_CHARACTERS, migrations.RunSQL.noop),
         migrations.RunSQL(DROP, CREATE),
-        migrations.RunSQL(migrations.RunSQL.noop, LOCK_TIMEOUT),
+        migrations.RunSQL(migrations.RunSQL.noop, LOCK_SITE),
+        migrations.RunSQL(migrations.RunSQL.noop, TIME_LIMIT),
     ]
