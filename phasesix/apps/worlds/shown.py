@@ -473,6 +473,14 @@ class ShowsWikiPage:
             setattr(self, field, getattr(page, field))
         return ["image", *fields]
 
+    @property
+    def linked_page(self):
+        """The wiki page that links from this object lead to: none to an inactive
+        one, which only its editors can open."""
+        if self.wiki_page_id is None or not self.wiki_page.is_active:
+            return None
+        return self.wiki_page
+
     def _readable_page(self, viewer):
         if self.wiki_page_id is None:
             return None

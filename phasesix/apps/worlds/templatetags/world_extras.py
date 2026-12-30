@@ -79,16 +79,32 @@ def is_subpage_of(page, parent):
 
 
 @register.simple_tag
-def breadcrumbs(page):
+def top_level_pages(world, user):
+    """The top-level wiki pages of ``world`` that ``user`` may view."""
+    from apps.worlds.models import WikiPage
+
+    pages = WikiPage.objects.visible_to(user).filter(world=world)
+    pages = list(pages.get_top_level())
+    for page in pages:
+        # One instance for all: it remembers the slugs for the links in the openings.
+        page.world = world
+    return pages
+
+
+@register.simple_tag(takes_context=True)
+def breadcrumbs(context, page):
+    """``(name, URL)`` of the world, the parent pages and the page. Inactive parents
+    are only there for editors (``may_edit``); for others the path leaves them out."""
+    parent_of = "parent" if context.get("may_edit") else "active_parent"
     bc = [(page.world.name, page.world.get_absolute_url())]
 
     if page:
         pages = [(page.name, page.get_absolute_url())]
 
-        parent = page.parent
+        parent = getattr(page, parent_of)
         while parent:
             pages.append((parent.name, parent.get_absolute_url()))
-            parent = parent.parent
+            parent = getattr(parent, parent_of)
 
         bc += pages[::-1]
 
@@ -143,7 +159,9 @@ def wiki_article(world, obj, *fields):
     parts, language = [], None
     for field in fields:
         if text := getattr(obj, field):
-            part = replace_wiki_tags(phasesix_markup(text), world)
+            part = replace_wiki_tags(
+                phasesix_markup(text), world, None if obj == world else obj
+            )
             part_language = text_language(obj, field)
             language = language or part_language
             if part_language != language:

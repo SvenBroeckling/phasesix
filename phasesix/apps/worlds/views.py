@@ -318,11 +318,16 @@ class WikiPageDetailView(VisibleMixin, DetailView):
         ).viewable_campaign_ids(self.request.user)
         context["opengraph"] = wiki_page_opengraph(self.object)
         context["person"] = person_values(self.object, self.request.user)
-        context["persons"] = persons = listed_persons(self.object)
+        context["persons"] = persons = listed_persons(self.object, self.request.user)
         # A person below the list's page is on the list already.
-        context["subpages"] = self.object.wikipage_set.with_world().exclude(
-            pk__in=[person.pk for person in persons]
+        context["subpages"] = subpages = list(
+            self.object.wikipage_set.visible_to(self.request.user).exclude(
+                pk__in=[person.pk for person in persons]
+            )
         )
+        for subpage in subpages:
+            # One instance for all, as in ``listed_persons``.
+            subpage.world = self.object.world
         return context
 
 
@@ -410,6 +415,9 @@ class XhrSidebarView(VisibleMixin, DetailView):
             context["may_edit"] = self.object.may_edit(self.request.user)
         except AttributeError:
             context["may_edit"] = False
+        context["linkable_pages"] = WikiPage.objects.visible_to(
+            self.request.user
+        ).filter(world=self.object.world)
         context["image_copyright_default"] = (
             self.request.user.profile.last_wiki_image_copyright
         )
@@ -432,7 +440,9 @@ class XhrWorldSortSubPagesSidebarView(XhrSidebarView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["model"] = "world"
-        context["sub_pages"] = WikiPage.objects.filter(world=self.object, parent=None)
+        context["sub_pages"] = WikiPage.objects.visible_to(self.request.user).filter(
+            world=self.object, parent=None
+        )
         return context
 
 
@@ -443,7 +453,9 @@ class XhrWikiPageSortSubPagesSidebarView(XhrSidebarView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["model"] = "wiki_page"
-        context["sub_pages"] = WikiPage.objects.filter(parent=self.object)
+        context["sub_pages"] = WikiPage.objects.visible_to(self.request.user).filter(
+            parent=self.object
+        )
         return context
 
 
@@ -616,7 +628,7 @@ class XhrWikiLinkSuggestionsView(View):
                         "slug": page.slug,
                         "name": page.name,
                         "label": page.get_wiki_link_text(),
-                        "parent": page.parent.name if page.parent else "",
+                        "parent": parent.name if (parent := page.active_parent) else "",
                     }
                     for page in pages[: self.limit]
                 ]
@@ -626,7 +638,9 @@ class XhrWikiLinkSuggestionsView(View):
 
 class XhrUploadImageView(View):
     def post(self, request, *args, **kwargs):
-        wiki_page = get_object_or_404(WikiPage, slug=self.kwargs["slug"])
+        wiki_page = get_object_or_404(
+            WikiPage.objects.visible_to(request.user), slug=self.kwargs["slug"]
+        )
         if not wiki_page.may_edit(request.user):
             raise PermissionDenied()
 
@@ -709,6 +723,8 @@ class XhrAutoTagView(View):
                         kwargs = {
                             f"short_name_{lang}__iexact": q.group(2),
                             "world": wiki_page.world,
+                            # Only these get linked.
+                            "is_active": True,
                         }
                         wp = WikiPage.objects.exclude(id=wiki_page.id).get(**kwargs)
                         name = getattr(wp, f"short_name_{lang}")

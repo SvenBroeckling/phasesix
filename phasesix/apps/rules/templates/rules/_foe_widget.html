@@ -28,8 +28,8 @@
     {% include "homebrew/_made_by_label.html" with creator=foe.created_by extra_class="mb-2" %}
     {% include "rules/_foe_card_stat_block.html" with hide_badges=True %}
 
-    {% if foe.wiki_page %}
-      <a class="foe-card-lore-link" href="{{ foe.wiki_page.get_absolute_url }}">
+    {% if foe.linked_page %}
+      <a class="foe-card-lore-link" href="{{ foe.linked_page.get_absolute_url }}">
         <span>{% trans "World description" %}</span>
         <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
       </a>

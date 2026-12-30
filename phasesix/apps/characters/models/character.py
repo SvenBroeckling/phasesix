@@ -482,7 +482,7 @@ class Character(
     def is_original(self):
         """The original of a person of the wiki: it has a wiki page, but no
         creator, campaign or plot. It belongs to the page: who may edit the page
-        edits it, who may view the page's world sees it, and it is never played
+        edits it, who may view the page sees it, and it is never played
         (``clone`` makes the copy that is)."""
         return (
             self.wiki_page_id is not None
@@ -579,13 +579,13 @@ class Character(
     def may_view_sheet(self, user, request=None):
         """Everyone may open a PC's sheet. A plot NPC's sheet is only for its
         creator, the GM of the plot's campaign and the plot's editors. The
-        original of a wiki page is for everyone who may view the page's world.
+        original of a wiki page is for everyone who may view the page.
 
         An unclaimed predefined character's sheet is also for whoever may pick
         it (``may_pick``), read only.
         """
         if self.is_original:
-            return self.wiki_page.world.may_view(user)
+            return self.wiki_page.may_view(user)
         if not self.is_plot_character:
             return True
         if self.may_edit(user) or self.plot.may_edit(user):

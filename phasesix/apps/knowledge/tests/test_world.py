@@ -91,7 +91,7 @@ class WorldReadTest(WorldTestCase):
         )
         self.assertIn(
             '{"path": "/worlds/welt/wiki/hidden.md", "title": "Geheim", '
-            '"description": "Stadt"}',
+            '"description": "inactive, only its editors see it. Stadt"}',
             owner,
         )
 

@@ -128,13 +128,8 @@ def readable_extensions(user):
 
 
 def readable_pages(user):
-    pages = WikiPage.objects.with_world().exclude(world__slug=None)
-    if user.is_superuser:
-        return pages
-    return pages.filter(
-        Q(is_active=True) | Q(created_by=user),
-        world__in=readable_worlds(user),
-    )
+    """The pages ``user`` may view, an inactive one only for the world's editors."""
+    return WikiPage.objects.visible_to(user).with_world().exclude(world__slug=None)
 
 
 def shorten(text, length=120):
@@ -149,8 +144,15 @@ def page_path(page):
     return link("wiki", world=page.world.slug, slug=page.slug)
 
 
+#: What lists say about an inactive page; only who may edit it reads that.
+INACTIVE_NOTE = "inactive, only its editors see it"
+
+
 def page_entry(page):
-    return Entry(page_path(page), page.name, summary(page))
+    description = summary(page)
+    if not page.is_active:
+        description = f"{INACTIVE_NOTE}. {description}".strip()
+    return Entry(page_path(page), page.name, description)
 
 
 def linked_pages(pages, *texts):
@@ -525,7 +527,14 @@ class WikiIndex(WorldDoc):
     def read(self):
         world = self.world_object
         pages = sorted(
-            (Entry(page_path(page), page.name, None) for page in self.pages()),
+            (
+                Entry(
+                    page_path(page),
+                    page.name,
+                    None if page.is_active else INACTIVE_NOTE,
+                )
+                for page in self.pages()
+            ),
             key=lambda e: e.title.lower(),
         )
         return index(f"{world.name}: wiki pages", {"Pages": pages})
@@ -577,6 +586,7 @@ class WikiConcept(WorldDoc):
             slug=page.slug,
             world=link("world", world=page.world.slug),
             parent=page_path(parent) if parent else None,
+            is_active=None if page.is_active else False,
             is_person=page.is_person,
             character=original_path(page, self.user),
             # Titles in the frontmatter, so the body stays exactly the text.
@@ -667,10 +677,11 @@ class WorldPersons(WorldDoc):
         pages = self.pages().filter(Q(is_person=True) | Q(character__isnull=False))
         for page in pages.select_related("character__wiki_page__world"):
             original = original_path(page, self.user)
-            description = summary(page)
+            entry = page_entry(page)
             if original:
-                description = f"original: {original}. {description}".strip()
-            entries.append(Entry(page_path(page), page.name, description))
+                description = f"original: {original}. {entry.description}".strip()
+                entry = entry._replace(description=description)
+            entries.append(entry)
         entries.sort(key=lambda entry: entry.title.lower())
         intro = (
             "The wiki pages about persons. A person with game values has an "

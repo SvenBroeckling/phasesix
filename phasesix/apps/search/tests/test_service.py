@@ -129,6 +129,49 @@ class SearchServiceTests(TestCase):
             SearchDocument.objects.filter(kind="foe", twin_page__isnull=False).exists()
         )
 
+    def test_subpages_follow_a_page_that_goes_inactive_or_comes_back(self):
+        """The index names only active pages, however many in a row are inactive."""
+        world = self.realm.world
+
+        def add(name, parent):
+            return WikiPage.objects.create(name_de=name, world=world, parent=parent)
+
+        hall = add("Quarzhalle", self.realm)
+        shaft = add("Schacht", hall)
+        path = add("Zwergenpfad", shaft)
+        rebuild(["wiki"])
+
+        def change(page, **values):
+            with self.captureOnCommitCallbacks(execute=True):
+                for name, value in values.items():
+                    setattr(page, name, value)
+                page.save()
+
+        def contexts(page):
+            return set(
+                SearchDocument.objects.filter(
+                    kind="wiki", object_id=page.pk
+                ).values_list("context", flat=True)
+            )
+
+        realm = f"{world.name} › {self.realm.name}"
+        steps = [
+            (shaft, {"is_active": False}, f"{world.name} › Quarzhalle"),
+            (hall, {"name_de": "Glashalle"}, f"{world.name} › Glashalle"),
+            (hall, {"is_active": False}, realm),
+            (hall, {"is_active": True}, f"{world.name} › Glashalle"),
+            (shaft, {"is_active": True}, f"{world.name} › Schacht"),
+        ]
+        for page, values, expected in steps:
+            with self.subTest(page=page.name_de, **values):
+                change(page, **values)
+                self.assertEqual(contexts(path), {expected})
+                self.assertEqual(bool(contexts(page)), page.is_active)
+        # Inactive pages that name each other as parent don't go on forever.
+        WikiPage.objects.filter(pk=hall.pk).update(parent=shaft, is_active=False)
+        change(shaft, is_active=False)
+        self.assertEqual(contexts(path), {world.name})
+
     def test_a_new_post_or_foe_action_or_feature_reindexes_its_thread_or_foe(self):
         thread = Thread.objects.create(
             board=Board.objects.create(name="Allgemein", language="de"), name="Frage"

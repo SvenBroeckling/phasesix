@@ -15,6 +15,7 @@
       <div class="card mb-2 pointer world-sidebar-card" data-pk="{{ page.id }}">
         <div class="card-header">
           {{ page }}
+          {% if not page.is_active %}<span class="small text-body-secondary">({% trans "inactive" %})</span>{% endif %}
         </div>
       </div>
     {% endfor %}

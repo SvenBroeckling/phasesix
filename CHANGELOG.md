@@ -19,6 +19,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 - Approved openings of several foes and gods can be moved into the wiki from one file
   (`move_texts_to_wiki`, which replaces `move_text_to_wiki`), and `list_entity_openings` compares the texts
   of all gods with their wiki pages. `saved_texts restore` can take back single objects.
+- An inactive wiki page is only there for those who may edit the world. Until now everyone who could read the
+  world found it in the lists and could open it. Its active subpages stay, and their path leaves it out,
+  in the search results too.
 
 ## [0.31.0] - 2026-12-30
 

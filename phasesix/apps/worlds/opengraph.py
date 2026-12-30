@@ -20,12 +20,12 @@ def world_opengraph(world):
 
 
 def wiki_page_images(page):
-    """A page's own image, then its parent pages', nearest first."""
+    """A page's own image, then its active parent pages', nearest first."""
     seen = set()
     while page is not None and page.pk not in seen:
         seen.add(page.pk)
         yield page, "image", page
-        page = page.parent
+        page = page.active_parent
 
 
 def wiki_page_opengraph(page):

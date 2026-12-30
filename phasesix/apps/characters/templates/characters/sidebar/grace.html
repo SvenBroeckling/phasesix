@@ -17,7 +17,7 @@
         {% shown_image object.entity as pictured %}
         {% if pictured %}<img src="{{ pictured.image.url }}" alt="">{% endif %}
         <span>
-          {% if object.entity.wiki_page %}<a href="{{ object.entity.wiki_page.get_absolute_url }}">{{ object.entity }}</a>{% else %}{{ object.entity }}{% endif %}
+          {% if object.entity.linked_page %}<a href="{{ object.entity.linked_page.get_absolute_url }}">{{ object.entity }}</a>{% else %}{{ object.entity }}{% endif %}
         </span>
       </div>
     {% endif %}

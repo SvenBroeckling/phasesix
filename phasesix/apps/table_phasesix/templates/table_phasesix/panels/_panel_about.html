@@ -7,7 +7,7 @@
 {% endcomment %}
 {% foe_motives_shown foe as motives_shown %}
 {% shown_text foe as lore %}
-{% if motives_shown or lore or foe.wiki_page %}
+{% if motives_shown or lore or foe.linked_page %}
   <section class="sidebar-section panel-about">
     <h3 class="sidebar-section-title">{% blocktrans %}About {{ name }}{% endblocktrans %}</h3>
     {% include "rules/_foe_motives.html" %}
@@ -16,10 +16,10 @@
         <p>{{ lore }}</p>
       </div>
     {% endif %}
-    {% if foe.wiki_page %}
+    {% if foe.linked_page %}
       <div class="sidebar-actions">
         <a class="btn btn-outline-primary" target="_blank" rel="noopener"
-           href="{% url "worlds:wiki_page" slug=foe.wiki_page.slug world_slug=foe.wiki_page.world.slug %}">
+           href="{% url "worlds:wiki_page" slug=foe.linked_page.slug world_slug=foe.linked_page.world.slug %}">
           <i class="fas fa-book-open fa-fw" aria-hidden="true"></i> {% trans 'Go to the wiki page' %}
         </a>
       </div>

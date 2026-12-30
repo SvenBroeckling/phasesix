@@ -257,7 +257,7 @@ def phasesix_markup(value, safe_mode=True):
 
 
 def _wiki_page_slugs(world):
-    """The slugs of ``world``'s wiki pages, with one query per world instance.
+    """The slugs of ``world``'s active wiki pages, with one query per world instance.
 
     A card list links the same pages from hundreds of texts. The instance is
     the request's (``request.world``, fetched per request by the middleware)
@@ -265,17 +265,20 @@ def _wiki_page_slugs(world):
     """
     slugs = getattr(world, "_wiki_page_slugs", None)
     if slugs is None:
-        slugs = set(WikiPage.objects.filter(world=world).values_list("slug", flat=True))
+        pages = WikiPage.objects.filter(world=world, is_active=True)
+        slugs = set(pages.values_list("slug", flat=True))
         world._wiki_page_slugs = slugs
     return slugs
 
 
 @register.filter
-def replace_wiki_tags(value, world):
+def replace_wiki_tags(value, world, page=None):
     """Resolve ``[[slug|Label]]`` links and ``{{image-slug|classes}}`` images.
 
     ``value`` must already be safe HTML (``phasesix_markup`` or escaped
-    text); link labels are kept as they are, everything else is escaped.
+    text); link labels are kept as they are, everything else is escaped. An inactive
+    page is not linked and its images don't show, except on ``page`` itself, the
+    wiki page the text is from.
     """
     if value is None or value == "":
         return ""
@@ -310,8 +313,12 @@ def replace_wiki_tags(value, world):
         )
 
         try:
-            obj = WikiPageImage.objects.get(wiki_page__world=world, slug=tag)
+            obj = WikiPageImage.objects.select_related("wiki_page").get(
+                wiki_page__world=world, slug=tag
+            )
         except WikiPageImage.DoesNotExist:
+            return ""
+        if not obj.wiki_page.is_active and obj.wiki_page != page:
             return ""
         if not obj.image:  # a row without a file, e.g. from an upload without one
             return ""

@@ -27,8 +27,8 @@
               {% endif %}
               <div class="card-body index-lore-card-body">
                 <h3 class="h4">{{ wiki_page }}</h3>
-                {% if wiki_page.parent %}
-                  <span class="text-body-secondary">{{ wiki_page.parent }}</span>
+                {% if wiki_page.active_parent %}
+                  <span class="text-body-secondary">{{ wiki_page.active_parent }}</span>
                 {% endif %}
                 <p>
                   {{ wiki_page.text|to_first_linebreak|phasesix_markup|replace_wiki_tags:world }}
