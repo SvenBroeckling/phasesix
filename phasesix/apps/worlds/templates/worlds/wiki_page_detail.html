@@ -81,17 +81,6 @@
       </div>
       </div>
 
-        {% for embedding in embeddings %}
-          {% if embedding.character %}
-            <h2 class="mt-5 world-section-heading">{% trans "Character Sheet" %}</h2>
-            <div class="column-container column-layout-2 mt-4">
-              <div>
-                {% include 'characters/_character_list_widget.html' with character=embedding.character %}
-              </div>
-            </div>
-          {% endif %}
-        {% endfor %}
-
         {% if article.html or embeddings %}
           {% include "worlds/_wiki_page_index.html" with pages=persons is_persons=True %}
           {% include "worlds/_wiki_page_index.html" %}

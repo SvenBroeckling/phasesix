@@ -1754,7 +1754,7 @@ class DeleteAnonymousCharactersTests(TestCase):
 
         from apps.campaigns.models import Campaign
         from apps.plots.models import Plot
-        from apps.worlds.models import WikiPage, WikiPageEmbedding
+        from apps.worlds.models import WikiPage
 
         owner = User.objects.create_user("cleanup-owner")
         world = Extension.objects.create(
@@ -1788,7 +1788,6 @@ class DeleteAnonymousCharactersTests(TestCase):
             "start page": make_character(
                 None, name="Showcase", may_appear_on_start_page=True
             ),
-            "wiki embedding": make_character(None, name="Embedded"),
             "table token": make_character(None, name="Token"),
         }
         page = WikiPage.objects.create(
@@ -1803,14 +1802,6 @@ class DeleteAnonymousCharactersTests(TestCase):
             make_table(campaign, "Cleanup table"),
             "Token",
             character=kept["table token"],
-        )
-        WikiPageEmbedding.objects.create(
-            wiki_page=WikiPage.objects.create(
-                name_de="Page",
-                slug="cleanup-page",
-                world=World.objects.create(name_de="W", slug="cleanup-w"),
-            ),
-            character=kept["wiki embedding"],
         )
         day_ago = timezone.now() - timedelta(hours=25)
         Character.objects.exclude(pk=fresh_visitor.pk).update(created_at=day_ago)

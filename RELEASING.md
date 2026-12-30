@@ -81,6 +81,29 @@ If a user who created a chapter no longer exists, `psql` stops and changes nothi
 The release itself leaves the texts and images in the media folder. If some are missing, unpack
 `files.tar` of the backup there.
 
+## Removing the old game values of wiki pages (two releases)
+
+The old game values of wiki pages (`worlds_wikipagegamevalues`, its two link tables, the foe types and
+the resistances or weaknesses) and `worlds_wikipageembedding.character_id` go in two releases, because
+`deploy.sh` doesn't wait until the old containers are gone:
+
+1. The release with the migration `worlds.0055_retire_wiki_page_game_values`: the code no longer uses
+   them, tables and rows stay. If a wiki page or a character is deleted, the database clears their old
+   rows, no longer Django. The older code works with that as well. So run this migration from the new image
+   before `deploy.sh`. Between a new container and the migration, a wiki page with old values can't be
+   deleted (an error, nothing is lost).
+2. A later release drops the tables and the column. Before you deploy it, check that no container older
+   than the first release is running, web and Celery. Code from before the first release fails without the
+   tables, for example on every wiki page. Save the tables and the column with `pg_dump` first.
+
+The way back:
+
+- From the first release to an older one: deploy the older version, the migration can stay.
+- From the second release to the first: deploy the first, it works without the tables.
+- From the second release to one before the first: undo the migration of the second release in a container
+  that runs its code (`manage.py migrate worlds 0055`), load the rows from the dump, then deploy the
+  older version.
+
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix` and `dystopia-pack` in `apps/table_phasesix/plugins/`)

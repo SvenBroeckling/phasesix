@@ -15,7 +15,7 @@ def anonymous_characters(older_than_hours):
 
     Only those that nothing else holds on to: not in a campaign, no plot NPC
     (whoever created it), not on the start page, not the original of a wiki page
-    or embedded in one and not a token on a table. A deleted account takes its characters with it
+    and not a token on a table. A deleted account takes its characters with it
     (``created_by`` cascades), so an ownerless character is otherwise a visitor's.
     """
     cutoff = timezone.now() - timedelta(hours=older_than_hours)
@@ -26,7 +26,6 @@ def anonymous_characters(older_than_hours):
         plotelementnpc__isnull=True,
         may_appear_on_start_page=False,
         worldleadimage__isnull=True,
-        wikipageembedding__isnull=True,
         wiki_page__isnull=True,
         created_at__lt=cutoff,
     ).distinct()

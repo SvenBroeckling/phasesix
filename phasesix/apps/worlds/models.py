@@ -890,89 +890,6 @@ class WikiPageImage(ModelWithImage, PhaseSixModel):
         }
 
 
-class WikiPageFoeType(models.Model, metaclass=TransMeta):
-    name = models.CharField(_("name"), max_length=100)
-
-    class Meta:
-        translate = ("name",)
-        verbose_name = _("wiki page foe type")
-        verbose_name_plural = _("wiki page foe types")
-
-    def __str__(self):
-        return self.name
-
-
-class WikiPageFoeResistanceOrWeakness(models.Model, metaclass=TransMeta):
-    name = models.CharField(_("name"), max_length=100)
-
-    class Meta:
-        translate = ("name",)
-        verbose_name = _("wiki page foe resistance or weakness")
-        verbose_name_plural = _("wiki page foe resistances or weaknesses")
-
-    def __str__(self):
-        return self.name
-
-
-@reversion.register
-class WikiPageGameValues(PhaseSixModel):
-    wiki_page = models.ForeignKey(
-        "worlds.WikiPage",
-        verbose_name=_("wiki page"),
-        help_text=_("The wiki page the values belong to."),
-        on_delete=models.CASCADE,
-    )
-
-    type = models.ForeignKey(
-        WikiPageFoeType, verbose_name=_("type"), on_delete=models.CASCADE
-    )
-
-    health = models.IntegerField(_("health"), default=6)
-    arcana = models.IntegerField(_("arcana"), default=0)
-    protection = models.IntegerField(_("protection"), default=0)
-
-    perception = models.IntegerField(_("perception"), default=2)
-
-    actions = models.IntegerField(_("actions"), default=2)
-    quickness = models.IntegerField(_("quickness"), default=1)
-    walking_range = models.IntegerField(_("walking range"), default=4)
-    minimum_roll = models.IntegerField(_("minimum roll"), default=5)
-
-    stress_test_succeeded_stress = models.IntegerField(
-        _("stress test succeeded stress"), default=0
-    )
-    stress_test_failed_stress = models.IntegerField(
-        _("stress test failed stress"), default=0
-    )
-
-    resistances = models.ManyToManyField(
-        WikiPageFoeResistanceOrWeakness,
-        blank=True,
-        related_name="wiki_page_game_values_resistance_set",
-        verbose_name=_("resistances"),
-    )
-    weaknesses = models.ManyToManyField(
-        WikiPageFoeResistanceOrWeakness,
-        blank=True,
-        related_name="wiki_page_game_values_weakness_set",
-        verbose_name=_("weaknesses"),
-    )
-
-    class Meta:
-        verbose_name = _("wiki page game values")
-        verbose_name_plural = _("wiki page game values")
-        get_latest_by = "id"
-
-    def __str__(self):
-        return f"{self.wiki_page.name} game values"
-
-    def resistance_string(self):
-        return ",".join([r.name for r in self.resistances.all()]) or "-"
-
-    def weakness_string(self):
-        return ",".join([r.name for r in self.weaknesses.all()]) or "-"
-
-
 class WikiPageGameAction(PhaseSixModel, metaclass=TransMeta):
     WORK_TYPE_CHOICES = (
         ("lesser", _("Lesser")),
@@ -1012,9 +929,6 @@ class WikiPageEmbedding(PhaseSixModel):
         on_delete=models.CASCADE,
     )
 
-    character = models.ForeignKey(
-        "characters.Character", blank=True, null=True, on_delete=models.SET_NULL
-    )
     spell_origin = models.ForeignKey(
         "magic.SpellOrigin", blank=True, null=True, on_delete=models.SET_NULL
     )
