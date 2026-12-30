@@ -92,6 +92,12 @@ the resistances or weaknesses) and `worlds_wikipageembedding.character_id` go in
    rows, no longer Django. The older code works with that as well. So run this migration from the new image
    before `deploy.sh`. Between a new container and the migration, a wiki page with old values can't be
    deleted (an error, nothing is lost).
+
+   The migration locks `worlds_wikipage` and `characters_character` for a moment. Behind a long transaction
+   such as a running `pg_dump` it would wait, and every page that reads these tables would wait behind it. So
+   run it after the backup and with a lock limit: `-e PGOPTIONS="-c lock_timeout=2s" -e DATABASE_HOST=db` in
+   the one-off service. pgbouncer refuses the option, that's why it connects to the database directly. If the
+   limit is reached, nothing has changed, and the migration can simply be run again.
 2. A later release drops the tables and the column. Before you deploy it, check that no container older
    than the first release is running, web and Celery. Code from before the first release fails without the
    tables, for example on every wiki page. Save the tables and the column with `pg_dump` first.

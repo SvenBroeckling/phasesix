@@ -10050,6 +10050,9 @@ class StaleCounterTests(TestCase):
         )
 
     def test_an_mcp_write_saves_only_its_fields(self):
+        # Load every document kind before the patch: a module that is first imported
+        # while it is active would keep the mock for the rest of the process.
+        import apps.knowledge.paths  # noqa: F401
         from apps.knowledge.docs import Context
         from apps.knowledge.kinds.data import CharacterDoc
 

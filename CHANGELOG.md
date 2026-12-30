@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-30
+
+### Worlds
+- The old game values of wiki pages are gone from the admin. Foes have had values of their own since July 2025.
+
 ## [0.33.1] - 2026-12-30
 
 ### Worlds
@@ -648,7 +653,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.33.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.34.0...main
+[0.34.0]: https://lorebase.eu/sven/phasesix/compare/0.33.1...0.34.0
 [0.33.1]: https://lorebase.eu/sven/phasesix/compare/0.33.0...0.33.1
 [0.33.0]: https://lorebase.eu/sven/phasesix/compare/0.32.0...0.33.0
 [0.32.0]: https://lorebase.eu/sven/phasesix/compare/0.31.0...0.32.0
