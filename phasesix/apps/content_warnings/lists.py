@@ -26,7 +26,6 @@ lock themselves.
 import uuid
 from dataclasses import dataclass
 
-from cachalot.api import invalidate
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -43,6 +42,7 @@ from apps.content_warnings.models import (
     catalogue_name_q,
     is_digits,
 )
+from phasesix.transactions import atomic_without_cache
 
 ENTRIES = "content_warning_entries"
 # Most own topics a campaign can have (``get_or_add_topic``): enough for any
@@ -52,20 +52,16 @@ OWN_TOPICS_LIMIT = 50
 
 def lock_campaign(campaign_id):
     """Lock the campaign's row until the transaction ends (call it inside
-    ``transaction.atomic``).
+    ``atomic_without_cache``).
 
-    What the callers read of the lists afterwards comes from the database: the
-    cache (django-cachalot) may still hold the lists as they were before the
-    change this waited for, as the other process clears it only after its
-    COMMIT. Inside a transaction ``invalidate`` counts for this transaction
-    at once and for the others on commit."""
+    The cache may still hold the lists from before the change this waited for,
+    so the callers' reads have to come from the database."""
     Campaign = apps.get_model("campaigns", "Campaign")
     list(
         Campaign.objects.select_for_update()
         .filter(pk=campaign_id)
         .values_list("pk", flat=True)
     )
-    invalidate(CampaignTopic, CampaignContentWarning, Limit)
 
 
 # Form values
@@ -147,7 +143,7 @@ def get_or_add_topic(campaign, name):
     warning = _catalogue_named(name)
     if warning is not None:
         return warning
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         topics = CampaignTopic.objects.filter(campaign=campaign)
         topic = topics.filter(name__iexact=name).first()
@@ -186,7 +182,7 @@ def rename_topic(campaign, topic, name):
     """
     _check_topic(campaign, topic)
     name = normalize_topic_name(name)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         taken = (
             CampaignTopic.objects.filter(campaign=campaign, name__iexact=name)
@@ -204,7 +200,7 @@ def remove_topic(campaign, topic):
     on it and its place among the campaign's content warnings go with it.
     A topic of another campaign raises ``ValueError``."""
     _check_topic(campaign, topic)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         topic.delete()
 
@@ -366,7 +362,7 @@ def set_campaign_warnings(campaign, targets):
     """
     targets = _unique(targets)
     _check_topics(campaign, targets)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         existing = list(CampaignContentWarning.objects.filter(campaign=campaign))
         dropped = _set_entries(
@@ -394,7 +390,7 @@ def move_campaign_warning(campaign, target, direction):
         raise ValueError(f"Unknown direction: {direction!r}")
     _check_topics(campaign, [target])
     key = _key(target)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         current = [entry.target for entry in campaign_warnings(campaign)]
         keys = [_key(item) for item in current]
@@ -418,7 +414,7 @@ def order_campaign_warnings(campaign, targets):
     campaign raises ``ValueError``. Returns the new list of targets.
     """
     _check_topics(campaign, targets)
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         current = [entry.target for entry in campaign_warnings(campaign)]
         listed = {_key(item) for item in current}
@@ -466,7 +462,7 @@ def add_campaign_warning(campaign, target):
     """Append ``target`` to the campaign's content warnings, unless it is
     there already. Returns its entry."""
     _check_topics(campaign, [target])
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         entry, _created = CampaignContentWarning.objects.get_or_create(
             campaign=campaign,
@@ -480,7 +476,7 @@ def add_campaign_topic(campaign, name):
     """The game master adds a content warning by name: the catalogue topic or
     own topic of that name (``get_or_add_topic``, which may raise
     ``ValidationError``), appended to the list. Returns its entry."""
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         return add_campaign_warning(campaign, get_or_add_topic(campaign, name))
 
@@ -488,7 +484,7 @@ def add_campaign_topic(campaign, name):
 def remove_campaign_warning(campaign, target):
     """Take ``target`` off the campaign's content warnings. An own topic
     nobody marked goes with it (``prune_topics``); marks stay."""
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         CampaignContentWarning.objects.filter(
             campaign=campaign, **_target_fields(target)
@@ -504,7 +500,7 @@ def merge_campaign_warnings(campaign, warnings):
     """Adoption of a master plot: the master's ``warnings`` join the
     campaign's content warnings. Existing entries keep their order; new ones
     are appended in the given order."""
-    with transaction.atomic():
+    with atomic_without_cache():
         lock_campaign(campaign.pk)
         present = set(
             CampaignContentWarning.objects.filter(

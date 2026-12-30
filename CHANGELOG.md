@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Campaigns
+- Two actions at the same moment no longer get in each other's way. Two brews used the same ingredients, a
+  new content warning vanished when another one was moved, homebrew was deleted although a character had
+  just taken it, and the second click on the table button could end in an error.
+
 ## [0.31.0] - 2026-12-30
 
 ### Characters
