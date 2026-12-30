@@ -258,16 +258,28 @@ class PersonsPageTests(TestCase):
             ["Ärna", "Bert", "Fort", "Zoë"],
         )
 
-    def test_queries_do_not_grow_with_the_persons(self):
+    def test_queries_do_not_grow_with_the_persons_and_pages(self):
         def queries():
-            with CaptureQueriesContext(connection) as captured:
-                self.open_page()
-            return len(captured)
+            counts = []
+            for shown in (self.page, self.world):
+                with CaptureQueriesContext(connection) as captured:
+                    self.open_page(shown)
+                counts.append(len(captured))
+            return counts
 
+        # The first link loads the world's slugs once.
+        self.create_page("Start", text_de="[[zoe|Zoë]] ruft.")
         queries()
         before = queries()
         for number in range(5):
             self.create_page(
-                f"P{number}", is_person=True, text_de="{{bild|x}} [[zoe|Zoë]] ruft."
+                f"P{number}",
+                parent=self.page,
+                is_person=True,
+                text_de="{{bild|x}} [[zoe|Zoë]] ruft.",
             )
+            for parent in (self.page, None):
+                self.create_page(
+                    f"S{number} {parent}", parent=parent, text_de="[[zoe|Zoë]] ruft."
+                )
         self.assertEqual(queries(), before)

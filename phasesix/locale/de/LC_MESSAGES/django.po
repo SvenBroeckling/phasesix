@@ -18184,6 +18184,14 @@ msgstr "Die Seite handelt von einer Person. Einen Charakter braucht sie dafür n
 msgid "The original of the person: a character with this wiki page, but without a creator, a campaign and a plot."
 msgstr "Das Original der Person: ein Charakter mit dieser Wikiseite, aber ohne Ersteller, Kampagne und Plot."
 
+#: apps/worlds/templates/worlds/_wiki_page_index.html
+msgid "Inactive, only visible to editors"
+msgstr "Inaktiv, nur sichtbar, wenn man das Wiki bearbeiten darf"
+
+#: apps/worlds/templates/worlds/wiki_page_detail.html
+msgid "This page is inactive. Only those who may edit the wiki see it."
+msgstr "Diese Seite ist inaktiv. Man sieht sie nur, wenn man das Wiki bearbeiten darf."
+
 #: apps/worlds/models.py
 msgid "This page lists the persons of its present world."
 msgstr "Diese Seite listet die Personen ihrer jetzigen Welt auf."

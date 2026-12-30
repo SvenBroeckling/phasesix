@@ -84,7 +84,11 @@ def top_level_pages(world, user):
     from apps.worlds.models import WikiPage
 
     pages = WikiPage.objects.visible_to(user).filter(world=world)
-    return pages.get_top_level().with_world()
+    pages = list(pages.get_top_level())
+    for page in pages:
+        # One instance for all: it remembers the slugs for the links in the openings.
+        page.world = world
+    return pages
 
 
 @register.simple_tag(takes_context=True)

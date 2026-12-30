@@ -119,12 +119,14 @@ def index_object(obj):
     """Reindex ``obj`` (or drop it from the index).
 
     Its dependents (pages naming it as parent or world, ...) are reindexed only
-    when its title, URL or image changed, so a text edit stays cheap.
+    when its title, URL or image changed, so a text edit stays cheap, and when it
+    came into the index or isn't in it: then nothing says what has changed.
     """
     for provider in registry.for_model(type(obj)):
         before = _shown(provider, obj.pk)
         sync(provider, [obj.pk])
-        if _shown(provider, obj.pk) == before:
+        after = _shown(provider, obj.pk)
+        if after and after == before:
             continue
         for dependent, queryset in provider.dependents(obj):
             sync(dependent, queryset.values_list("pk", flat=True))

@@ -320,11 +320,14 @@ class WikiPageDetailView(VisibleMixin, DetailView):
         context["person"] = person_values(self.object, self.request.user)
         context["persons"] = persons = listed_persons(self.object, self.request.user)
         # A person below the list's page is on the list already.
-        context["subpages"] = (
-            self.object.wikipage_set.visible_to(self.request.user)
-            .with_world()
-            .exclude(pk__in=[person.pk for person in persons])
+        context["subpages"] = subpages = list(
+            self.object.wikipage_set.visible_to(self.request.user).exclude(
+                pk__in=[person.pk for person in persons]
+            )
         )
+        for subpage in subpages:
+            # One instance for all, as in ``listed_persons``.
+            subpage.world = self.object.world
         return context
 
 

@@ -46,8 +46,11 @@ class WikiPageProvider(Provider):
     boost = 0.3
 
     def index_queryset(self):
+        # Without the inactive pages nobody finds: so switching a page off or on
+        # changes the index, and its subpages follow (``service.index_object``).
         return (
-            WikiPage.objects.exclude(world__slug=None)
+            WikiPage.objects.filter(is_active=True)
+            .exclude(world__slug=None)
             .exclude(world__slug="")
             .select_related("world", "parent")
         )
@@ -72,9 +75,20 @@ class WikiPageProvider(Provider):
         return visible_pages(user)
 
     def dependents(self, page):
-        # Children show the parent's name and may show its image. The foes and
-        # entities of the page follow each save (``shows_pages``).
-        return [(self, self.index_queryset().filter(parent=page))]
+        # Children show the parent's name and may show its image. Those of an
+        # inactive page show the next active one above it (``active_parent``), so
+        # go down through the inactive ones; parents may name each other. The foes
+        # and entities of the page follow each save (``shows_pages``).
+        found, parents = {page.pk}, [page.pk]
+        while parents:
+            children = dict(
+                WikiPage.objects.filter(parent__in=parents)
+                .exclude(pk__in=found)
+                .values_list("pk", "is_active")
+            )
+            found.update(children)
+            parents = [pk for pk, is_active in children.items() if not is_active]
+        return [(self, self.index_queryset().filter(pk__in=found - {page.pk}))]
 
 
 @register
