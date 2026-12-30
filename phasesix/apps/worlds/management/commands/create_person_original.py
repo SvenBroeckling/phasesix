@@ -1,3 +1,4 @@
+import os
 from collections import Counter
 
 import reversion
@@ -82,12 +83,12 @@ class Command(BaseCommand):
                         )
                     entity = values.entity()
             if dry_run:
-                facts = self.try_out(source, page, extras, entity, values)
+                facts, unchecked = self.try_out(source, page, extras, entity, values)
             else:
-                with text_backup.saved(file, page), reversion.create_revision():
-                    original = copy_as_original(source, page, extras, entity, values)
-                    reversion.set_comment(f"Original copied from {source}.")
-                facts = readable_facts(original)
+                if os.path.lexists(file):
+                    raise ValueError(f"{file} exists already.")
+                original = self.create(source, page, file, extras, entity, values)
+                facts, unchecked = self.describe(original, values)
         except ValidationError as error:
             raise CommandError("\n".join(error.messages)) from error
         except (OSError, ValueError) as error:
@@ -109,13 +110,18 @@ class Command(BaseCommand):
             f"{verb} {source} ({source.pk}) as the original of {page} ({page.pk}) in "
             f"{page.world}. Everyone who can read the page can read:"
         )
-        known = dict(readable_facts(source)) if values is not None else None
-        for label, texts in facts:
-            if known is not None:
-                texts = self.mark_new(texts, known.get(label, ()))
+        known = {fact.key: fact.texts for fact in readable_facts(source)}
+        for key, label, texts in facts:
+            if values is not None:
+                texts = self.mark_new(texts, known.get(key, ()))
             self.stdout.write(f"  {label}: {', '.join(texts)}")
-        if known is not None:
+        if values is not None:
             self.stdout.write("* differs from the copied character.")
+        if unchecked:
+            self.stdout.write(
+                "The file says nothing about these, so nothing compared them: "
+                f"{', '.join(unchecked)}."
+            )
         if not dry_run:
             self.stdout.write(
                 f"Created {original.get_absolute_url()} ({original.pk}). The page's "
@@ -141,13 +147,34 @@ class Command(BaseCommand):
             raise ValueError(f"There is no entity {pk}.")
         return entity
 
+    def create(self, source, page, file, extras, entity, values):
+        original = None
+        try:
+            with text_backup.saved(file, page), reversion.create_revision():
+                original = copy_as_original(source, page, extras, entity, values)
+                files = copied_files(original)
+                reversion.set_comment(f"Original copied from {source}.")
+        except Exception:
+            # The state of the page couldn't be saved, so the original is gone.
+            if original is not None:
+                for copied in files:
+                    copied.storage.delete(copied.name)
+            raise
+        return original
+
+    def describe(self, original, values):
+        """What ``original`` shows, and what of it the file with ``values`` doesn't
+        cover."""
+        unchecked = [] if values is None else values.not_compared(original)
+        return readable_facts(original), unchecked
+
     def try_out(self, source, page, extras, entity, values):
         """Create the original, look at it and take everything back."""
         with transaction.atomic():
             original = copy_as_original(source, page, extras, entity, values)
-            facts = readable_facts(original)
+            described = self.describe(original, values)
             # The database forgets the copied files, the disk doesn't.
             for file in copied_files(original):
                 file.storage.delete(file.name)
             transaction.set_rollback(True)
-        return facts
+        return described

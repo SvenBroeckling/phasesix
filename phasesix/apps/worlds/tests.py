@@ -3026,6 +3026,18 @@ class SavedTextsTests(TestCase):
             self.assertEqual(copy.health, 5)
             transaction.set_rollback(True)
 
+            files = set(Path(settings.MEDIA_ROOT).rglob("*.png")) - media
+            self.assertTrue(files)
+            for file in files:
+                file.unlink()
+        # The page's old state can't be saved: no original and no files of it.
+        Path(self.file + "3").touch()
+        for name, message in (("3", "exists already"), ("/no/file", "No such file")):
+            with self.subTest(name), self.assertRaisesMessage(CommandError, message):
+                create("--with", *everything, name=name)
+        self.assertEqual(set(Path(settings.MEDIA_ROOT).rglob("*.png")), media)
+        self.assertEqual(Character.objects.count(), 1)
+
         brewed_row.delete()
         companion.delete()
         listed = create("--dry-run")
@@ -3118,6 +3130,7 @@ class SavedTextsTests(TestCase):
             Template,
             TemplateCategory,
         )
+        from apps.vehicles.models import Vehicle, VehicleType
 
         Character = type(self.person)
         core = Extension.objects.filter(is_mandatory=True).first()
@@ -3166,6 +3179,13 @@ class SavedTextsTests(TestCase):
         for item in (torch, brewed):
             self.person.characteritem_set.create(item=item)
 
+        self.person.date_of_birth = "119 EC"
+        self.person.save()
+        vehicle = Vehicle.objects.create(
+            name_de="Karren", type=VehicleType.objects.create(name_de="Wagen")
+        )
+        self.person.charactervehicle_set.create(vehicle=vehicle, name="Beule")
+
         def entry(obj, **more):
             return {"id": obj.pk, "name": obj.name_de, **more}
 
@@ -3180,6 +3200,7 @@ class SavedTextsTests(TestCase):
             "templates_cost": 7,
             "weapons": [entry(sword, quantity=2), entry(sabre)],
             "items": [entry(hatbox, path=f"/items/{hatbox.pk}.md", quantity=3)],
+            "own_names": ["Beule"],
             "expected": {
                 "attributes": {
                     row.attribute.name: row.value
@@ -3191,6 +3212,7 @@ class SavedTextsTests(TestCase):
                 }
                 | {"Ringen": 3},
                 "knowledge": {},
+                "aspect_bonuses": {},
             },
         }
         source = str(Path(self.file).with_name("values.json"))
@@ -3234,9 +3256,18 @@ class SavedTextsTests(TestCase):
             "can be added: Vorzeit": {"extensions": [entry(epoch)]},
             "costs 7, not 8": {"templates": [entry(wizard, cost=8)]},
             "lineage: the character has": {"lineage": "Elfen"},
+            "items, name: ['Kiste'] is not a text": {
+                "items": [{"id": hatbox.pk, "name": ["Kiste"]}]
+            },
+            "aspect_bonuses, knowledge is missing": {
+                "expected": {key: expected[key] for key in ("attributes", "skills")}
+            },
+            "list in own_names: Beule": {"own_names": []},
+            "nothing is called Rostlaube": {"own_names": ["Beule", "Rostlaube"]},
             "7, expected 9": {"templates_cost": 9},
             "Stärke: 3, expected 5\nRingen: 3, expected nothing": {
-                "expected": {
+                "expected": expected
+                | {
                     "attributes": expected["attributes"] | {"Stärke": 5},
                     "skills": {
                         k: v for k, v in expected["skills"].items() if k != "Ringen"
@@ -3259,7 +3290,18 @@ class SavedTextsTests(TestCase):
         self.assertEqual(source_state(), before)
 
         listed = run(values, "--dry-run")
-        for text in ("*190", "*Magier", "Schwert, *Schwert, *Säbel", "*3 Hutschachtel"):
+        birth = Character._meta.get_field("date_of_birth").verbose_name
+        unchecked = listed.split("nothing compared them: ")[1]
+        self.assertIn(str(birth), unchecked)
+        self.assertIn(str(Vehicle._meta.verbose_name), unchecked)
+        self.assertNotIn("weapon", unchecked)
+        for text in (
+            "*190",
+            "*Magier",
+            "Beule (own name of Karren)",
+            "Schwert, *Schwert, *Säbel",
+            "*3 Hutschachtel",
+        ):
             self.assertIn(text, listed)
         for text in ("Wache", "Fackel", "Geheimding"):
             self.assertNotIn(text, listed)

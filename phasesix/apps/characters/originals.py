@@ -1,5 +1,7 @@
 """Making the original of a person of the wiki (``Character.is_original``)."""
 
+from typing import NamedTuple
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
@@ -315,9 +317,17 @@ def _finish_original(original, source, page, extras, values):
     return original
 
 
+class Fact(NamedTuple):
+    """What a character shows of the field or the rows called ``key``."""
+
+    key: str
+    label: str
+    texts: list
+
+
 def readable_facts(original):
-    """``(label, [text, …])`` for all that the readers of its page can find out about
-    ``original``. Every field with a value counts, so none is forgotten."""
+    """The ``Fact``s that the readers of its page can find out about ``original``.
+    Every field with a value counts, so none is forgotten."""
     facts = []
     for field in Character._meta.concrete_fields:
         value = getattr(original, field.name)
@@ -327,8 +337,9 @@ def readable_facts(original):
         if value is False or value in (None, ""):
             continue
         if field.is_relation or value != field.get_default():
-            facts.append((str(field.verbose_name), [str(value)]))
-    facts.append(("extensions", [*map(str, original.extensions.all())]))
+            facts.append(Fact(field.name, str(field.verbose_name), [str(value)]))
+    extensions = [*map(str, original.extensions.all())]
+    facts.append(Fact("extensions", "extensions", extensions))
     for rows, name in COPIED_ROWS.items():
         texts = []
         for row in getattr(original, rows).all():
@@ -339,7 +350,7 @@ def readable_facts(original):
                 text += f" {row.value}"
             own_name = getattr(row, "custom_name", None) or getattr(row, "name", None)
             if own_name and own_name != text:
-                text = f"{own_name} ({text})"
+                text = f"{own_name} (own name of {text})"
             parts = []
             if rows == "characterweapon_set":
                 parts = row.modifications.all()
@@ -354,8 +365,8 @@ def readable_facts(original):
             texts.append(text)
         if texts:
             label = getattr(original, rows).model._meta.get_field(name).verbose_name
-            facts.append((str(label), texts))
+            facts.append(Fact(rows, str(label), texts))
     money = [str(row) for row in original.charactercurrency_set.filter(quantity__gt=0)]
     if money:
-        facts.append(("currency", money))
+        facts.append(Fact("currency", "currency", money))
     return facts

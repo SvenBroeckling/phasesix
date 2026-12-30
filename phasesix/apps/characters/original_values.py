@@ -7,7 +7,9 @@ is added. A list the person leaves out stays as the character has it. Objects ar
 ``{"id": 211, "name": "Zauberer"}``, and both must fit together.
 
 ``expected`` and ``templates_cost`` change nothing. They say what the finished sheet
-shows, and the original is only made if it shows exactly that.
+shows, and the original is only made if it shows exactly that. ``own_names`` lists the
+names the character gave its spells and vehicles that may be read. Any other one
+refuses the copy.
 """
 
 import json
@@ -17,6 +19,7 @@ from django.core.exceptions import ValidationError
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.characters.models import Pronoun
+from apps.characters.originals import readable_facts
 from apps.homebrew.models import exclude_homebrew
 from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
@@ -42,9 +45,36 @@ LISTS = {
     "items": (Item, "items", {"quantity"}),
 }
 REQUIRED = {"wiki_page", "source_npc", "templates_cost", "expected"}
-KEYS = REQUIRED | CHECKED | LISTS.keys() | {"pronoun", "size", "weight", "deity"}
-EXPECTED_REQUIRED = {"attributes", "skills"}
-EXPECTED = EXPECTED_REQUIRED | {"knowledge", "aspect_bonuses"}
+KEYS = (
+    REQUIRED
+    | CHECKED
+    | LISTS.keys()
+    | {"pronoun", "size", "weight", "deity", "own_names"}
+)
+EXPECTED = {"attributes", "skills", "knowledge", "aspect_bonuses"}
+#: Fields that follow from the page and the other values.
+DERIVED_FIELDS = {"slug", "name", "wiki_page", "health", "arcana"}
+#: Key of the file -> what it covers: fields and the sets of rows.
+COVERS = {
+    "lineage": "lineage",
+    "pronoun": "pronoun",
+    "size": "size",
+    "weight": "weight",
+    "deity": "entity",
+    "extensions": "extensions",
+    "templates": "charactertemplate_set",
+    "languages": "characterlanguage_set",
+    "spells": "characterspell_set",
+    "weapons": "characterweapon_set",
+    "armor": "characterriotgear_set",
+    "items": "characteritem_set",
+}
+#: What is fitted to the rows of a character: (rows, path, label).
+PARTS = (
+    ("characterspell_set", "characterspelltemplate", "spell templates"),
+    ("characterweapon_set", "modifications", "weapon modifications"),
+    ("charactervehicle_set", "charactervehiclemachinery", "vehicle machinery"),
+)
 
 
 def _names(obj):
@@ -72,10 +102,17 @@ def _check_integer(value, where, least=None):
         raise ValidationError(f"{where}: {value!r} is not {kind}.")
 
 
+def _check_text(value, where):
+    if not isinstance(value, str):
+        raise ValidationError(f"{where}: {value!r} is not a text.")
+
+
 def _check_entry(entry, where, folder=None, further=frozenset()):
     known = {"id", "name", *further} | ({"path"} if folder else set())
     _check_keys(entry, where, known, {"id", "name"})
     _check_integer(entry["id"], f"{where}, id", 1)
+    for key in ("name", "category"):
+        _check_text(entry.get(key, ""), f"{where}, {key}")
     if "path" in entry and entry["path"] != f"/{folder}/{entry['id']}.md":
         raise ValidationError(f"{where}: {entry['path']} is not the id {entry['id']}.")
     if "quantity" in entry:
@@ -141,6 +178,12 @@ class OriginalValues:
             ids = Counter(entry["id"] for entry in entries)
             if double := [str(pk) for pk, count in ids.items() if count > 1]:
                 raise ValidationError(f"{name}: {', '.join(double)} is there twice.")
+        for name in ("lineage", "variant"):
+            _check_text(person.get(name, ""), name)
+        if not isinstance(person.get("own_names", []), list):
+            raise ValidationError("own_names: expected a list.")
+        for own_name in person.get("own_names", []):
+            _check_text(own_name, "own_names")
         for name in ("epoch", "pronoun"):
             if name in person:
                 _check_entry(person[name], name)
@@ -148,7 +191,7 @@ class OriginalValues:
             if person.get(name) is not None:
                 _check_integer(person[name], name, 1)
         _check_integer(person["templates_cost"], "templates_cost")
-        _check_keys(person["expected"], "expected", EXPECTED, EXPECTED_REQUIRED)
+        _check_keys(person["expected"], "expected", EXPECTED, EXPECTED)
         for name, values in person["expected"].items():
             _check_keys(values, name, values)
             for key, value in values.items():
@@ -193,7 +236,45 @@ class OriginalValues:
         for name in ("templates", "languages", "spells", "weapons", "armor", "items"):
             if name in self.person:
                 getattr(self, f"_apply_{name}")(original, self._objects(name, original))
+        self._check_own_names(original)
         original.clear_aspect_modifiers_cache()
+
+    def _check_own_names(self, original):
+        own_names = {
+            row.custom_name
+            for row in original.characterspell_set.select_related("spell")
+            if row.custom_name and row.custom_name != row.spell.name
+        } | {
+            row.name
+            for row in original.charactervehicle_set.select_related("vehicle")
+            if row.name and row.name != row.vehicle.name
+        }
+        named = set(self.person.get("own_names", []))
+        if secret := sorted(own_names - named):
+            raise ValidationError(
+                "The character gave its spells or vehicles names that the file doesn't "
+                f"list in own_names: {', '.join(secret)}."
+            )
+        if unknown := sorted(named - own_names):
+            raise ValidationError(f"own_names: nothing is called {', '.join(unknown)}.")
+
+    def not_compared(self, original):
+        """The labels of what readers of ``original`` find out and the file doesn't
+        cover: nobody has compared it with anything approved."""
+        covered = DERIVED_FIELDS | {
+            covers for key, covers in COVERS.items() if key in self.person
+        }
+        covered |= {"characterattribute_set", "characterskill_set"}
+        if original.reputation == original.reputation_spent:
+            covered.add("reputation")
+        labels = [
+            fact.label for fact in readable_facts(original) if fact.key not in covered
+        ]
+        # The entries of the lists above can't name these.
+        for rows, path, label in PARTS:
+            if getattr(original, rows).filter(**{f"{path}__isnull": False}).exists():
+                labels.append(label)
+        return labels
 
     def _check_identity(self, original):
         problems = []
@@ -334,15 +415,13 @@ class OriginalValues:
         problems = []
         expected = self.person["expected"]
         for name, values in actual.items():
-            if name in expected:
-                problems += self._differences(name, expected[name], values)
-        if "aspect_bonuses" in expected:
-            ledger = original.modifier_ledger()
-            bonuses = expected["aspect_bonuses"]
-            for aspect in sorted(ledger.aspects.keys() | bonuses.keys()):
-                total, wanted = ledger.aspect_total(aspect), bonuses.get(aspect, 0)
-                if total != wanted:
-                    problems.append(f"{aspect}: {total}, expected {wanted}")
+            problems += self._differences(name, expected[name], values)
+        ledger = original.modifier_ledger()
+        bonuses = expected["aspect_bonuses"]
+        for aspect in sorted(ledger.aspects.keys() | bonuses.keys()):
+            total, wanted = ledger.aspect_total(aspect), bonuses.get(aspect, 0)
+            if total != wanted:
+                problems.append(f"{aspect}: {total}, expected {wanted}")
         cost = original.reputation_spent
         if cost != self.person["templates_cost"]:
             problems.append(
