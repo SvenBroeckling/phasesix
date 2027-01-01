@@ -763,9 +763,11 @@ class PlotMasterTests(TestCase):
         )
         master = self.plot.make_master(self.game_master)
         master.refresh_from_db()
-        self.assertIn("plot", master.image.name)
+        with master.image.open("rb") as copy, self.plot.image.open("rb") as source:
+            self.assertEqual(copy.read(), source.read())
+        self.assertTrue(master.image.name.startswith("plot_images/"))
         self.assertEqual((master.image_focal_x, master.image_focal_y), (70, 30))
-        self.assertIn("plotwide", master.backdrop_image.name)
+        self.assertTrue(master.backdrop_image.name.startswith("plot_backdrop_images/"))
         self.assertEqual(
             (master.backdrop_image_focal_x, master.backdrop_image_focal_y), (60, 40)
         )

@@ -165,6 +165,34 @@ The way back:
   If a wiki page with old values has been deleted since the dump, `psql` stops and loads nothing. Then remove
   its line from the file, and the lines of the two link tables that name its values.
 
+## Random names for the existing plot images
+
+Since the release with the migration `plots.0043_random_image_names`, new images of plots, handouts and
+locations get a random file name. Existing files keep their old, guessable address until this command
+has run. Run it once in the web container, after the deploy:
+
+1. Check that no container with the older version is running any more. It would still store uploads
+   under their own name.
+2. Back up the database and the folders `plot_images`, `plot_backdrop_images`, `plot_location_images`,
+   `plot_handout_images`, `campaign_images` and `campaign_backdrop_images` of the media folder. The command
+   deletes the old files.
+3. Look at the dry run, then rename. The copies need as much free space as the old files until the end of
+   the run:
+
+   ```sh
+   /app/.venv/bin/python manage.py randomize_plot_image_names
+   /app/.venv/bin/python manage.py randomize_plot_image_names --rename
+   ```
+
+4. Read the lines "Old file stays". A text or another object still names these files, so their old address keeps
+   working. To close it, change the text and run the command again.
+
+After an abort, run it again. Pages that are open during the run show the images again after a reload. Links
+from outside, for example in a chat, stop working.
+
+A rollback to an older version needs no extra step, it finds the renamed files. A backup of the database from
+before the run only fits the files from before the run, so restore both together.
+
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix`, `dystopia-pack` and `kanuba` in

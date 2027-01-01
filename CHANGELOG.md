@@ -16,6 +16,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The file of a handout or location kept from the table gets a random name. Until now a player could find out
   the address of a hidden image in rare cases.
 
+### Plots
+- The images of plots, handouts and locations get a random file name when they are uploaded or copied, so nobody
+  can guess the address of a hidden image. `manage.py randomize_plot_image_names` renames the existing ones.
+
 ### Start page
 - The banner for the WrapUp disappears at the end of the year. Until now it stayed until the end of January.
 

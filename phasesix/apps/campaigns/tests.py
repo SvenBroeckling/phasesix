@@ -3252,6 +3252,8 @@ class CampaignDataPageTests(TestCase):
         self.assertContains(response, 'class="list-unstyled text-danger"')
 
     def test_campaign_from_a_master_takes_its_extensions_and_backdrop(self):
+        from pathlib import Path
+
         from django.core.files.base import ContentFile
 
         from apps.rules.models import Extension
@@ -3263,6 +3265,7 @@ class CampaignDataPageTests(TestCase):
         self.master.backdrop_image.save(
             "mill.png", ContentFile(image_bytes((32, 9))), save=False
         )
+        self.master.image.save("wheel.png", ContentFile(image_bytes()), save=False)
         self.master.backdrop_image_focal_x = 30
         self.master.save()
 
@@ -3282,13 +3285,14 @@ class CampaignDataPageTests(TestCase):
         self.assertEqual(campaign.plot.cloned_from, self.master)
         self.assertEqual(campaign.epoch_extension, self.epoch)
         self.assertEqual(list(campaign.extensions.all()), [self.extension])
-        # Campaign and campaign plot get their own copies of the backdrop.
+        # Campaign and campaign plot get their own copies of the images, whose
+        # names tell nothing of the master's.
         for copy in (campaign, campaign.plot):
             with self.subTest(copy=copy):
-                self.assertTrue(copy.backdrop_image)
-                self.assertNotEqual(
-                    copy.backdrop_image.name, self.master.backdrop_image.name
-                )
+                for field in ("image", "backdrop_image"):
+                    original = Path(getattr(self.master, field).name).stem
+                    self.assertTrue(getattr(copy, field))
+                    self.assertNotIn(original, getattr(copy, field).name)
                 self.assertEqual(copy.backdrop_image_focal_x, 30)
 
 

@@ -1,5 +1,4 @@
 import os
-import uuid
 from itertools import chain
 from urllib.parse import urlencode
 
@@ -18,18 +17,21 @@ from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
 from apps.homebrew.models import HomebrewModel, has_lore
+from apps.plots.uploads import RandomUploadPath, random_name
 from phasesix.models import ImageFocalPointMixin, ModelWithImage, PhaseSixModel
 
 
 def _copy_field_file(field_file):
-    """Return a saved copy of the given FieldFile (or None if empty)."""
+    """Return a saved copy of the given FieldFile (or None if empty).
+
+    Its name is random: neither the copy nor the original tells the other's.
+    """
     if not field_file:
         return None
 
-    base_dir, filename = os.path.split(field_file.name)
-    name, ext = os.path.splitext(filename)
-    new_filename = f"{name}_{uuid.uuid4().hex}{ext}"
-    new_path = os.path.join(base_dir, new_filename)
+    new_path = os.path.join(
+        os.path.dirname(field_file.name), random_name(field_file.name)
+    )
 
     # Copied chunk by chunk: a picture kept from a table may be as large as
     # ``TABLE_MAX_UPLOAD_MB``.
@@ -177,12 +179,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     player_abstract = models.TextField(_("abstract for players"))
     gm_description = models.TextField(_("gm description"))
     image = models.ImageField(
-        _("image"), upload_to="plot_images", blank=True, null=True, max_length=256
+        _("image"),
+        upload_to=RandomUploadPath("plot_images"),
+        blank=True,
+        null=True,
+        max_length=256,
     )
     # The wide banner behind the page header of the plot (as on campaigns).
     backdrop_image = models.ImageField(
         _("backdrop image"),
-        upload_to="plot_backdrop_images",
+        upload_to=RandomUploadPath("plot_backdrop_images"),
         max_length=256,
         blank=True,
         null=True,
@@ -892,7 +898,7 @@ class Location(ImageFocalPointMixin, metaclass=TransMeta):
     description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
-        upload_to="plot_location_images",
+        upload_to=RandomUploadPath("plot_location_images"),
         blank=True,
         null=True,
         max_length=256,
@@ -911,7 +917,7 @@ class Handout(ImageFocalPointMixin, metaclass=TransMeta):
     description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
-        upload_to="plot_handout_images",
+        upload_to=RandomUploadPath("plot_handout_images"),
         blank=True,
         null=True,
         max_length=256,
