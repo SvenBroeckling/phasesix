@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 2,
+  "id": "kanuba",
+  "version": "0.12.0",
+  "kind": "client",
+  "title": {
+    "en": "Kanuba Maps",
+    "de": "Kanuba-Karten"
+  },
+  "description": {
+    "en": "Shows maps made with Kanuba on the table and in a large window: sharp at every zoom level, with places to click on, a search and info layers.",
+    "de": "Zeigt Karten aus Kanuba auf dem Tisch und in einem großen Fenster: scharf in jeder Zoomstufe, mit anklickbaren Orten, Suche und Infoebenen."
+  },
+  "license": "MIT AND BSD-2-Clause",
+  "api": "^1.2",
+  "permissions": [
+    {
+      "name": "objects.write",
+      "reason": "Turns places of a map into GM info and sets the distances of a battlemap, when the game master asks for it"
+    }
+  ],
+  "entry": "main.js",
+  "labels": {
+    "en": "i18n/en.json",
+    "de": "i18n/de.json"
+  }
+}

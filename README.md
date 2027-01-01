@@ -6,6 +6,8 @@ The code is licensed under the [GNU GPLv3](https://www.gnu.org/licenses/gpl-3.0.
 
 The table plugin in `phasesix/apps/table_phasesix/plugins/dystopia-pack/` comes from the Taflor project. Its code and drawings are licensed under the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/), its fonts under the [SIL OFL 1.1](https://openfontlicense.org/). Both texts are in the plugin's `LICENSES/` folder.
 
+The table plugin in `phasesix/apps/table_phasesix/plugins/kanuba/` comes from the [Kanuba](https://lorebase.eu/sven/kanuba) project. Its code is licensed under the MIT license, the included [Leaflet](https://leafletjs.com/) under the BSD 2-Clause license. Both texts are in the plugin's `LICENSES/` folder.
+
 This source code comes with a minimal example set of demo data, which can be inserted into a database to get started.
 
 ### Getting Started - Docker Compose

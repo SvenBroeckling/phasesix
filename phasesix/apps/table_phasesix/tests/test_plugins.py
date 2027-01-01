@@ -15,10 +15,10 @@ from taflor_server import bundled, protocol
 
 from apps.table_phasesix import brand
 
-#: The plugins every PhaseSix table needs: its dice, its brand skins, the dystopia pack and the
-#: sea pack, whose ids the production tables use (plan-migration.md, D18). Until Taflor's game
+#: The plugins every PhaseSix table needs: its dice, its brand skins, Kanuba's maps, the
+#: dystopia pack and the sea pack, whose ids the production tables use (plan-migration.md, D18). Until Taflor's game
 #: locks (M2) every bundled and host plugin is on for every table, so being loaded is being on.
-REQUIRED = ("phasesix", "skin-phasesix", "dystopia-pack", "sea-pack")
+REQUIRED = ("phasesix", "skin-phasesix", "dystopia-pack", "kanuba", "sea-pack")
 
 
 def host_plugin_folders():
@@ -36,7 +36,7 @@ class HostPluginTests(SimpleTestCase):
         folders = host_plugin_folders()
         self.assertEqual(
             [folder.name for folder in folders],
-            ["dystopia-pack", "phasesix", "skin-phasesix"],
+            ["dystopia-pack", "kanuba", "phasesix", "skin-phasesix"],
         )
         # The checks the server runs when it starts (manifest schema, files, ids, order),
         # with Taflor's bundled plugins, so a clash of ids shows too.
@@ -72,6 +72,7 @@ class HostPluginTests(SimpleTestCase):
             for path, _storage in finder.list([])
             if path.startswith("table/plugins/phasesix/")
             or path.startswith("table/plugins/skin-phasesix/")
+            or path.startswith("table/plugins/kanuba/")
         }
         for path in (
             "table/plugins/phasesix/table-plugin.json",
@@ -81,6 +82,14 @@ class HostPluginTests(SimpleTestCase):
             "table/plugins/skin-phasesix/skins.json",
             "table/plugins/skin-phasesix/sternlos.css",
             "table/plugins/skin-phasesix/fonts/oxanium-v14-latin-500.woff2",
+            # What the plugin loads by address while it runs (``assetUrl``, its viewer page).
+            "table/plugins/kanuba/kanuba.css",
+            "table/plugins/kanuba/viewer/page.txt",
+            "table/plugins/kanuba/viewer/leaflet.css",
+            "table/plugins/kanuba/viewer/leaflet.js",
+            "table/plugins/kanuba/viewer/shapes.js",
+            "table/plugins/kanuba/viewer/archive.js",
+            "table/plugins/kanuba/viewer/viewer.js",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, listed)

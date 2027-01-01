@@ -167,8 +167,8 @@ The way back:
 
 ## The table plugin bundle
 
-The code plugins for the table (`phasesix` and `dystopia-pack` in `apps/table_phasesix/plugins/`)
-run from their `_bundle/` in production. When a plugin's sources change, its bundle is stale, the
+The code plugins for the table (`phasesix`, `dystopia-pack` and `kanuba` in
+`apps/table_phasesix/plugins/`) run from their `_bundle/` in production. When a plugin's sources change, its bundle is stale, the
 table loads the source modules (slower) and `test_the_code_plugins_run_their_bundles` fails.
 Rebuild the bundles with the bundler of the Taflor version in `uv.lock`, from a Taflor checkout at
 that tag, and commit `_bundle/` with the change:
@@ -183,25 +183,27 @@ node scripts/bundle/bundle-plugins.mjs --plugins <phasesix>/phasesix/apps/table_
 Skins (`skin-phasesix`) have no code and need no bundle. Rebuild the bundles as well when the
 Taflor pin changes, because the bundler belongs to the Taflor version.
 
-## Updating dystopia-pack
+## Updating dystopia-pack and kanuba
 
-`apps/table_phasesix/plugins/dystopia-pack/` is an unchanged copy of the pack's release plus the
-`_bundle/` built here. The server installs nothing from Taflor's plugin registry, so a new version
-of the pack reaches the tables with a PhaseSix release:
+`dystopia-pack` and `kanuba` in `apps/table_phasesix/plugins/` are unchanged copies of their
+releases plus the `_bundle/` built here. The server installs no plugins itself, so a new version
+reaches the tables with a PhaseSix release:
 
-1. Download the zip of the new version into an empty folder outside the repository and compare its
-   sha256 with the one the registry names. List its contents before you unpack it.
-2. Read what changed in its JavaScript, since it runs on PhaseSix's own origin. Check that its
+1. Get the zip of the new version and compare its sha256 with the published one. The pack's is in
+   Taflor's plugin registry. `kanuba-taflor-<version>.zip` is on the
+   [releases page of Kanuba](https://lorebase.eu/sven/kanuba/releases). Put the zip into an empty
+   folder outside the repository and list its contents before you unpack it.
+2. Read what changed in its JavaScript, since it runs on PhaseSix's own origin. Compare
+   `viewer/leaflet.js` in `kanuba` with the official release of the same version. Check that
    `table-plugin.json` fits the Taflor version in `uv.lock` (`api`).
-3. Replace the whole folder with the content of the zip's top folder. The folder keeps the name
-   `dystopia-pack`, because it has to match the plugin's id. Don't edit the files. pre-commit
-   leaves them alone.
+3. Replace the whole folder with the content of the zip's top folder. The folder keeps its name,
+   because it has to match the plugin's id. Don't edit the files. pre-commit leaves them alone.
 4. Build the bundles as described above.
 5. Run `manage.py test apps.table_phasesix` and commit the folder with an entry in
    `CHANGELOG.md`. Name the version and the sha256 in the commit message.
 
-Tables store the ids of the looks they use (a frame or a paper, for example). Check the new version
-for removed ones before you update.
+Tables store the ids of the looks they use from `dystopia-pack` (a frame or a paper, for example).
+Check its new version for removed ones before you update.
 
 ## Pinning a release on the server
 
