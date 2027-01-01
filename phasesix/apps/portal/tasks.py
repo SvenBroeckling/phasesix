@@ -17,3 +17,9 @@ def clear_unused_images():
     # sorl-thumbnail: drops the index entries and thumbnail files of source
     # images that no longer exist. It never touches source images.
     call_command("thumbnail", "cleanup")
+
+
+@shared_task
+def check_upload_space():
+    """Daily: mail the ADMINS while the uploads' file system is short of space."""
+    call_command("check_upload_space")

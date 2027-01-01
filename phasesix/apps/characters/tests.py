@@ -1866,7 +1866,7 @@ class ScheduledTasksTests(SimpleTestCase):
         from django.conf import settings
 
         from apps.characters.tasks import delete_anonymous_characters
-        from apps.portal.tasks import clear_unused_images
+        from apps.portal.tasks import check_upload_space, clear_unused_images
         from apps.search.tasks import rebuild_search_index
         from apps.table_phasesix.tasks import prune_table_audit
 
@@ -1882,6 +1882,7 @@ class ScheduledTasksTests(SimpleTestCase):
                 [call("clear_unused_images", "--delete"), call("thumbnail", "cleanup")],
             ),
             (prune_table_audit, [call("taflor_audit_prune")]),
+            (check_upload_space, [call("check_upload_space")]),
         ):
             with self.subTest(task=task.name):
                 self.assertIn(task.name, schedule)

@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Infrastructure
+- A daily task mails the admins when less than 20 GB are free for uploads (`UPLOAD_MIN_FREE_GB`).
+  `manage.py check_upload_space --test-mail` sends the mail at once, as a test.
+
 ## [0.36.0] - 2027-01-01
 
 ### Table
