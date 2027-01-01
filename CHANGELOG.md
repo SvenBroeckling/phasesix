@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- The game master can replace the file of an image or battlemap with a new version. Position, grid, fog and the
+  explored area stay.
+- The table notices a connection that died without being closed and connects again after about 20 seconds.
+
 ## [0.35.0] - 2026-12-30
 
 ### Worlds
