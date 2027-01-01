@@ -520,8 +520,9 @@ TABLE_TRUSTED_PROXIES = [
     for proxy in os.environ.get("TABLE_TRUSTED_PROXIES", "").split(",")
     if proxy.strip()
 ]
-# Size limit of files uploaded to a virtual table.
-TABLE_MAX_UPLOAD_MB = 50
+# Size limit of files uploaded to a virtual table: a Kanuba map with its tiles has up to
+# about 130 MB. A reverse proxy has to let a little more through (README.md).
+TABLE_MAX_UPLOAD_MB = 150
 # Uploaded table images are downscaled to this size on their longest side.
 TABLE_MAX_IMAGE_PX = 4096
 # Larger images are refused before decoding (decompression bombs).

@@ -146,7 +146,7 @@ setup needs a reverse proxy in front of the container that
 - serves `/static/` and `/media/` (the `static-files` and `media-files` volumes in `docker-compose.yml`),
   with Range requests and ideally `X-Content-Type-Options: nosniff`,
 - sends `Cache-Control: no-cache` for `/static/table/`,
-- accepts request bodies of at least 55 MB (table uploads are limited to 50 MB by Django),
+- accepts request bodies of at least 160 MB (table uploads are limited to 150 MB by Django),
 - forwards websocket upgrades on `/ws/` with a read timeout above the 20 second ping interval (hypercorn
   pings with the settings in `phasesix/hypercorn.toml`: every 20 seconds, messages up to 256 KiB),
 - sets `Host`/`X-Forwarded-Host` and `X-Forwarded-Proto`, which Django uses for absolute URLs, CSRF checks

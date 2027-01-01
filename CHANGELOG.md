@@ -7,6 +7,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [Unreleased]
 
 ### Table
+- Files on a table may have up to 150 MB, before it was 50 MB.
 - The game master can replace the file of an image or battlemap with a new version. Position, grid, fog and the
   explored area stay.
 - The table notices a connection that died without being closed and connects again after about 20 seconds.

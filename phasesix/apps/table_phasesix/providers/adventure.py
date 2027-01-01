@@ -135,10 +135,11 @@ def gminfo_spec(name, text):
 
 def image_spec(name, image):
     """An image object of the picture ``image`` (a file field); the core runs it through
-    its upload checks. ``ProtocolError`` when the file can't be read."""
+    its upload checks. Its ``file`` is open and not read into memory: a picture kept from
+    a table may be as large as ``TABLE_MAX_UPLOAD_MB``. ``ProtocolError`` when the file
+    can't be read."""
     try:
-        with image.open("rb") as source:
-            content = source.read()
+        content = image.storage.open(image.name, "rb")
     except OSError:
         raise api.ProtocolError(_("The image file could not be read.")) from None
     content_type = mimetypes.guess_type(image.name)[0] or "application/octet-stream"

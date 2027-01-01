@@ -438,7 +438,8 @@ class LibraryItemCreator(docs.Creator):
             file = spec["file"]
             if isinstance(file, bytes):
                 file = ContentFile(file)
-            _content, _type, width, height = docs.ImageCreator().prepare(file)
+            with file:
+                _content, _type, width, height = docs.ImageCreator().prepare(file)
             return width, height
         return spec.get("width", 240), spec.get("height", 180)
 
