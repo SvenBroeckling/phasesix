@@ -21,7 +21,7 @@ WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
 
 #: (month, day) a year's WrapUp comes out, in ``WRAPUP_TIME_ZONE``: from then
 #: on it is the latest WrapUp, and the start page advertises it until the
-#: end of January.
+#: end of the year.
 WRAPUP_RELEASE = (11, 25)
 
 #: Header artwork per year, as static paths.
@@ -125,14 +125,13 @@ def _years_with_rolls(user, start, end):
 def banner_wrapup_year(user, today=None):
     """The WrapUp year the start page advertises to ``user``, or None.
 
-    The banner runs from the release day to 31 January, for the latest year,
-    and only for users with a roll in that year.
+    The banner runs from the release day to 31 December, and only for users
+    with a roll in that year.
     """
     today = today or local_today()
-    in_season = today >= release_day(today.year) or today.month == 1
-    if not in_season or not user.is_authenticated:
+    year = today.year
+    if today < release_day(year) or not user.is_authenticated:
         return None
-    year = latest_wrapup_year(today)
     start, end = year_bounds(year)
     has_rolls = Roll.objects.filter(
         character__created_by=user, created_at__gte=start, created_at__lt=end

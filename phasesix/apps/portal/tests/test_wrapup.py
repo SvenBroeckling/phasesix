@@ -705,10 +705,8 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
         for moment, shown in (
             ((2026, 11, 25, 0, 0), True),
             ((2026, 12, 31, 23, 59), True),
-            ((2027, 1, 1, 0, 0), True),
-            ((2027, 1, 31, 23, 59), True),
             ((2026, 11, 24, 23, 59), False),
-            ((2027, 2, 1, 0, 0), False),
+            ((2027, 1, 1, 0, 0), False),
         ):
             with self.subTest(moment=moment), self.at(*moment):
                 self.client.force_login(self.player)
