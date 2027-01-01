@@ -4,6 +4,7 @@ import time
 from collections import defaultdict
 from urllib.parse import unquote
 
+from cachalot.api import cachalot_disabled
 from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
@@ -88,6 +89,13 @@ class Command(BaseCommand):
         uses = self.uses(old_names - missing, ignore_targets=not rename)
         deleted = 0
         for name in sorted(old_names - missing):
+            if rename and name not in uses:
+                # The thumbnails first: after an abort the file is still there and
+                # the next run finds both again.
+                delete_thumbnails(name, delete_file=False)
+                # Again right before the deletion: a request that loaded its row
+                # before the renaming may have saved the old name back by now.
+                uses.update(self.file_uses([name]))
             if name in uses:
                 self.stdout.write(
                     f"Old file stays: {name}, named by {', '.join(uses[name])}"
@@ -95,9 +103,6 @@ class Command(BaseCommand):
                 continue
             deleted += 1
             if rename:
-                # The thumbnails first: after an abort the file is still there and
-                # the next run finds both again.
-                delete_thumbnails(name, delete_file=False)
                 default_storage.delete(name)
             elif name not in rows:
                 self.stdout.write(f"Would delete, nothing uses it: {name}")
@@ -171,22 +176,28 @@ class Command(BaseCommand):
             default_storage.delete(new_name)
         return bool(updated)
 
+    def file_uses(self, names, ignore_targets=False):
+        """The part of ``uses`` that file fields make up, always from the database."""
+        uses = defaultdict(list)
+        with cachalot_disabled():
+            for model, field in self.scanner.file_fields():
+                if model._meta.proxy or (
+                    ignore_targets and (model, field.name) in IMAGE_FIELDS
+                ):
+                    continue
+                for pk, name in model._base_manager.filter(
+                    **{f"{field.name}__in": names}
+                ).values_list("pk", field.name):
+                    uses[name].append(f"{model._meta.label}.{field.name} {pk}")
+        return uses
+
     def uses(self, names, ignore_targets=False):
         """``{name: [where]}`` for the ``names`` that a file field or a text names, or
         whose thumbnails a text names. ``ignore_targets`` leaves out the rows a real
         run would rename."""
-        uses = defaultdict(list)
+        uses = self.file_uses(names, ignore_targets)
         if not names:
             return uses
-        for model, field in self.scanner.file_fields():
-            if model._meta.proxy or (
-                ignore_targets and (model, field.name) in IMAGE_FIELDS
-            ):
-                continue
-            for pk, name in model._base_manager.filter(
-                **{f"{field.name}__in": names}
-            ).values_list("pk", field.name):
-                uses[name].append(f"{model._meta.label}.{field.name} {pk}")
 
         sought = {name: name for name in names}
         for name in names:

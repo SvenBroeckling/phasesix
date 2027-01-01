@@ -219,6 +219,31 @@ class PlotImageNameTests(OwnPlotTestCase):
             self.assertTrue(default_storage.exists(name), name)
         self.assertEqual(self.image_name(gone), "plot_handout_images/gone.png")
 
+    def test_command_keeps_a_file_whose_old_name_was_saved_back(self):
+        old = self.old_file("plot_handout_images/letter.png")
+        stale = self.handout(old)
+        uses = Command.uses
+
+        def save_back(command, *args, **kwargs):
+            found = uses(command, *args, **kwargs)
+            # A request that loaded the whole row before the renaming.
+            stale.save()
+            return found
+
+        with patch.object(Command, "uses", save_back):
+            output = self.rename("--rename")
+
+        self.assertIn(
+            f"Old file stays: {old}, named by plots.Handout.image {stale.pk}", output
+        )
+        self.assertIn("deleted 0 old files; 1 old files stay", output)
+        self.assertEqual(self.image_name(stale), old)
+        self.assertTrue(default_storage.exists(old))
+
+        self.rename("--rename")
+        self.assertTrue(has_random_name(self.image_name(stale)))
+        self.assertFalse(default_storage.exists(old))
+
     def test_command_goes_on_after_an_abort_and_a_change_in_between(self):
         handouts = [
             self.handout(self.old_file(f"plot_handout_images/{number}.png"))
