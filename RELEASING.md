@@ -35,7 +35,29 @@ PhaseSix is a website, not a library, so the numbers describe what changes for u
    `docker manifest inspect lorebase.eu/sven/phasesix:X.Y.Z`.
 8. Deploy on the production host with `deploy.sh` and check the footer or `/healthz` for the new
    version.
-9. Report the release (number, date and 2-3 lines) to the coordinator.
+9. If the release changes the table (a new Taflor version, or JavaScript in `apps/table_phasesix`), let
+   the open tables reload, see [Reloading open tables](#reloading-open-tables).
+10. Report the release (number, date and 2-3 lines) to the coordinator.
+
+## Reloading open tables
+
+A table that was open during the deploy keeps its old JavaScript, because Taflor reloads open pages only
+when its protocol version changes. `reload_open_tables` makes them all reload once. Run it in a web
+container as soon as all web and websocket containers run the new version and the old ones are gone. Wait
+half a minute after that, because an open page can take up to 20 seconds to connect again:
+
+```sh
+web=$(docker ps -q -f name=phasesix_web | head -1)
+docker exec "$web" /app/.venv/bin/python manage.py reload_open_tables
+```
+
+It prints the number of all tables, whether somebody has them open or not. With `--dry-run` it only
+counts them. A page waits up to five seconds if somebody is typing or dragging, and then reloads. Text
+that isn't saved by then is lost.
+
+A browser without a connection at that moment, such as a laptop that is asleep, doesn't get the message
+and keeps the old JavaScript until somebody reloads the page. Running the command again reaches it once it
+is connected, but all other open tables reload again too.
 
 ## Across the release with the rulebook sections
 
