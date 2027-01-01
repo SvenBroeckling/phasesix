@@ -21,13 +21,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 - The images of plots, handouts and locations get a random file name when they are uploaded or copied, so nobody
   can guess the address of a hidden image. `manage.py randomize_plot_image_names` renames the existing ones.
 
-### Start page
-- The banner for the WrapUp disappears at the end of the year. Until now it stayed until the end of January.
-
 ### Infrastructure
 - A daily task mails the admins when less than 20 GB are free for uploads (`UPLOAD_MIN_FREE_GB`).
   `manage.py check_upload_space --test-mail` sends the mail at once, as a test.
 - `manage.py reload_open_tables` makes all open tables reload once. RELEASING.md says when to run it.
+
+## [0.36.1] - 2027-01-01
+
+### Start page
+- The banner for the WrapUp disappears at the end of the year. Until now it stayed until the end of January.
 
 ## [0.36.0] - 2027-01-01
 
@@ -691,7 +693,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.36.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.36.1...main
+[0.36.1]: https://lorebase.eu/sven/phasesix/compare/0.36.0...0.36.1
 [0.36.0]: https://lorebase.eu/sven/phasesix/compare/0.35.0...0.36.0
 [0.35.0]: https://lorebase.eu/sven/phasesix/compare/0.34.0...0.35.0
 [0.34.0]: https://lorebase.eu/sven/phasesix/compare/0.33.1...0.34.0
