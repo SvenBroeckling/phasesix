@@ -6,6 +6,16 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- PhaseSix runs on Taflor 1.14.0.
+- The upload dialog has "Hide from players". Players get neither the new object nor its file until the game
+  master shows it, also when the file is kept as a handout or location.
+- The distance per cell of a battlemap can be in kilometres and miles, next to metres and feet. A table that was
+  open during the update has to be reloaded for it.
+- Checking a large WebP map during the upload takes much less memory.
+- The file of a handout or location kept from the table gets a random name. Until now a player could find out
+  the address of a hidden image in rare cases.
+
 ### Infrastructure
 - A daily task mails the admins when less than 20 GB are free for uploads (`UPLOAD_MIN_FREE_GB`).
   `manage.py check_upload_space --test-mail` sends the mail at once, as a test.

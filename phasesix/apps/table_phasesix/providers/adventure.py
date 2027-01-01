@@ -28,6 +28,7 @@ it (``bridge.link_plot_item``). ``extend_object`` shows the GM what an object wa
 
 import mimetypes
 import os
+import uuid
 from collections import defaultdict
 from functools import partial
 
@@ -562,12 +563,14 @@ class AdventureLibrary:
                 raise api.AlreadyKept(plot_item_shape(existing))
             plot = table_plot(scope, create=True)
             item = apps.get_model(label)(plot=plot, name=name, description="")
+            # Not named after the object: players know its id from when they saw it, and
+            # the media folder asks nobody for permission.
             extension = os.path.splitext(obj.file.name)[1].lower()
             try:
                 with obj.file.open("rb") as source:
                     api.save_file(
                         item.image,
-                        f"{obj.pk.hex}{extension}",
+                        f"{uuid.uuid4().hex}{extension}",
                         File(source),
                         save=False,
                     )

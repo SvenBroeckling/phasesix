@@ -595,6 +595,7 @@ class KeepAsTests(LibraryClient, TestCase):
         self.assertEqual(location.description, "")
         self.assertFalse(location.plotelement_set.exists())
         self.assertNotEqual(location.image.name, self.image.file.name)
+        self.assertNotIn(self.image.pk.hex, location.image.name)
         self.assertEqual(
             response.json()["kept"],
             {
@@ -791,6 +792,31 @@ class KeepAsTests(LibraryClient, TestCase):
             bridge.plot_item_of(TableObject.objects.get(pk=response.json()["id"])),
             location,
         )
+
+    def test_a_hidden_new_version_is_not_kept_under_a_name_players_know(self):
+        """Players saw the image, so they know its id and address. The GM hides it,
+        replaces its file and keeps the new version: neither leads to the kept file."""
+        known = (self.image.pk.hex, os.path.basename(self.image.file.name))
+        api.update_object(self.table, self.image.pk, {"hidden": True})
+        response = self.client.post(
+            reverse(
+                "table:object_file",
+                kwargs={"pk": self.table.pk, "object_id": self.image.pk},
+            ),
+            {"file": picture("secret", (30, 30))},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        for kind, model in (("handout", Handout), ("location", Location)):
+            with self.subTest(kind):
+                ObjectLink.objects.all().delete()
+                self.assertEqual(self.keep(self.image, kind, kind).status_code, 200)
+                image = model.objects.get(plot=self.plot, name=kind).image
+                folder, name = os.path.split(image.name)
+                self.assertTrue(image.storage.exists(image.name))
+                for stem in known:
+                    stem = os.path.splitext(stem)[0]
+                    self.assertNotIn(stem, name)
+                    self.assertFalse(image.storage.exists(f"{folder}/{stem}.png"))
 
     def test_a_picture_with_chunks_of_its_own_stays_as_it_is(self):
         """A Kanuba map has its tiles in RIFF chunks behind the picture of a WebP file.
