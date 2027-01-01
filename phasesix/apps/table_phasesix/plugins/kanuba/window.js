@@ -25,7 +25,7 @@ export function createWindow({ t, assetUrl, onerror }) {
     if (locked) ask.set("locked", "1");
     if (place) ask.set("place", place);
     if (state) ask.set("state", state);
-    ask.set("hidden", hidden.join(" "));
+    ask.set("hidden", JSON.stringify(hidden));
     ask.set("layers", JSON.stringify(layers));  // what this user has switched on or off
     frame.dataset.ask = ask;
     frame.addEventListener("kanuba-failed", e => { close(); onerror(e.detail); });

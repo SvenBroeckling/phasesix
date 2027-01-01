@@ -168,10 +168,10 @@ The way back:
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix`, `dystopia-pack` and `kanuba` in
-`apps/table_phasesix/plugins/`) run from their `_bundle/` in production. When a plugin's sources change, its bundle is stale, the
-table loads the source modules (slower) and `test_the_code_plugins_run_their_bundles` fails.
-Rebuild the bundles with the bundler of the Taflor version in `uv.lock`, from a Taflor checkout at
-that tag, and commit `_bundle/` with the change:
+`apps/table_phasesix/plugins/`) run from their `_bundle/` in production. When a plugin's sources
+change, its bundle is stale, the table loads the source modules (slower) and
+`test_the_code_plugins_run_their_bundles` fails. Rebuild the bundles with the bundler of the Taflor
+version in `uv.lock`, from a Taflor checkout at that tag, and commit `_bundle/` with the change:
 
 ```sh
 cd <taflor checkout at the pinned tag>

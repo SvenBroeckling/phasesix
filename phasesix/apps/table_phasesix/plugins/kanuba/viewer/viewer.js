@@ -1,6 +1,6 @@
 "use strict";
 const asked = new URLSearchParams(frameElement.dataset.ask);
-KanubaMap.open(asked.get("map"), { gm: asked.getAll("gm"), state: asked.get("state"), locked: asked.has("locked"), hidden: (asked.get("hidden") || "").split(" ").filter(Boolean), lang: asked.get("lang") }).then(async source => {
+KanubaMap.open(asked.get("map"), { gm: asked.getAll("gm"), state: asked.get("state"), locked: asked.has("locked"), hidden: JSON.parse(asked.get("hidden") || "[]"), lang: asked.get("lang") }).then(async source => {
 source.place = asked.get("place");
 const { tiles, data } = source, chosen = JSON.parse(asked.get("layers") || "{}");
 for (const l of [...tiles.topics, ...tiles.overlays?.layers ?? []]) l.visible = chosen[l.id] ?? l.visible;
@@ -8,7 +8,13 @@ for (const name of ["title", "text"]) await source.read(name + ".ttf").then(b =>
 
 // Colours of the page come from the style of the map.
 const look = tiles.look || {}, $ = id => document.getElementById(id);
-for (const c of ["paper", "light", "ink", "accent"]) if (look[c]) document.documentElement.style.setProperty("--" + c, look[c]);
+for (const c of ["paper", "light", "ink", "accent"]) if (/^#[0-9a-f]{3,8}$/i.test(look[c])) document.documentElement.style.setProperty("--" + c, look[c]);
+
+// Maps also come from strangers. Leaflet takes this text as HTML, so only links stay something else than text.
+const credits = text => String(text || "").split(/(https?:\/\/[^\s"'<>]*[^\s"'<>.,;:!?)])/).map((part, i) => {
+  const safe = part.replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+  return i % 2 ? '<a href="' + safe + '" target="_blank" rel="noopener">' + safe + "</a>" : safe;
+}).join("");
 
 // The names on the map are part of the tiles. The texts of this page can be read in any language the map has.
 let lang = source && source.lang || tiles.lang;
@@ -52,7 +58,7 @@ const TileLayer = L.TileLayer.extend({
     this._from = typeof where === "number" ? states[where].tiles : null;
     if (source && this._from) return sourceTile(L.Util.template(this._from, at), done);
     const tile = L.TileLayer.prototype.createTile.call(this, at, done);
-    if (!this._from) tile.style.background = where;
+    if (!this._from) tile.style.backgroundColor = where;
     return tile;
   },
   getTileUrl(at) { return this._from ? L.Util.template(this._from, at) : L.Util.emptyImageUrl; },
@@ -73,7 +79,7 @@ const TopicLayer = L.TileLayer.extend({
     this._from = what === 1 ? of.tiles : null;
     if (source && this._from) return sourceTile(L.Util.template(this._from, at), done);
     const tile = L.TileLayer.prototype.createTile.call(this, at, done);
-    if (typeof what === "string") tile.style.background = what;
+    if (typeof what === "string") tile.style.backgroundColor = what;
     return tile;
   },
   getTileUrl(at) { return this._from ? L.Util.template(this._from, at) : L.Util.emptyImageUrl; }
@@ -90,7 +96,7 @@ function drawTopics() {
 let ground;
 function drawGround() {
   const old = ground;
-  ground = new TileLayer(tiles.tiles, { state, tileSize: tiles.tile_size, bounds, minNativeZoom: tiles.levels[0], maxNativeZoom: last, maxZoom: last + 1, noWrap: true, attribution: tiles.attribution });
+  ground = new TileLayer(tiles.tiles, { state, tileSize: tiles.tile_size, bounds, minNativeZoom: tiles.levels[0], maxNativeZoom: last, maxZoom: last + 1, noWrap: true, attribution: credits(tiles.attribution) });
   if (old) ground.once("load", () => old.remove());  // no gap while the new ones load
   ground.addTo(map);
 }
@@ -297,7 +303,7 @@ function choice(parent, text, on, act) { const b = element("button", text, paren
 function toggle(text, on, act, about, color) {
   const l = element("label", "", $("layers")), c = element("input", "", l);
   c.type = "checkbox"; c.checked = on; c.onchange = () => act(c.checked);
-  if (color) element("i", "", l).style.background = color;
+  if (color) element("i", "", l).style.backgroundColor = color;
   const t = element("span", text, l);
   if (about) element("small", about, t);
 }

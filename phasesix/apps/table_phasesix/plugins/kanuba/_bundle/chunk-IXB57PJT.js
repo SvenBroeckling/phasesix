@@ -70,9 +70,10 @@ globalThis.KanubaShapes = /* @__PURE__ */ (() => {
         if (!meets(a.box, x, y, size, 0)) continue;
         c.save();
         c.clip(a.path, "evenodd");
-        const fill = a.stripe ? o.stripe_fill : o.fill;
-        if (a.stripe) {
-          const [k, n] = a.stripe, w = 9 * Math.SQRT2, own = new Path2D();
+        const [k, n] = a.stripe ?? [], striped = k >= 0 && k < n;
+        const fill = striped ? o.stripe_fill : o.fill;
+        if (striped) {
+          const w = 9 * Math.SQRT2, own = new Path2D();
           for (let i = Math.floor((x + y) / w / n) - 1; (i * n + k) * w < x + y + 2 * size; ++i) {
             const from = (i * n + k) * w;
             own.moveTo(from - y, y);
@@ -171,4 +172,4 @@ globalThis.KanubaShapes = /* @__PURE__ */ (() => {
   __name(holds, "holds");
   return { decode, tile, holds };
 })();
-//# sourceMappingURL=chunk-36CCB7WY.js.map
+//# sourceMappingURL=chunk-IXB57PJT.js.map

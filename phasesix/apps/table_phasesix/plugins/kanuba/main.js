@@ -45,7 +45,13 @@ export default {
     const settled = ({ layers, ...rest }) => JSON.stringify(rest);
     async function openWindow(entry, place) {
       try {
+        const told = complained.has(entry.file);
         await load(entry);
+        if (!entry.map) await load(entry);  // the game master changed the state meanwhile, or it failed
+        if (!entry.map) {  // without its layers, the window would show players the hidden ones
+          if (told && entry.error) complain(entry.error);
+          return;
+        }
         const now = windowOf(entry);
         opened = { entry, now: settled(now) };
         await big.open({ ...now, name: entry.overlay.object.name, lang: lang(), place });
@@ -55,9 +61,10 @@ export default {
     // ---- Layers, which everyone can hide for themselves
 
     const chosen = id => ctx.local.get("layers")?.[id] ?? {};
-    // What the game master has set for everyone: the state and which layers the players get. All
-    // players receive it, so topics of the game master must never be in there.
-    const shared = id => ctx.table.ext()?.maps?.[id] ?? {};
+    // What the game master has set for everyone: the state and which layers the players get. It is kept
+    // on the map itself, so that a copy of the table has it as well. All players receive it, so topics
+    // of the game master must never be in there. Kanuba 0.12.0 kept it on the table.
+    const shared = id => ctx.objects.get(id)?.data.ext?.[ctx.plugin.id] ?? ctx.table.ext()?.maps?.[id] ?? {};
     const isOpen = (id, layer) => !layer.gm && (shared(id).layers?.[layer.id] ?? layer.visible !== false);
     const isOn = (id, layer) => ctx.access.seesHidden ? chosen(id)[layer.id] ?? (isOpen(id, layer) || layer.visible !== false)
       : isOpen(id, layer) && chosen(id)[layer.id] !== false;
@@ -70,9 +77,8 @@ export default {
 
     // One write at a time, each on top of what the last one left.
     const share = (id, change) => writing = writing.then(async () => {
-      const { maps = {}, ...rest } = ctx.table.ext() ?? {}, { [id]: old = {}, ...others } = maps;
-      const kept = Object.fromEntries(Object.entries(others).filter(([other]) => ctx.objects.get(other)));  // without deleted maps
-      await ctx.table.setExt({ ...rest, maps: { ...kept, [id]: { ...old, ...change, layers: { ...old.layers, ...change.layers } } } });
+      const old = shared(id);
+      await ctx.objects.update(id, { data: { ext: { [ctx.plugin.id]: { ...old, ...change, layers: { ...old.layers, ...change.layers } } } } });
     }).catch(e => { ctx.log.warn(e); ctx.ui.notify(t("share.failed"), "error"); drawPanel(); });
 
     function drawPanel() {
@@ -98,7 +104,7 @@ export default {
           if (!ctx.access.seesHidden && !isOpen(id, layer)) continue;
           const row = put("label", "", box);
           put("input", "", row, { type: "checkbox", checked: isOn(id, layer), onchange: e => choose(id, layer, e.target.checked) }).dataset.key = id + "/" + layer.id;
-          put("i", "", row).style.background = layer.color;
+          put("i", "", row).style.backgroundColor = layer.color;
           const text = put("span", map.word(layer.name) || layer.id, row);
           if (layer.gm) put("small", t("panel.gm"), text);
           if (map.word(layer.text)) put("small", map.word(layer.text), text);
@@ -122,6 +128,14 @@ export default {
 
     function changed() {
       if (stopped) return;
+      for (const entry of maps()) {
+        // Settings of 0.12.0 go to the map, or a copy of the table would be without them.
+        const { id } = entry.overlay.object;
+        if (ctx.me.isGm && !ctx.access.readOnly && !entry.moved && ctx.table.ext()?.maps?.[id] && !ctx.objects.get(id)?.data.ext?.[ctx.plugin.id]) {
+          entry.moved = true;
+          share(id, {});
+        }
+      }
       for (const entry of maps()) if (entry.view?.visible) { load(entry); entry.map?.update(); }
       if (big.isOpen && opened && !opened.entry.gone && settled(windowOf(opened.entry)) !== opened.now) openWindow(opened.entry);
       const any = maps().length > 0;
@@ -176,6 +190,7 @@ export default {
       } catch (e) {
         if (entry.gone) return;
         entry.asked = null;
+        entry.error = e;
         if (complained.has(entry.file)) return;  // it is tried again with every movement
         complained.add(entry.file);
         complain(e);
@@ -190,7 +205,7 @@ export default {
       closeCard = openCard({
         poi: place.poi, map: entry.map.map, at, t,
         more: () => openWindow(entry, id),
-        note: ctx.me.isGm && !ctx.access.readOnly && { there: !!noteOf(ctx, entry.map.map, place.poi), make: () => makeNote(ctx, entry, place).then(() => ctx.ui.notify(t("note.made")), e => { ctx.log.warn(e); ctx.ui.notify(t("note.failed"), "error"); }) },
+        note: ctx.me.isGm && !ctx.access.readOnly && { there: !!noteOf(ctx, entry.overlay.object.id, entry.map.map, place.poi), make: () => makeNote(ctx, entry, place).then(() => ctx.ui.notify(t("note.made")), e => { ctx.log.warn(e); ctx.ui.notify(t("note.failed"), "error"); }) },
         onclose: () => { closeCard = null; entry.map?.mark(null); }
       });
     }
@@ -238,6 +253,13 @@ export default {
     ctx.ui.modal({ id: "window", isOpen: () => big.isOpen });
     ctx.access.on("change", changed);
     ctx.table.on("change", changed);
+    ctx.objects.on("state", changed);
+    ctx.objects.on("changed", ({ id }) => {
+      const entry = entries.get(id), now = entry && JSON.stringify(shared(id));
+      if (!entry || entry.shared === now) return;  // moving a map changes it as well
+      entry.shared = now;
+      changed();
+    });
     ctx.dispose(() => { stopped = true; closeCard?.(); big.close(); style.remove(); });
   }
 };

@@ -442,8 +442,7 @@ MEDIA_ROOT = os.path.join(
 TABLE_HOST = "apps.table_phasesix.host.PhaseSixHost"
 # The host's own table plugins (the phasesix system plugin, its skins, Taflor's dystopia-pack
 # and Kanuba's map plugin, both copied from their releases, see RELEASING.md), one folder per
-# plugin, bundled
-# and served like Taflor's (Taflor docs/how-to/host-plugins.md).
+# plugin, bundled and served like Taflor's (Taflor docs/how-to/host-plugins.md).
 TABLE_HOST_PLUGIN_DIRS = [os.path.join(BASE_DIR, "apps", "table_phasesix", "plugins")]
 # The table migrations of the retired apps.table, up to its pass-1 set (Taflor SPEC §14.3):
 # `manage.py taflor_adopt_tables` checks them on the switch and records Taflor's
