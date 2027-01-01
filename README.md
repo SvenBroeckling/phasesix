@@ -6,6 +6,8 @@ The code is licensed under the [GNU GPLv3](https://www.gnu.org/licenses/gpl-3.0.
 
 The table plugin in `phasesix/apps/table_phasesix/plugins/dystopia-pack/` comes from the Taflor project. Its code and drawings are licensed under the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/), its fonts under the [SIL OFL 1.1](https://openfontlicense.org/). Both texts are in the plugin's `LICENSES/` folder.
 
+The table plugin in `phasesix/apps/table_phasesix/plugins/kanuba/` comes from the [Kanuba](https://lorebase.eu/sven/kanuba) project. Its code is licensed under the MIT license, the included [Leaflet](https://leafletjs.com/) under the BSD 2-Clause license. Both texts are in the plugin's `LICENSES/` folder.
+
 This source code comes with a minimal example set of demo data, which can be inserted into a database to get started.
 
 ### Getting Started - Docker Compose
@@ -146,7 +148,7 @@ setup needs a reverse proxy in front of the container that
 - serves `/static/` and `/media/` (the `static-files` and `media-files` volumes in `docker-compose.yml`),
   with Range requests and ideally `X-Content-Type-Options: nosniff`,
 - sends `Cache-Control: no-cache` for `/static/table/`,
-- accepts request bodies of at least 55 MB (table uploads are limited to 50 MB by Django),
+- accepts request bodies of at least 160 MB (table uploads are limited to 150 MB by Django),
 - forwards websocket upgrades on `/ws/` with a read timeout above the 20 second ping interval (hypercorn
   pings with the settings in `phasesix/hypercorn.toml`: every 20 seconds, messages up to 256 KiB),
 - sets `Host`/`X-Forwarded-Host` and `X-Forwarded-Proto`, which Django uses for absolute URLs, CSRF checks

@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 from django.apps import apps as django_apps
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
@@ -27,18 +26,15 @@ def _copy_field_file(field_file):
     if not field_file:
         return None
 
-    field_file.open("rb")
-    try:
-        file_data = field_file.read()
-    finally:
-        field_file.close()
-
     base_dir, filename = os.path.split(field_file.name)
     name, ext = os.path.splitext(filename)
     new_filename = f"{name}_{uuid.uuid4().hex}{ext}"
     new_path = os.path.join(base_dir, new_filename)
 
-    return default_storage.save(new_path, ContentFile(file_data))
+    # Copied chunk by chunk: a picture kept from a table may be as large as
+    # ``TABLE_MAX_UPLOAD_MB``.
+    with field_file.storage.open(field_file.name, "rb") as source:
+        return default_storage.save(new_path, source)
 
 
 # A plot made only to hold a campaign's NPCs and foes (plots/0027) carries this

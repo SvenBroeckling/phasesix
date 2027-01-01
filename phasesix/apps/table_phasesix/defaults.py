@@ -17,7 +17,6 @@ tokens their names, pictures, sizes and owners.
 
 import logging
 
-from django.core.files.base import ContentFile
 from django.utils.translation import gettext as _
 from taflor_server import api
 
@@ -60,25 +59,29 @@ def create_map(table, user, campaign):
     if image is None:
         return None
     try:
-        with image.open("rb") as source:
-            content = source.read()
-        # The upload checks (EXIF, downscale) give the size; create_file_object gets
-        # the prepared copy, as Taflor's own creators pass it on.
-        prepared, content_type, width, height = api.docs.ImageCreator().prepare(
-            ContentFile(content)
-        )
-        scale = MAP_SIDE / max(width, height, 1)
-        return api.create_file_object(
-            table,
-            user,
-            prepared,
-            content_type,
-            0,
-            0,
-            name=campaign.name[: api.docs.MAX_NAME],
-            kind=api.KIND_MAP,
-            fields={"width": width * scale, "height": height * scale, "locked": True},
-        )
+        with image.storage.open(image.name, "rb") as source:
+            # The upload checks (EXIF, downscale) give the size; create_file_object gets
+            # the prepared copy (or the open file itself), as Taflor's own creators
+            # pass it on.
+            prepared, content_type, width, height = api.docs.ImageCreator().prepare(
+                source
+            )
+            scale = MAP_SIDE / max(width, height, 1)
+            return api.create_file_object(
+                table,
+                user,
+                prepared,
+                content_type,
+                0,
+                0,
+                name=campaign.name[: api.docs.MAX_NAME],
+                kind=api.KIND_MAP,
+                fields={
+                    "width": width * scale,
+                    "height": height * scale,
+                    "locked": True,
+                },
+            )
     except (OSError, api.UploadError):
         # A missing or unreadable campaign image must not stop the table.
         logger.warning("Table %s: campaign image not usable as map", table.pk)

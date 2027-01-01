@@ -792,6 +792,41 @@ class KeepAsTests(LibraryClient, TestCase):
             location,
         )
 
+    def test_a_picture_with_chunks_of_its_own_stays_as_it_is(self):
+        """A Kanuba map has its tiles in RIFF chunks behind the picture of a WebP file.
+        The upload, the kept location, a copy of the plot and the way back to the table
+        store it byte for byte."""
+        picture = image_bytes((40, 30), "WEBP", mode="RGBA", lossless=True)
+        own = b"".join(
+            name + len(data).to_bytes(4, "little") + data
+            for name, data in ((b"KNBI", b"list"), (b"KNBD", bytes(range(256)) * 40))
+        )
+        size = len(picture) - 8 + len(own)
+        content = b"RIFF" + size.to_bytes(4, "little") + picture[8:] + own
+        response = self.client.post(
+            reverse("table:upload", kwargs={"pk": self.table.pk}),
+            {
+                "file": SimpleUploadedFile("map.webp", content, "image/webp"),
+                "name": "Map",
+                "keep_library": "adventure",
+                "keep_as": "location",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        location = Location.objects.get(plot=self.plot, name="Map")
+        scene = adventure.UNASSIGNED
+        [added] = self.added(f"location:{scene}:{location.pk}", f"scene:{scene}")
+        files = {
+            "upload": TableObject.objects.get(pk=response.json()["id"]).file,
+            "kept": location.image,
+            "plot copy": self.plot.clone(None).locations.get(name="Map").image,
+            "added again": added.file,
+        }
+        for name, file in files.items():
+            with self.subTest(name), file.open("rb") as stored:
+                self.assertEqual(stored.read(), content)
+        self.assertEqual(len({file.name for file in files.values()}), len(files))
+
     def test_the_library_offers_handouts_and_locations_of_pictures(self):
         library = adventure.AdventureLibrary()
         self.assertEqual(

@@ -6,6 +6,14 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- Every table can show maps made with Kanuba. The map is one WebP file, and the table draws its tiles sharply at
+  every zoom level. Its places can be clicked, and a large window has a search and info layers.
+- Files on a table may have up to 150 MB, before it was 50 MB.
+- The game master can replace the file of an image or battlemap with a new version. Position, grid, fog and the
+  explored area stay.
+- The table notices a connection that died without being closed and connects again after about 20 seconds.
+
 ## [0.35.0] - 2026-12-30
 
 ### Worlds

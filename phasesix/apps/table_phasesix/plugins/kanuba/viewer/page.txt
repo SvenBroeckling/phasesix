@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanuba</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  :root { --paper: #f3e8cc; --light: #fbf5e4; --ink: #3a2614; --accent: #9a1f18; }
+  html, body, #map { height: 100%; margin: 0; }
+  body { font: 17px/1.35 text, Georgia, serif; color: var(--ink); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #map { background: var(--paper); }
+  #panel { position: absolute; z-index: 1000; left: 14px; top: 14px; width: 270px; max-width: calc(100vw - 28px); box-sizing: border-box; padding: 12px 16px 14px; background: var(--light); border: 1px solid var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+  #head { display: flex; align-items: baseline; gap: 14px; }
+  h1 { flex: 1; font: 34px/1.1 title, Georgia, serif; margin: 0; overflow-wrap: anywhere; }
+  h1::first-letter { color: var(--accent); }
+  #lang button { padding: 4px 3px; opacity: .6; }
+  #fold { display: none; }
+  .on { opacity: 1 !important; border-bottom: 2px solid var(--accent) !important; }
+  #search { position: relative; margin: 10px 0 12px; }
+  #search input { width: 100%; box-sizing: border-box; padding: 6px 9px; background: var(--paper); border: 1px solid var(--ink); border-radius: 0; }
+  #hits { position: absolute; left: 0; right: 0; top: 100%; max-height: 45vh; overflow: auto; margin: 0; padding: 0; list-style: none; background: var(--light); border: 1px solid var(--ink); border-top: 0; z-index: 2; }
+  #hits:empty { display: none; }
+  #hits button { display: block; width: 100%; text-align: left; padding: 6px 9px; }
+  #hits button:hover, #hits button:focus { background: var(--paper); }
+  #hits small, .leaflet-popup-content small { display: block; font-size: 15px; opacity: .75; }
+  #states { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 10px; }
+  #states button { padding: 4px 0; border-bottom: 2px solid transparent; opacity: .75; }
+  #info { position: absolute; z-index: 1001; right: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; }
+  #info-button { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--light); border: 1px solid var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+  #layers { width: 270px; max-width: calc(100vw - 28px); max-height: calc(100vh - 150px); overflow: auto; box-sizing: border-box; padding: 8px 14px; background: var(--light); border: 1px solid var(--ink); border-top: 0; box-shadow: 0 6px 10px rgba(0,0,0,.28); }
+  #layers label { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; cursor: pointer; line-height: 1.25; }
+  #layers small { display: block; font-size: 15px; opacity: .75; }
+  #layers i { flex: none; width: 13px; height: 13px; margin-top: 4px; border-radius: 50%; }
+  #layers input { accent-color: var(--accent); flex: none; width: 16px; height: 16px; margin: 3px 0 0; }
+  #legend { position: absolute; z-index: 900; right: 14px; top: 66px; max-height: calc(100% - 112px); overflow: auto; box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+  #legend img { display: block; width: 240px; }
+  [hidden] { display: none !important; }
+  .leaflet-container { font: inherit; }
+  .leaflet-popup-content { font: 17px/1.4 text, Georgia, serif; color: var(--ink); margin: 14px 18px; min-width: 190px; }
+  .leaflet-popup-content h2 { font: 24px/1.15 title, Georgia, serif; margin: 0 14px 2px 0; }
+  .leaflet-popup-content h2::first-letter { color: var(--accent); }
+  .leaflet-popup-content p { margin: 6px 0 8px; }
+  .leaflet-popup-content a, .leaflet-popup-content button { color: var(--accent); text-decoration: underline; margin-right: 16px; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--light); color: var(--ink); border-radius: 0; }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--ink); }
+  .leaflet-bar a { background: var(--light); color: var(--ink); }
+  .leaflet-control-attribution { background: var(--light) !important; color: var(--ink); font-size: 13px; }
+  .leaflet-control-attribution a { color: var(--ink); text-decoration: underline; }
+  #scale { padding: 4px 9px 6px; background: var(--light); border: 1px solid var(--ink); font-size: 15px; }
+  #scale i { display: block; height: 5px; margin-top: 2px; border: 1px solid var(--ink); background: linear-gradient(90deg, var(--ink) 50%, var(--light) 50%); }
+  @media (max-width: 640px) {
+    #panel { left: 8px; top: 8px; max-width: calc(100vw - 16px); }
+    #fold { display: block; }
+    #panel.folded #body { display: none; }
+    #panel { width: calc(100vw - 80px); }
+    #info { right: 8px; top: 8px; }
+    #info-button span { display: none; }
+    #legend { right: 8px; top: 74px; }
+    .leaflet-bottom.leaflet-left { bottom: 44px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <div id="head"><h1></h1><span id="lang"></span><button id="fold" aria-expanded="true"></button></div>
+  <div id="body">
+    <div id="search"><input type="search" autocomplete="off"><ul id="hits"></ul></div>
+    <div id="states"></div>
+  </div>
+</div>
+<div id="info">
+  <button id="info-button" aria-expanded="false" aria-controls="layers"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8.5 12 14l10-5.5zM2 12.5 12 18l10-5.5M2 16.5 12 22l10-5.5"/></svg><span></span></button>
+  <div id="layers" hidden></div>
+</div>
+<div id="legend" hidden><img alt=""></div>
+<script src="leaflet.js"></script>
+<script src="shapes.js"></script>
+<script src="archive.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

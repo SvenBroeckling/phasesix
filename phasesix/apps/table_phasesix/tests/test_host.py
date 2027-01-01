@@ -383,7 +383,7 @@ class ManagePagesTests(TestCase):
     def test_the_shipped_plugins_stay_on_in_every_game(self):
         from taflor_server.models import Game
 
-        shipped = ("phasesix", "skin-phasesix", "dystopia-pack")
+        shipped = ("phasesix", "skin-phasesix", "dystopia-pack", "kanuba")
 
         def switch(action, plugin):
             return (

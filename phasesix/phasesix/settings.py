@@ -440,8 +440,9 @@ MEDIA_ROOT = os.path.join(
 
 # The virtual table (Taflor): PhaseSix's host for it.
 TABLE_HOST = "apps.table_phasesix.host.PhaseSixHost"
-# The host's own table plugins (the phasesix system plugin, its skins and Taflor's
-# dystopia-pack, copied from its release, see RELEASING.md), one folder per plugin, bundled
+# The host's own table plugins (the phasesix system plugin, its skins, Taflor's dystopia-pack
+# and Kanuba's map plugin, both copied from their releases, see RELEASING.md), one folder per
+# plugin, bundled
 # and served like Taflor's (Taflor docs/how-to/host-plugins.md).
 TABLE_HOST_PLUGIN_DIRS = [os.path.join(BASE_DIR, "apps", "table_phasesix", "plugins")]
 # The table migrations of the retired apps.table, up to its pass-1 set (Taflor SPEC §14.3):
@@ -502,8 +503,8 @@ TABLE_PLUGINS = {
         "sources": ["bundled"],
         "gm_may_install": [],
         "preinstalled": [],
-        "required": ["phasesix", "skin-phasesix", "dystopia-pack"],
-        "locked": ["phasesix", "skin-phasesix", "dystopia-pack"],
+        "required": ["phasesix", "skin-phasesix", "dystopia-pack", "kanuba"],
+        "locked": ["phasesix", "skin-phasesix", "dystopia-pack", "kanuba"],
     },
 }
 # Taflor's data folder: installed plugins (plugins/, which the management pages read even
@@ -520,8 +521,9 @@ TABLE_TRUSTED_PROXIES = [
     for proxy in os.environ.get("TABLE_TRUSTED_PROXIES", "").split(",")
     if proxy.strip()
 ]
-# Size limit of files uploaded to a virtual table.
-TABLE_MAX_UPLOAD_MB = 50
+# Size limit of files uploaded to a virtual table: a Kanuba map with its tiles has up to
+# about 130 MB. A reverse proxy has to let a little more through (README.md).
+TABLE_MAX_UPLOAD_MB = 150
 # Uploaded table images are downscaled to this size on their longest side.
 TABLE_MAX_IMAGE_PX = 4096
 # Larger images are refused before decoding (decompression bombs).
