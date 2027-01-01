@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-01
+
 ### Table
 - PhaseSix runs on Taflor 1.14.0.
 - The upload dialog has "Hide from players". The players at the table get neither the new object nor its file
@@ -693,7 +695,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.36.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.37.0...main
+[0.37.0]: https://lorebase.eu/sven/phasesix/compare/0.36.1...0.37.0
 [0.36.1]: https://lorebase.eu/sven/phasesix/compare/0.36.0...0.36.1
 [0.36.0]: https://lorebase.eu/sven/phasesix/compare/0.35.0...0.36.0
 [0.35.0]: https://lorebase.eu/sven/phasesix/compare/0.34.0...0.35.0
