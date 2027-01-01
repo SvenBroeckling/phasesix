@@ -6,6 +6,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-01
+
 ### Table
 - Every table can show maps made with Kanuba. The map is one WebP file, and the table draws its tiles sharply at
   every zoom level. Its places can be clicked, and a large window has a search and info layers.
@@ -666,7 +668,8 @@ The table runs on Taflor 0.7.1.
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.35.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.36.0...main
+[0.36.0]: https://lorebase.eu/sven/phasesix/compare/0.35.0...0.36.0
 [0.35.0]: https://lorebase.eu/sven/phasesix/compare/0.34.0...0.35.0
 [0.34.0]: https://lorebase.eu/sven/phasesix/compare/0.33.1...0.34.0
 [0.33.1]: https://lorebase.eu/sven/phasesix/compare/0.33.0...0.33.1
