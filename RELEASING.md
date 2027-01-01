@@ -187,6 +187,44 @@ The way back:
   If a wiki page with old values has been deleted since the dump, `psql` stops and loads nothing. Then remove
   its line from the file, and the lines of the two link tables that name its values.
 
+## Random names for the existing plot images
+
+Since the release with the migration `plots.0043_random_image_names`, new images of plots, handouts and
+locations get a random file name. Existing files keep their old, guessable address until this command
+has run. Run it once in the web container, after the deploy and at a time when nobody edits plots. A plot,
+handout or location saved during the run can get its old file name back:
+
+1. Check that no container with the older version is running any more. It would still store uploads
+   under their own name.
+2. Back up the database and the folders `plot_images`, `plot_backdrop_images`, `plot_location_images`,
+   `plot_handout_images`, `campaign_images` and `campaign_backdrop_images` of the media folder. The command
+   deletes the old files.
+3. Do a dry run and keep its output:
+
+   ```sh
+   /app/.venv/bin/python manage.py randomize_plot_image_names
+   ```
+
+   Read the lines "Would delete, nothing uses it" before you go on. The real run deletes these files without
+   a copy, and it has no limit for their number as `clear_unused_images` has.
+4. Rename. The copies need as much free space as the old files until the end of the run:
+
+   ```sh
+   /app/.venv/bin/python manage.py randomize_plot_image_names --rename
+   ```
+
+5. Read the lines "Old file stays". A text or another object still names these files, so their old address keeps
+   working. To close it, change the text and run the command again. If a plot, handout or location itself is
+   named there, it was saved during the run, and running the command again is enough.
+6. Do a dry run again. If it shows a line "File missing" that the first one didn't have, copy that file from the
+   backup to the same place in the media folder. Then run the command with `--rename` again.
+
+After an abort, run it again. Pages that are open during the run show the images again after a reload. Links
+from outside, for example in a chat, stop working.
+
+A rollback to an older version needs no extra step, it finds the renamed files. A backup of the database from
+before the run only fits the files from before the run, so restore both together.
+
 ## The table plugin bundle
 
 The code plugins for the table (`phasesix`, `dystopia-pack` and `kanuba` in

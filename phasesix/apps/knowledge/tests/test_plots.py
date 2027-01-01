@@ -16,6 +16,7 @@ from apps.knowledge.tests.utils import (
 )
 from apps.plots.models import Handout, Plot, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
+from apps.plots.uploads import has_random_name
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Lineage, Template, TemplateCategory
 from apps.worlds.models import Language, LanguageGroup, World
@@ -859,6 +860,23 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertNotIn(
             "image_slots", self.as_user(self.player, "read", path=self.path(".md"))
         )
+
+    def test_uploaded_images_get_a_random_name(self):
+        path = self.handout_path(self.letter)
+        names = set()
+        self.upload_tool(self.gm, path, filename="secret.png")
+        self.letter.refresh_from_db()
+        names.add(self.letter.image.name)
+        response = self.upload(
+            path, token=self.tokens[self.gm], multipart=True, filename="secret.png"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.letter.refresh_from_db()
+        names.add(self.letter.image.name)
+        self.assertEqual(len(names), 2)
+        for name in names:
+            self.assertTrue(name.startswith("plot_handout_images/"))
+            self.assertTrue(has_random_name(name), name)
 
     def test_an_unknown_slot_names_the_valid_ones(self):
         for path in (self.path(".md"), self.handout_path(self.letter)):
