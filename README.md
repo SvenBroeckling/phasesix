@@ -100,8 +100,12 @@ With `DEBUG=True` the dev server runs Celery tasks inline, so it needs no worker
 ```
 
 Broker and results use Redis database 1 (`CELERY_BROKER_URL` overrides it). The schedule is
-`CELERY_BEAT_SCHEDULE` in `phasesix/settings.py`: `delete_anonymous_characters` at 04:00 and
+`CELERY_BEAT_SCHEDULE` in `phasesix/settings.py`: among others `delete_anonymous_characters` at 04:00 and
 `rebuild_search_index` at 04:15, Berlin time.
+
+At 05:00 `check_upload_space` checks the file system of the uploads (`MEDIA_ROOT`). With less than 20 GB free
+(`UPLOAD_MIN_FREE_GB` in `.env`) it sends a mail to the `ADMINS` of the settings, every day until there is more.
+`manage.py check_upload_space --test-mail` sends the mail in any case, for example to try it after a deploy.
 
 ### Deployment
 

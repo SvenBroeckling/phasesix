@@ -412,6 +412,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.table_phasesix.tasks.prune_table_audit",
         "schedule": crontab(hour=4, minute=45),
     },
+    # After clear-unused-images, which may free some.
+    "check-upload-space": {
+        "task": "apps.portal.tasks.check_upload_space",
+        "schedule": crontab(hour=5, minute=0),
+    },
 }
 
 USE_I18N = True
@@ -523,6 +528,9 @@ TABLE_TRUSTED_PROXIES = [
 # Size limit of files uploaded to a virtual table: a Kanuba map with its tiles has up to
 # about 130 MB. A reverse proxy has to let a little more through (README.md).
 TABLE_MAX_UPLOAD_MB = 150
+# With less free space (in GB of 10^9 bytes) on the file system of MEDIA_ROOT, the daily
+# check_upload_space mails the ADMINS.
+UPLOAD_MIN_FREE_GB = float(os.environ.get("UPLOAD_MIN_FREE_GB", "20"))
 # Uploaded table images are downscaled to this size on their longest side.
 TABLE_MAX_IMAGE_PX = 4096
 # Larger images are refused before decoding (decompression bombs).

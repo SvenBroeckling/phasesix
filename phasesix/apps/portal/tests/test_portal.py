@@ -676,3 +676,42 @@ class BlankChoiceLabelTests(SimpleTestCase):
             with self.subTest(language=language), translation.override(language):
                 self.assertEqual(str(role.choices[0][1]), label)
                 self.assertEqual(str(protection_type.empty_label), label)
+
+
+@override_settings(
+    ADMINS=["admin@example.com"], MEDIA_ROOT="/srv/uploads", UPLOAD_MIN_FREE_GB=20
+)
+class CheckUploadSpaceTests(SimpleTestCase):
+    def check(self, free, *args):
+        """Run the command with ``free`` bytes left; the mails it sent."""
+        mail.outbox.clear()
+        usage = SimpleNamespace(total=500 * 10**9, used=0, free=free)
+        with patch("shutil.disk_usage", return_value=usage) as disk_usage:
+            call_command("check_upload_space", *args, stdout=StringIO())
+        disk_usage.assert_called_once_with("/srv/uploads")
+        return mail.outbox
+
+    def test_the_admins_get_a_mail_below_the_threshold(self):
+        self.assertEqual(self.check(20 * 10**9), [])
+        [message] = self.check(20 * 10**9 - 1)
+        self.assertEqual(message.to, ["admin@example.com"])
+        self.assertNotIn("(test)", message.subject)
+        [message] = self.check(12_340_000_000)
+        for line in (
+            "Free: 12.3 GB",
+            "Total: 500.0 GB",
+            "Threshold: 20 GB",
+            "Path: /srv/uploads",
+        ):
+            self.assertIn(line, message.body)
+
+    def test_a_test_mail_goes_out_with_enough_space_too(self):
+        [message] = self.check(300 * 10**9, "--test-mail")
+        self.assertIn("(test)", message.subject)
+        self.assertIn("There is enough free space", message.body)
+
+    @override_settings(ADMINS=[])
+    def test_without_admins_it_only_logs_a_warning(self):
+        with self.assertLogs("apps.portal", "WARNING") as logs:
+            self.assertEqual(self.check(10**9), [])
+        self.assertIn("ADMINS is empty", logs.output[0])

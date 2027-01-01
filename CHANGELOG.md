@@ -14,6 +14,10 @@ User-facing changes of PhaseSix, newest first. The format follows
   explored area stay.
 - The table notices a connection that died without being closed and connects again after about 20 seconds.
 
+### Infrastructure
+- A daily task mails the admins when less than 20 GB are free for uploads (`UPLOAD_MIN_FREE_GB`).
+  `manage.py check_upload_space --test-mail` sends the mail at once, as a test.
+
 ## [0.35.0] - 2026-12-30
 
 ### Worlds
