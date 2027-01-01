@@ -3,8 +3,17 @@ const PIN = 32;  // the size of a GM info in px of the table
 
 const title = (map, poi) => (map.word(poi.name) || poi.id).slice(0, 100);
 
-/** The note about a place, known by its name: Taflor 1.11 refuses data of a plugin in a GM info. */
-export const noteOf = (ctx, map, poi) => ctx.objects.all({ kind: "gminfo:gminfo" }).find(o => o.name === title(map, poi));
+/**
+ * The note about a place of a map, also after it was renamed or turned into a normal note. Kanuba
+ * 0.12.0 made notes without the ids, they are known by their name. On a copy of a table the map has a
+ * new id, and the one in the note leads nowhere.
+ */
+export function noteOf(ctx, id, map, poi) {
+  const own = o => o.data?.ext?.[ctx.plugin.id];
+  return ctx.objects.all().find(o => own(o)?.map === id && own(o).place === poi.id)
+    ?? ctx.objects.all().find(o => own(o)?.place === poi.id && !ctx.objects.get(own(o).map))
+    ?? ctx.objects.all({ kind: "gminfo:gminfo" }).find(o => !own(o) && o.name === title(map, poi));
+}
 
 /** Puts a GM info on a place. Players never receive those. */
 export async function makeNote(ctx, { overlay, map: { map } }, { poi, boxes }) {
@@ -12,11 +21,12 @@ export async function makeNote(ctx, { overlay, map: { map } }, { poi, boxes }) {
   const x = (b.x + b.width / 2 - .5) * o.width, y = (b.y + b.height / 2 - .5) * o.height;
   const text = [map.word(poi.text)];
   if (/^https?:\/\//.test(poi.link || "")) text.push(`[${ctx.plugin.t("more")}](${poi.link.replace(/[()\s]/g, c => "%" + c.charCodeAt(0).toString(16))})`);
+  // Only the game master receives the ids (dataPolicies in the manifest), since they can tell the name.
   await ctx.objects.create("gminfo:gminfo", {
     name: title(map, poi),
     x: o.x + o.width / 2 + x * Math.cos(turn) - y * Math.sin(turn) - PIN / 2,
     y: o.y + o.height / 2 + x * Math.sin(turn) + y * Math.cos(turn) - PIN / 2,
-    data: { text: text.filter(Boolean).join("\n\n") }
+    data: { text: text.filter(Boolean).join("\n\n"), ext: { [ctx.plugin.id]: { map: overlay.object.id, place: poi.id } } }
   });
 }
 

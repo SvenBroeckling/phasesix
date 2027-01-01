@@ -95,7 +95,11 @@ export class TableMap {
     const file = topic => async (z, x, y) => {
       const what = map.tile(topic, state, z, x, y);
       if (!what) return null;
-      if (what[0] === "#") return make("div", "background:" + what);
+      if (what[0] === "#") {
+        const plain = make("div", "");
+        plain.style.backgroundColor = what;  // not as a part of cssText, since maps also come from strangers
+        return plain;
+      }
       const image = document.createElement("img"), url = await map.url(what);
       image.alt = "";
       image.src = url;
@@ -179,7 +183,11 @@ export class TableMap {
     this.glow.textContent = "";
     const place = this.places.get(id);
     if (!place) return null;
-    for (const b of place.boxes) this.glow.append(make("div", `position:absolute;left:${b.x * 100}%;top:${b.y * 100}%;width:${b.width * 100}%;height:${b.height * 100}%;background:${this.map.tiles.look?.accent || "#9a1f18"};opacity:.16`));
+    for (const b of place.boxes) {
+      const box = make("div", `position:absolute;left:${b.x * 100}%;top:${b.y * 100}%;width:${b.width * 100}%;height:${b.height * 100}%;background-color:#9a1f18;opacity:.16`);
+      if (this.map.tiles.look?.accent) box.style.backgroundColor = this.map.tiles.look.accent;  // ignored unless it is a colour
+      this.glow.append(box);
+    }
     return this.glow.firstChild?.getBoundingClientRect() ?? null;
   }
 

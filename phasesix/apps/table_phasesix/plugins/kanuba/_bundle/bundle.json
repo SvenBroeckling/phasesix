@@ -2,15 +2,15 @@
   "format": 1,
   "plugin": "kanuba",
   "entry": "main.js",
-  "sources": "13cd25f4366f2d54154026841c94d6e5c5eb16f668e204193ea28b4462fb1091",
+  "sources": "018963f467dea208f9e2c8d8494aa925964a54171632ce398864a6bb7676cbbf",
   "bundler": "esbuild@0.28.2",
   "files": [
-    "chunk-36CCB7WY.js",
-    "chunk-36CCB7WY.js.map",
     "chunk-7HUQTTZP.js",
     "chunk-7HUQTTZP.js.map",
     "chunk-ITTGF6NH.js",
     "chunk-ITTGF6NH.js.map",
+    "chunk-IXB57PJT.js",
+    "chunk-IXB57PJT.js.map",
     "main.js",
     "main.js.map"
   ]

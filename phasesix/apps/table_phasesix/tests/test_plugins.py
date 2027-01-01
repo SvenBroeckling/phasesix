@@ -16,8 +16,9 @@ from taflor_server import bundled, protocol
 from apps.table_phasesix import brand
 
 #: The plugins every PhaseSix table needs: its dice, its brand skins, Kanuba's maps, the
-#: dystopia pack and the sea pack, whose ids the production tables use (plan-migration.md, D18). Until Taflor's game
-#: locks (M2) every bundled and host plugin is on for every table, so being loaded is being on.
+#: dystopia pack and the sea pack, whose ids the production tables use (plan-migration.md,
+#: D18). Until Taflor's game locks (M2) every bundled and host plugin is on for every table,
+#: so being loaded is being on.
 REQUIRED = ("phasesix", "skin-phasesix", "dystopia-pack", "kanuba", "sea-pack")
 
 

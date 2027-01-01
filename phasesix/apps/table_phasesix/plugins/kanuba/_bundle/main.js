@@ -110,7 +110,11 @@ __name(kindOf, "kindOf");
 // kanuba/objects.js
 var PIN = 32;
 var title = /* @__PURE__ */ __name((map, poi) => (map.word(poi.name) || poi.id).slice(0, 100), "title");
-var noteOf = /* @__PURE__ */ __name((ctx, map, poi) => ctx.objects.all({ kind: "gminfo:gminfo" }).find((o) => o.name === title(map, poi)), "noteOf");
+function noteOf(ctx, id, map, poi) {
+  const own = /* @__PURE__ */ __name((o) => o.data?.ext?.[ctx.plugin.id], "own");
+  return ctx.objects.all().find((o) => own(o)?.map === id && own(o).place === poi.id) ?? ctx.objects.all().find((o) => own(o)?.place === poi.id && !ctx.objects.get(own(o).map)) ?? ctx.objects.all({ kind: "gminfo:gminfo" }).find((o) => !own(o) && o.name === title(map, poi));
+}
+__name(noteOf, "noteOf");
 async function makeNote(ctx, { overlay, map: { map } }, { poi, boxes }) {
   const o = ctx.objects.get(overlay.object.id) ?? overlay.object, b = boxes[0], turn2 = o.rotation * Math.PI / 180;
   const x = (b.x + b.width / 2 - 0.5) * o.width, y = (b.y + b.height / 2 - 0.5) * o.height;
@@ -120,7 +124,7 @@ async function makeNote(ctx, { overlay, map: { map } }, { poi, boxes }) {
     name: title(map, poi),
     x: o.x + o.width / 2 + x * Math.cos(turn2) - y * Math.sin(turn2) - PIN / 2,
     y: o.y + o.height / 2 + x * Math.sin(turn2) + y * Math.cos(turn2) - PIN / 2,
-    data: { text: text.filter(Boolean).join("\n\n") }
+    data: { text: text.filter(Boolean).join("\n\n"), ext: { [ctx.plugin.id]: { map: overlay.object.id, place: poi.id } } }
   });
 }
 __name(makeNote, "makeNote");
@@ -236,7 +240,11 @@ var TableMap = class {
     const file = /* @__PURE__ */ __name((topic) => async (z, x, y) => {
       const what = map.tile(topic, state, z, x, y);
       if (!what) return null;
-      if (what[0] === "#") return make("div", "background:" + what);
+      if (what[0] === "#") {
+        const plain = make("div", "");
+        plain.style.backgroundColor = what;
+        return plain;
+      }
       const image = document.createElement("img"), url = await map.url(what);
       image.alt = "";
       image.src = url;
@@ -324,7 +332,11 @@ var TableMap = class {
     this.glow.textContent = "";
     const place = this.places.get(id);
     if (!place) return null;
-    for (const b of place.boxes) this.glow.append(make("div", `position:absolute;left:${b.x * 100}%;top:${b.y * 100}%;width:${b.width * 100}%;height:${b.height * 100}%;background:${this.map.tiles.look?.accent || "#9a1f18"};opacity:.16`));
+    for (const b of place.boxes) {
+      const box = make("div", `position:absolute;left:${b.x * 100}%;top:${b.y * 100}%;width:${b.width * 100}%;height:${b.height * 100}%;background-color:#9a1f18;opacity:.16`);
+      if (this.map.tiles.look?.accent) box.style.backgroundColor = this.map.tiles.look.accent;
+      this.glow.append(box);
+    }
     return this.glow.firstChild?.getBoundingClientRect() ?? null;
   }
   destroy() {
@@ -368,7 +380,7 @@ function createWindow({ t, assetUrl, onerror }) {
     if (locked) ask.set("locked", "1");
     if (place) ask.set("place", place);
     if (state) ask.set("state", state);
-    ask.set("hidden", hidden.join(" "));
+    ask.set("hidden", JSON.stringify(hidden));
     ask.set("layers", JSON.stringify(layers2));
     frame.dataset.ask = ask;
     frame.addEventListener("kanuba-failed", (e) => {
@@ -437,7 +449,13 @@ var main_default = {
     const settled = /* @__PURE__ */ __name(({ layers: layers2, ...rest }) => JSON.stringify(rest), "settled");
     async function openWindow(entry, place) {
       try {
+        const told = complained.has(entry.file);
         await load(entry);
+        if (!entry.map) await load(entry);
+        if (!entry.map) {
+          if (told && entry.error) complain(entry.error);
+          return;
+        }
         const now = windowOf(entry);
         opened = { entry, now: settled(now) };
         await big.open({ ...now, name: entry.overlay.object.name, lang: lang(), place });
@@ -447,7 +465,7 @@ var main_default = {
     }
     __name(openWindow, "openWindow");
     const chosen = /* @__PURE__ */ __name((id) => ctx.local.get("layers")?.[id] ?? {}, "chosen");
-    const shared = /* @__PURE__ */ __name((id) => ctx.table.ext()?.maps?.[id] ?? {}, "shared");
+    const shared = /* @__PURE__ */ __name((id) => ctx.objects.get(id)?.data.ext?.[ctx.plugin.id] ?? ctx.table.ext()?.maps?.[id] ?? {}, "shared");
     const isOpen = /* @__PURE__ */ __name((id, layer) => !layer.gm && (shared(id).layers?.[layer.id] ?? layer.visible !== false), "isOpen");
     const isOn = /* @__PURE__ */ __name((id, layer) => ctx.access.seesHidden ? chosen(id)[layer.id] ?? (isOpen(id, layer) || layer.visible !== false) : isOpen(id, layer) && chosen(id)[layer.id] !== false, "isOn");
     function choose(id, layer, on) {
@@ -458,9 +476,8 @@ var main_default = {
     }
     __name(choose, "choose");
     const share = /* @__PURE__ */ __name((id, change) => writing = writing.then(async () => {
-      const { maps: maps2 = {}, ...rest } = ctx.table.ext() ?? {}, { [id]: old = {}, ...others } = maps2;
-      const kept = Object.fromEntries(Object.entries(others).filter(([other]) => ctx.objects.get(other)));
-      await ctx.table.setExt({ ...rest, maps: { ...kept, [id]: { ...old, ...change, layers: { ...old.layers, ...change.layers } } } });
+      const old = shared(id);
+      await ctx.objects.update(id, { data: { ext: { [ctx.plugin.id]: { ...old, ...change, layers: { ...old.layers, ...change.layers } } } } });
     }).catch((e) => {
       ctx.log.warn(e);
       ctx.ui.notify(t("share.failed"), "error");
@@ -497,7 +514,7 @@ var main_default = {
           if (!ctx.access.seesHidden && !isOpen(id, layer)) continue;
           const row = put("label", "", box);
           put("input", "", row, { type: "checkbox", checked: isOn(id, layer), onchange: /* @__PURE__ */ __name((e) => choose(id, layer, e.target.checked), "onchange") }).dataset.key = id + "/" + layer.id;
-          put("i", "", row).style.background = layer.color;
+          put("i", "", row).style.backgroundColor = layer.color;
           const text = put("span", map.word(layer.name) || layer.id, row);
           if (layer.gm) put("small", t("panel.gm"), text);
           if (map.word(layer.text)) put("small", map.word(layer.text), text);
@@ -527,6 +544,13 @@ var main_default = {
     }), "openPanel");
     function changed() {
       if (stopped) return;
+      for (const entry of maps()) {
+        const { id } = entry.overlay.object;
+        if (ctx.me.isGm && !ctx.access.readOnly && !entry.moved && ctx.table.ext()?.maps?.[id] && !ctx.objects.get(id)?.data.ext?.[ctx.plugin.id]) {
+          entry.moved = true;
+          share(id, {});
+        }
+      }
       for (const entry of maps()) if (entry.view?.visible) {
         load(entry);
         entry.map?.update();
@@ -570,7 +594,7 @@ var main_default = {
     __name(load, "load");
     async function show(entry, { gm, state, asked }, opened2) {
       try {
-        await import("./chunk-36CCB7WY.js");
+        await import("./chunk-IXB57PJT.js");
         await import("./chunk-ITTGF6NH.js");
         const map = await KanubaMap.open(entry.file, { gm, state, locked: !ctx.access.seesHidden, lang: lang() });
         if (entry.gone || entry.asked !== asked) return;
@@ -586,6 +610,7 @@ var main_default = {
       } catch (e) {
         if (entry.gone) return;
         entry.asked = null;
+        entry.error = e;
         if (complained.has(entry.file)) return;
         complained.add(entry.file);
         complain(e);
@@ -605,7 +630,7 @@ var main_default = {
         at,
         t,
         more: /* @__PURE__ */ __name(() => openWindow(entry, id), "more"),
-        note: ctx.me.isGm && !ctx.access.readOnly && { there: !!noteOf(ctx, entry.map.map, place.poi), make: /* @__PURE__ */ __name(() => makeNote(ctx, entry, place).then(() => ctx.ui.notify(t("note.made")), (e) => {
+        note: ctx.me.isGm && !ctx.access.readOnly && { there: !!noteOf(ctx, entry.overlay.object.id, entry.map.map, place.poi), make: /* @__PURE__ */ __name(() => makeNote(ctx, entry, place).then(() => ctx.ui.notify(t("note.made")), (e) => {
           ctx.log.warn(e);
           ctx.ui.notify(t("note.failed"), "error");
         }), "make") },
@@ -662,6 +687,13 @@ var main_default = {
     ctx.ui.modal({ id: "window", isOpen: /* @__PURE__ */ __name(() => big.isOpen, "isOpen") });
     ctx.access.on("change", changed);
     ctx.table.on("change", changed);
+    ctx.objects.on("state", changed);
+    ctx.objects.on("changed", ({ id }) => {
+      const entry = entries.get(id), now = entry && JSON.stringify(shared(id));
+      if (!entry || entry.shared === now) return;
+      entry.shared = now;
+      changed();
+    });
     ctx.dispose(() => {
       stopped = true;
       closeCard?.();
